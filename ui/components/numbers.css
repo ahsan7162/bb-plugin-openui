@@ -26,12 +26,13 @@
 
 /* Colour: one tone per mark through --bbui-numbers-fill; series and levels as accent lightness steps. */
 .bbui-numbers-tone { background: var(--bbui-numbers-fill); }
-.bbui-numbers-s0 { background: var(--bbui-accent); }
-.bbui-numbers-s1 { background: color-mix(in oklch, var(--bbui-accent) 78%, var(--bbui-surface)); }
-.bbui-numbers-s2 { background: color-mix(in oklch, var(--bbui-accent) 56%, var(--bbui-surface)); }
-.bbui-numbers-s3 { background: color-mix(in oklch, var(--bbui-accent) 38%, var(--bbui-surface)); }
-.bbui-numbers-s4 { background: color-mix(in oklch, var(--bbui-accent) 24%, var(--bbui-surface)); }
-.bbui-numbers-s5 { background: var(--bbui-muted); }
+.bbui-numbers-s0 { --bbui-numbers-step: var(--bbui-accent); }
+.bbui-numbers-s1 { --bbui-numbers-step: color-mix(in oklch, var(--bbui-accent) 78%, var(--bbui-surface)); }
+.bbui-numbers-s2 { --bbui-numbers-step: color-mix(in oklch, var(--bbui-accent) 56%, var(--bbui-surface)); }
+.bbui-numbers-s3 { --bbui-numbers-step: color-mix(in oklch, var(--bbui-accent) 38%, var(--bbui-surface)); }
+.bbui-numbers-s4 { --bbui-numbers-step: color-mix(in oklch, var(--bbui-accent) 24%, var(--bbui-surface)); }
+.bbui-numbers-s5 { --bbui-numbers-step: var(--bbui-muted); }
+:is(.bbui-numbers-s0, .bbui-numbers-s1, .bbui-numbers-s2, .bbui-numbers-s3, .bbui-numbers-s4, .bbui-numbers-s5) { background: var(--bbui-numbers-step); fill: var(--bbui-numbers-step); }
 .bbui-numbers-l0 { --bbui-numbers-level: var(--bbui-well); }
 .bbui-numbers-l1 { --bbui-numbers-level: color-mix(in oklch, var(--bbui-accent) 28%, var(--bbui-well)); }
 .bbui-numbers-l2 { --bbui-numbers-level: color-mix(in oklch, var(--bbui-accent) 50%, var(--bbui-well)); }
@@ -147,6 +148,50 @@
   .bbui-numbers-tiles { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* Sankey, Quadrant, Venn and Bridge share: SVG text with a surface halo where it sits on marks, a focus ring on focusable marks. */
+:is(.bbui-numbers-sankey, .bbui-numbers-quadrant, .bbui-numbers-venn, .bbui-numbers-bridge) svg { display: block; overflow: visible; }
+.bbui-numbers-label { font: var(--bbui-tiny); fill: var(--bbui-ink); paint-order: stroke; stroke: var(--bbui-surface); stroke-width: 3px; stroke-linejoin: round; }
+.bbui-numbers-hit:focus-visible { outline: 2px solid var(--bbui-ring); outline-offset: 2px; }
+.bbui-numbers-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Sankey: ribbons rest faint and step up for the node or ribbon under the pointer or focus. */
+.bbui-numbers-flow { fill: var(--bbui-accent); opacity: 0.22; transition: opacity var(--bbui-short) var(--bbui-ease-out); }
+.bbui-numbers-flow.bbui-numbers-hot { opacity: 0.5; }
+
+/* Quadrant: a hairline frame and midlines, names in the corners, a list of every quadrant below. */
+.bbui-numbers-frame { fill: none; stroke: var(--bbui-rule); stroke-width: 1px; shape-rendering: crispEdges; }
+.bbui-numbers-corner { font: var(--bbui-small); fill: var(--bbui-muted); }
+.bbui-numbers-quads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--bbui-s2) var(--bbui-s4); margin: 0; }
+.bbui-numbers-quads dd { margin: 0; overflow-wrap: anywhere; }
+
+/* Bullet: qualitative bands (darker is worse), the value as a slim bar, the target as an ink tick. */
+.bbui-numbers-bullet ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--bbui-s3); }
+.bbui-numbers-bullet li { display: grid; gap: var(--bbui-s1); }
+.bbui-numbers-bands { position: relative; height: 16px; border-radius: 2px; overflow: hidden; }
+.bbui-numbers-bands > span { position: absolute; top: 0; bottom: 0; }
+.bbui-numbers-b0 { background: color-mix(in oklch, var(--bbui-muted) 34%, var(--bbui-well)); }
+.bbui-numbers-b1 { background: color-mix(in oklch, var(--bbui-muted) 16%, var(--bbui-well)); }
+.bbui-numbers-b2 { background: var(--bbui-well); }
+.bbui-numbers-bands > .bbui-numbers-bar { top: var(--bbui-s1); bottom: var(--bbui-s1); left: 0; height: auto; }
+.bbui-numbers-bands > .bbui-numbers-target { width: 2px; margin-left: -1px; background: var(--bbui-ink); }
+
+/* Venn: tinted circles with hairline edges; the hovered or focused region steps up. */
+.bbui-numbers-venn { justify-items: center; }
+.bbui-numbers-venn-set { fill-opacity: 0.2; stroke: var(--bbui-numbers-step); stroke-width: 1px; }
+.bbui-numbers-region { fill: var(--bbui-accent); opacity: 0; transition: opacity var(--bbui-short) var(--bbui-ease-out); }
+.bbui-numbers-region.bbui-numbers-hot { opacity: 0.3; }
+.bbui-numbers-venn-value { font: var(--bbui-head); fill: var(--bbui-ink); pointer-events: none; }
+.bbui-numbers-venn-name { font: var(--bbui-small); fill: var(--bbui-ink); }
+.bbui-numbers-readout { margin: 0; font: var(--bbui-small); color: var(--bbui-muted); text-align: center; }
+
+/* Bridge: floating bars from the running total; step names wrap in an HTML row under the plot. */
+.bbui-numbers-bridge-bar { fill: var(--bbui-numbers-fill); }
+.bbui-numbers-gd { transform-origin: center top; }
+.bbui-numbers-joint { stroke: var(--bbui-muted); stroke-width: 1px; shape-rendering: crispEdges; }
+.bbui-numbers-steps { display: grid; }
+.bbui-numbers-steps > span { padding: 0 var(--bbui-s1); text-align: center; overflow-wrap: anywhere; }
+
 @media (prefers-reduced-motion: reduce) {
   :is(.bbui-numbers-gx, .bbui-numbers-gy, .bbui-numbers-fade) { animation: none; }
+  :is(.bbui-numbers-flow, .bbui-numbers-region) { transition: none; }
 }

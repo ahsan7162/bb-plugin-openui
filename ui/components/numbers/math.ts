@@ -284,3 +284,173 @@ export function arc(cx: number, cy: number, r: number, from: number, to: number)
   };
   return `M ${point(from)} A ${r} ${r} 0 0 1 ${point(to)}`;
 }
+
+export interface FlowLink {
+  from: string;
+  to: string;
+  value: number;
+}
+export interface FlowNode {
+  name: string;
+  col: number;
+  in: number;
+  out: number;
+  /** max(in, out): what the node's height stands for. */
+  value: number;
+  y: number;
+  h: number;
+}
+export interface FlowBand extends FlowLink {
+  source: FlowNode;
+  target: FlowNode;
+  /** Top of the ribbon at the source and at the target, and its thickness. */
+  sy: number;
+  ty: number;
+  w: number;
+}
+
+/**
+ * Sankey layout: duplicate links merged, columns by longest path from the sources, node heights in
+ * proportion to max(in, out), each column centred in `height`. Links that close a cycle are returned
+ * in `dropped` and left out of the layout.
+ */
+export function sankeyLayout(input: FlowLink[], height: number, gap = 16) {
+  const merged = new Map<string, FlowLink>();
+  for (const l of input) {
+    if (typeof l?.from !== "string" || typeof l.to !== "string" || !l.from || !l.to || l.from === l.to || !isNum(l.value) || l.value <= 0) continue;
+    const key = JSON.stringify([l.from, l.to]);
+    const seen = merged.get(key);
+    if (seen) seen.value += l.value;
+    else merged.set(key, { from: l.from, to: l.to, value: l.value });
+  }
+  const links = [...merged.values()];
+  const names = [...new Set(links.flatMap((l) => [l.from, l.to]))];
+  const outs = new Map(names.map((n) => [n, links.filter((l) => l.from === n)]));
+  // Iterative DFS: a link into a node still on the stack is a back-edge; post-order gives a topological order of the rest.
+  const state = new Map<string, "open" | "done">();
+  const back = new Set<FlowLink>();
+  const post: string[] = [];
+  for (const root of names) {
+    if (state.has(root)) continue;
+    state.set(root, "open");
+    const stack: { name: string; next: number }[] = [{ name: root, next: 0 }];
+    while (stack.length > 0) {
+      const top = stack[stack.length - 1]!;
+      const edge = outs.get(top.name)![top.next++];
+      if (!edge) {
+        state.set(top.name, "done");
+        post.push(top.name);
+        stack.pop();
+      } else if (state.get(edge.to) === "open") back.add(edge);
+      else if (!state.has(edge.to)) {
+        state.set(edge.to, "open");
+        stack.push({ name: edge.to, next: 0 });
+      }
+    }
+  }
+  const kept = links.filter((l) => !back.has(l));
+  const col = new Map(names.map((n) => [n, 0]));
+  for (const n of post.reverse()) for (const l of kept) if (l.from === n) col.set(l.to, Math.max(col.get(l.to)!, col.get(n)! + 1));
+  const sum = (ls: FlowLink[]) => ls.reduce((s, l) => s + l.value, 0);
+  const nodes: FlowNode[] = names.map((name) => {
+    const i = sum(kept.filter((l) => l.to === name));
+    const o = sum(kept.filter((l) => l.from === name));
+    return { name, col: col.get(name)!, in: i, out: o, value: Math.max(i, o), y: 0, h: 0 };
+  });
+  const columns = nodes.length ? Math.max(...nodes.map((n) => n.col)) + 1 : 0;
+  const cols = Array.from({ length: columns }, (_, c) => nodes.filter((n) => n.col === c));
+  const k = Math.max(0, Math.min(...cols.map((c) => (height - gap * (c.length - 1)) / c.reduce((s, n) => s + n.value, 0))));
+  for (const n of nodes) n.h = n.value * k;
+  const byName = new Map(nodes.map((n) => [n.name, n]));
+  // Each column after the first is ordered by where its inflows come from, so ribbons cross less.
+  const centre = (n: FlowNode) => {
+    const ins = kept.filter((l) => l.to === n.name);
+    return ins.reduce((s, l) => s + l.value * (byName.get(l.from)!.y + byName.get(l.from)!.h / 2), 0) / (sum(ins) || 1);
+  };
+  cols.forEach((c, i) => {
+    if (i > 0) c.sort((a, b) => centre(a) - centre(b));
+    let y = (height - c.reduce((s, n) => s + n.h, 0) - gap * (c.length - 1)) / 2;
+    for (const n of c) {
+      n.y = y;
+      y += n.h + gap;
+    }
+  });
+  const bands: FlowBand[] = kept.map((l) => ({ ...l, source: byName.get(l.from)!, target: byName.get(l.to)!, sy: 0, ty: 0, w: l.value * k }));
+  // Ribbons stack down each node in the order of the node at their other end.
+  for (const n of nodes) {
+    let out = n.y;
+    for (const b of bands.filter((b) => b.source === n).sort((a, b) => a.target.y - b.target.y)) {
+      b.sy = out;
+      out += b.w;
+    }
+    let into = n.y;
+    for (const b of bands.filter((b) => b.target === n).sort((a, b) => a.source.y - b.source.y)) {
+      b.ty = into;
+      into += b.w;
+    }
+  }
+  return { nodes, bands, columns, rows: Math.max(0, ...cols.map((c) => c.length)), k, dropped: links.filter((l) => back.has(l)) };
+}
+
+/** Bridge (financial waterfall) bars: the first value is the opening total, the rest signed changes, then the closing total. */
+export function bridge(values: number[]): { bars: { from: number; to: number; total: boolean }[]; lo: number; hi: number } {
+  let run = 0;
+  const bars = values.map((v, i) => {
+    const from = i === 0 ? 0 : run;
+    run = tidy(i === 0 ? v : run + v);
+    return { from, to: run, total: i === 0 };
+  });
+  if (bars.length > 0) bars.push({ from: 0, to: run, total: true });
+  // Totals stand on zero, so the axis always holds 0 as well as every running level.
+  const levels = bars.flatMap((b) => [b.from, b.to]);
+  return { bars, lo: Math.min(0, ...levels), hi: Math.max(0, ...levels) };
+}
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/**
+ * Fixed Venn geometry for 2 or 3 equal circles of radius r, overlapping by one radius, inside
+ * [0, width] x [0, height]. `anchors` holds a label point inside each region, keyed by bit mask
+ * (bit i set = inside set i).
+ */
+export function vennLayout(sets: 2 | 3, r: number): { circles: Point[]; anchors: Map<number, Point>; width: number; height: number } {
+  if (sets === 2) {
+    return {
+      circles: [{ x: r, y: r }, { x: 2 * r, y: r }],
+      anchors: new Map([[1, { x: r / 2, y: r }], [2, { x: 2.5 * r, y: r }], [3, { x: 1.5 * r, y: r }]]),
+      width: 3 * r,
+      height: 2 * r,
+    };
+  }
+  const R = r / Math.sqrt(3); // centre of the triangle to each circle centre
+  const g = { x: 1.5 * r, y: r + R / 2 };
+  const circles = [{ x: g.x - r / 2, y: g.y - R / 2 }, { x: g.x + r / 2, y: g.y - R / 2 }, { x: g.x, y: g.y + R }];
+  const along = (c: Point, t: number) => ({ x: tidy(g.x + ((c.x - g.x) / R) * t), y: tidy(g.y + ((c.y - g.y) / R) * t) });
+  const anchors = new Map<number, Point>([[7, g]]);
+  // One set only: out along its own centre; two sets: out away from the third. Depths found by solving the circle edges.
+  circles.forEach((c, i) => {
+    anchors.set(1 << i, along(c, 1.08 * r));
+    anchors.set(7 ^ (1 << i), along(c, -0.79 * r));
+  });
+  return { circles, anchors, width: 3 * r, height: 2 * r + 1.5 * R };
+}
+
+/** Label baselines moved down, in y order, until no label box (x..x+w, h tall) overlaps one placed before it. */
+export function nudge(boxes: { x: number; y: number; w: number }[], h: number): number[] {
+  const ys = boxes.map((b) => b.y);
+  const placed: number[] = [];
+  for (const i of boxes.map((_, i) => i).sort((a, b) => ys[a]! - ys[b]!)) {
+    const b = boxes[i]!;
+    // y only grows and each move lands just below a placed label, so this ends within placed.length moves.
+    for (let hit = true; hit; ) {
+      const p = placed.find((j) => b.x < boxes[j]!.x + boxes[j]!.w && boxes[j]!.x < b.x + b.w && Math.abs(ys[i]! - ys[j]!) < h);
+      hit = p !== undefined;
+      if (p !== undefined) ys[i] = ys[p]! + h;
+    }
+    placed.push(i);
+  }
+  return ys;
+}

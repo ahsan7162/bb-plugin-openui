@@ -1,4 +1,4 @@
-// Numbers and charts: levels, small trends, shares, distributions, matrices and layouts of facts.
+// Numbers and charts: levels, small trends, shares, distributions, matrices, flows, overlaps, targets and layouts of facts.
 // Inline SVG or plain boxes drawn for the data; marks draw once when the reply stops streaming.
 import { Fragment, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { defineComponent } from "@openuidev/react-lang";
@@ -12,22 +12,33 @@ import {
   boxStats,
   buildTree,
   calendarLayout,
+  bridge,
   finite,
   isNum,
   layoutTreemap,
   level,
+  nudge,
   parseDays,
+  sankeyLayout,
   ticks,
+  vennLayout,
+  type FlowBand,
+  type FlowLink,
+  type FlowNode,
+  type Point,
 } from "./numbers/math";
 
 const tone = z.enum(Object.keys(TONES) as [Tone, ...Tone[]]).optional();
-const str = (v: unknown) => (typeof v === "string" ? v : "");
-const list = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
-const pct = (share: number) => `${fmt(share * 100, { decimals: share > 0 && share < 0.1 ? 1 : 0 })}%`;
+export const str = (v: unknown) => (typeof v === "string" ? v : "");
+export const list = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
+export const pct = (share: number) => `${fmt(share * 100, { decimals: share > 0 && share < 0.1 ? 1 : 0 })}%`;
+// kit fmt caches its formatter by options, so compact digits follow whichever value it formatted first; labels use 3 significant digits instead.
+const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumSignificantDigits: 3 });
+export const short = (v: number, unit = "") => `${compact.format(v)}${unit ? ` ${unit}` : ""}`;
 const fillOf = (t: Tone | undefined, fallback: Tone = "accent") => ({ "--bbui-numbers-fill": TONES[t ?? fallback] }) as React.CSSProperties;
 
 /** Root of every chart: marks wait while streaming and draw once after (see numbers.css). */
-function Chart({ className, label, children }: { className: string; label?: string; children: ReactNode }) {
+export function Chart({ className, label, children }: { className: string; label?: string; children: ReactNode }) {
   return (
     <figure className={cx("bbui bbui-numbers", className)}>
       {label ? <figcaption className="bbui-head">{label}</figcaption> : null}
@@ -37,12 +48,12 @@ function Chart({ className, label, children }: { className: string; label?: stri
 }
 
 /** Marks: absent while the reply streams, then mounted once so their CSS draw-in runs once. */
-function Drawn({ children }: { children: ReactNode }) {
+export function Drawn({ children }: { children: ReactNode }) {
   return useStreaming() ? null : <>{children}</>;
 }
 
 /** Measured content width, so SVG draws in real pixels and text stays 11px; `fallback` before layout. */
-function useWidth(fallback = 600) {
+export function useWidth(fallback = 600) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(fallback);
   useLayoutEffect(() => {
@@ -396,7 +407,7 @@ const Histogram = defineComponent({
             <Drawn><g className="bbui-numbers-gy">
               {counts.map((c, i) =>
                 c > 0 ? (
-                  <path key={i} className="bbui-numbers-mark" d={barUp(left + i * bw + 0.5, y(c), Math.max(1, bw - 1), y(0) - y(c))}>
+                  <path key={i} className="bbui-numbers-mark" d={barTo(left + i * bw + 0.5, y(0), y(c), Math.max(1, bw - 1))}>
                     <title>{`${fmt(edges[i]!)} to ${fmt(edges[i + 1]!, { unit })}: ${c}`}</title>
                   </path>
                 ) : null,
@@ -417,10 +428,10 @@ const Histogram = defineComponent({
   },
 });
 
-/** A vertical bar rounded 2px at its top (the data end) only. */
-function barUp(x: number, y: number, w: number, h: number) {
-  const r = Math.min(2, w / 2, h);
-  return `M ${x} ${y + h} V ${y + r} Q ${x} ${y} ${x + r} ${y} H ${x + w - r} Q ${x + w} ${y} ${x + w} ${y + r} V ${y + h} Z`;
+/** A vertical bar from its base at y0 to its data end at y1 (above or below), rounded 2px at the data end only. */
+function barTo(x: number, y0: number, y1: number, w: number) {
+  const r = Math.min(2, w / 2, Math.abs(y1 - y0)) * Math.sign(y0 - y1);
+  return `M ${x} ${y0} V ${y1 + r} Q ${x} ${y1} ${x + Math.abs(r)} ${y1} H ${x + w - Math.abs(r)} Q ${x + w} ${y1} ${x + w} ${y1 + r} V ${y0} Z`;
 }
 
 // BoxPlot -------------------------------------------------------------------------------------
@@ -636,15 +647,432 @@ const Grid = defineComponent({
   },
 });
 
+// Sankey --------------------------------------------------------------------------------------
+
+/** Rough width of 11px label text; shortcut: estimated, not measured, so very long names can run past the chart edge. */
+export const textWidth = (text: string) => text.length * 6.5;
+
+/** Hover and focus handlers that make `key` the highlighted mark while the pointer or focus is on it. */
+export const hover = (key: string | number, set: (key: string | number | null) => void) => ({
+  onMouseEnter: () => set(key),
+  onMouseLeave: () => set(null),
+  onFocus: () => set(key),
+  onBlur: () => set(null),
+});
+
+const Sankey = defineComponent({
+  name: "Sankey",
+  description: "Flows between stages, e.g. budget to teams to projects or traffic to pages. Nodes and columns come from the links; links that loop back are not drawn.",
+  props: z.object({
+    links: z.array(z.object({ from: z.string(), to: z.string(), value: z.number() })),
+    unit: z.string().optional(),
+    label: z.string().optional(),
+  }),
+  component: ({ props }) => {
+    const [ref, width] = useWidth();
+    const [active, setActive] = useState<string | number | null>(null);
+    const unit = str(props.unit);
+    const label = str(props.label);
+    const links = list<Partial<FlowLink>>(props.links).filter((l): l is FlowLink => typeof l?.from === "string" && typeof l.to === "string" && isNum(l.value));
+    const height = Math.max(160, 36 * sankeyLayout(links, 0).rows);
+    const { nodes, bands, columns, dropped } = sankeyLayout(links, height);
+    const tag = (n: FlowNode) => `${n.name} ${short(n.value, unit)}`;
+    const widest = (ns: FlowNode[]) => Math.min(180, Math.max(0, ...ns.map((n) => textWidth(tag(n)))));
+    const nodeW = 10;
+    const gap = 8;
+    const last = columns - 1;
+    const left = widest(nodes.filter((n) => n.col === 0)) + gap;
+    const right = widest(nodes.filter((n) => n.col === last && last > 0)) + gap;
+    const room = Math.max(96, widest(nodes.filter((n) => n.col > 0 && n.col < last)) + gap * 3);
+    const step = last > 0 ? Math.max(room, (width - left - right - nodeW) / last) : 0;
+    const x = (col: number) => left + col * step;
+    const sources = nodes.filter((n) => n.in === 0);
+    const biggest = [...bands].sort((a, b) => b.value - a.value).slice(0, 3);
+    const summary =
+      bands.length === 0
+        ? `${label || "Flows"}: no flows yet`
+        : `${label || "Flows"}: ${fmt(sources.reduce((s, n) => s + n.out, 0), { unit })} from ${sources.map((n) => n.name).join(", ")} across ${columns} stages; biggest flows ${biggest.map((b) => `${b.from} to ${b.to} ${fmt(b.value, { unit })}`).join(", ")}`;
+    const hot = (b: FlowBand, i: number) => active === i || active === b.from || active === b.to;
+    return (
+      <Chart className="bbui-numbers-sankey" label={label}>
+        <div ref={ref} className="bbui-numbers-scroll">
+          <svg width={left + nodeW + step * Math.max(0, last) + right} height={height} role="img" aria-label={summary}>
+            <Drawn><g className="bbui-numbers-fade">
+              {bands.map((b, i) => {
+                const x0 = x(b.source.col) + nodeW;
+                const x1 = x(b.target.col);
+                const mid = (x0 + x1) / 2;
+                return (
+                  <path
+                    key={i}
+                    className={cx("bbui-numbers-flow", hot(b, i) && "bbui-numbers-hot")}
+                    d={`M ${x0} ${b.sy} C ${mid} ${b.sy} ${mid} ${b.ty} ${x1} ${b.ty} V ${b.ty + b.w} C ${mid} ${b.ty + b.w} ${mid} ${b.sy + b.w} ${x0} ${b.sy + b.w} Z`}
+                    onMouseEnter={() => setActive(i)}
+                    onMouseLeave={() => setActive(null)}
+                  >
+                    <title>{`${b.from} to ${b.to}: ${fmt(b.value, { unit })}`}</title>
+                  </path>
+                );
+              })}
+              {nodes.map((n) => (
+                <g key={n.name} className="bbui-numbers-hit" tabIndex={0} aria-label={`${n.name}: ${fmt(n.in, { unit })} in, ${fmt(n.out, { unit })} out`} {...hover(n.name, setActive)}>
+                  <rect className={`bbui-numbers-s${Math.min(n.col, 4)}`} x={x(n.col)} y={n.y} width={nodeW} height={Math.max(1, n.h)} rx={2} />
+                  <text className="bbui-numbers-label" x={n.col === 0 ? x(0) - gap : x(n.col) + nodeW + gap} y={n.y + n.h / 2 + 4} textAnchor={n.col === 0 ? "end" : "start"}>
+                    {n.name} <tspan className="bbui-numbers-tick">{short(n.value, unit)}</tspan>
+                  </text>
+                </g>
+              ))}
+            </g></Drawn>
+          </svg>
+        </div>
+        <ul className="bbui-numbers-sr">
+          {bands.map((b, i) => (
+            <li key={i}>{`${b.from} to ${b.to}: ${fmt(b.value, { unit })}`}</li>
+          ))}
+        </ul>
+        {dropped.length > 0 ? <span className="bbui-numbers-tick">{`Not drawn, they loop back: ${dropped.map((l) => `${l.from} to ${l.to}`).join(", ")}`}</span> : null}
+      </Chart>
+    );
+  },
+});
+
+// Quadrant ------------------------------------------------------------------------------------
+
+const range = (v: unknown) => {
+  const [lo, hi] = finite(v);
+  return isNum(lo) && isNum(hi) && hi > lo ? [lo, hi] : [0, 100];
+};
+
+const Quadrant = defineComponent({
+  name: "Quadrant",
+  description: "A 2x2 for prioritising, e.g. impact against effort. x and y run 0 to 100 unless xRange/yRange [min, max]; quadrants: names top-left, top-right, bottom-left, bottom-right.",
+  props: z.object({
+    items: z.array(z.object({ label: z.string(), x: z.number(), y: z.number() })),
+    xLabel: z.string(),
+    yLabel: z.string(),
+    quadrants: z.array(z.string()).optional(),
+    xRange: z.array(z.number()).optional(),
+    yRange: z.array(z.number()).optional(),
+  }),
+  component: ({ props }) => {
+    const [ref, width] = useWidth();
+    const xLabel = str(props.xLabel);
+    const yLabel = str(props.yLabel);
+    const [x0, x1] = range(props.xRange) as [number, number];
+    const [y0, y1] = range(props.yRange) as [number, number];
+    const items = list<{ label?: unknown; x?: unknown; y?: unknown }>(props.items).filter((i): i is { label: string; x: number; y: number } => typeof i?.label === "string" && isNum(i.x) && isNum(i.y));
+    const given = list<unknown>(props.quadrants).map(str);
+    const names = [0, 1, 2, 3].map((q) => given[q] || `${q < 2 ? "High" : "Low"} ${yLabel || "y"}, ${q % 2 ? "high" : "low"} ${xLabel || "x"}`);
+    // Ties on a midline count as the high side: right and top.
+    const quad = (i: { x: number; y: number }) => (i.y >= (y0 + y1) / 2 ? 0 : 2) + (i.x >= (x0 + x1) / 2 ? 1 : 0);
+    const gutter = 20;
+    const top = 4;
+    const S = Math.round(clamp(width - gutter - 4, 200, 420));
+    const px = (v: number) => gutter + clamp((v - x0) / (x1 - x0), 0, 1) * S;
+    const py = (v: number) => top + (1 - clamp((v - y0) / (y1 - y0), 0, 1)) * S;
+    const marks = items.map((i) => {
+      const w = textWidth(i.label);
+      const flip = px(i.x) + 7 + w > gutter + S && px(i.x) - gutter > gutter + S - px(i.x);
+      return { ...i, cx: px(i.x), cy: py(i.y), flip, box: { x: flip ? px(i.x) - 7 - w : px(i.x) + 7, y: py(i.y) + 4, w } };
+    });
+    const ys = nudge(marks.map((m) => m.box), 13);
+    return (
+      <Chart className="bbui-numbers-quadrant">
+        <div ref={ref}>
+          <svg width={gutter + S + 4} height={top + S + 24} role="img" aria-label={`${yLabel} against ${xLabel} for ${items.length} items; the list below groups them by quadrant`}>
+            <rect className="bbui-numbers-frame" x={gutter} y={top} width={S} height={S} />
+            <line className="bbui-numbers-grid" x1={gutter + S / 2} x2={gutter + S / 2} y1={top} y2={top + S} />
+            <line className="bbui-numbers-grid" x1={gutter} x2={gutter + S} y1={top + S / 2} y2={top + S / 2} />
+            {given.slice(0, 4).map((name, q) => (
+              <text key={q} className="bbui-numbers-corner" x={q % 2 ? gutter + S - 8 : gutter + 8} y={q < 2 ? top + 18 : top + S - 8} textAnchor={q % 2 ? "end" : "start"}>
+                {name}
+              </text>
+            ))}
+            <text className="bbui-numbers-tick" x={gutter + S / 2} y={top + S + 18} textAnchor="middle">{xLabel}</text>
+            <text className="bbui-numbers-tick" transform={`translate(12 ${top + S / 2}) rotate(-90)`} textAnchor="middle">{yLabel}</text>
+            <Drawn><g className="bbui-numbers-fade" style={fillOf("accent")}>
+              {marks.map((m, i) => (
+                <g key={i}>
+                  <title>{`${m.label}: ${xLabel} ${fmt(m.x)}, ${yLabel} ${fmt(m.y)}`}</title>
+                  <circle className="bbui-numbers-dot" cx={m.cx} cy={m.cy} r={4} />
+                  <text className="bbui-numbers-label" x={m.flip ? m.cx - 7 : m.cx + 7} y={clamp(ys[i]!, top + 11, top + S - 3)} textAnchor={m.flip ? "end" : "start"}>
+                    {m.label}
+                  </text>
+                </g>
+              ))}
+            </g></Drawn>
+          </svg>
+        </div>
+        <dl className="bbui-numbers-quads">
+          {names.map((name, q) => {
+            const here = items.filter((i) => quad(i) === q).map((i) => i.label);
+            return (
+              <div key={q}>
+                <dt className="bbui-label">{name}</dt>
+                <dd>{here.length ? here.join(", ") : "None"}</dd>
+              </div>
+            );
+          })}
+        </dl>
+      </Chart>
+    );
+  },
+});
+
+// Bullet --------------------------------------------------------------------------------------
+
+/** Band shades by band count, darkest (worst) first; with one edge the two bands skip the middle shade. */
+const SHADES = [["b2"], ["b0", "b2"], ["b0", "b1", "b2"]];
+
+const Bullet = defineComponent({
+  name: "Bullet",
+  description: "KPIs against targets on qualitative bands, one row each. bands: [poor, ok] upper edges; max defaults to a round value above all; tone only for real state.",
+  props: z.object({
+    rows: z.array(z.object({ label: z.string(), value: z.number(), target: z.number(), max: z.number().optional(), bands: z.array(z.number()).optional(), tone })),
+    unit: z.string().optional(),
+  }),
+  component: ({ props }) => {
+    const unit = str(props.unit);
+    const rows = list<{ label?: unknown; value?: unknown; target?: unknown; max?: unknown; bands?: unknown; tone?: Tone }>(props.rows)
+      .filter((r): r is typeof r & { value: number; target: number } => isNum(r?.value) && isNum(r.target))
+      .map((r) => {
+        const edges = finite(r.bands).filter((b) => b > 0).sort((a, b) => a - b).slice(0, 2);
+        // Default max: the next round value a little above everything on the row.
+        const max = isNum(r.max) && r.max > 0 ? r.max : ticks(0, Math.max(r.value, r.target, ...edges, 1) * 1.05, 10).hi;
+        return { label: str(r.label), value: r.value, target: r.target, tone: r.tone, max, edges: [...edges.filter((e) => e < max), max] };
+      });
+    const at = (v: number, max: number) => `${clamp(v / max, 0, 1) * 100}%`;
+    const of = (r: (typeof rows)[number]) => (r.target > 0 ? `${pct(r.value / r.target)} of ${fmt(r.target, { unit })} target` : `target ${fmt(r.target, { unit })}`);
+    return (
+      <Chart className="bbui-numbers-bullet">
+        <ul role="img" aria-label={`${rows.length} measures against target: ${rows.map((r) => `${r.label} ${fmt(r.value, { unit })}, ${of(r)}`).join("; ")}`}>
+          {rows.map((r, i) => (
+            <li key={i}>
+              <div className="bbui-numbers-progress-head">
+                <span className="bbui-numbers-name">{r.label}</span>
+                <span>
+                  <span className="bbui-numbers-value">{fmt(r.value, { unit })}</span>
+                  <span className="bbui-numbers-share"> {of(r)}</span>
+                </span>
+              </div>
+              <div className="bbui-numbers-bands">
+                {r.edges.map((e, j) => (
+                  <span key={j} className={`bbui-numbers-${SHADES[r.edges.length - 1]![j]}`} style={{ left: at(r.edges[j - 1] ?? 0, r.max), right: `${100 - clamp(e / r.max, 0, 1) * 100}%` }} />
+                ))}
+                <Drawn>
+                  <span className="bbui-numbers-bar bbui-numbers-gx" style={{ ...fillOf(r.tone), width: at(r.value, r.max) }} />
+                  <span className="bbui-numbers-target bbui-numbers-fade" style={{ left: at(r.target, r.max) }} />
+                </Drawn>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Chart>
+    );
+  },
+});
+
+// Venn ----------------------------------------------------------------------------------------
+
+/** "a", "a and b", "a, b and c". */
+const and = (names: string[]) => (names.length < 3 ? names.join(" and ") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+
+const Venn = defineComponent({
+  name: "Venn",
+  description: 'Overlaps of 2 or 3 sets with counts. A region lists exactly the sets it is in, so sets: ["iOS"] means iOS only; leave out regions you do not know.',
+  props: z.object({
+    sets: z.array(z.string()),
+    regions: z.array(z.object({ sets: z.array(z.string()), value: z.number(), label: z.string().optional() })),
+    unit: z.string().optional(),
+  }),
+  component: ({ props }) => {
+    const uid = `bbui-venn-${useId().replace(/[^\w-]/g, "")}`;
+    const [active, setActive] = useState<string | number | null>(null);
+    const unit = str(props.unit);
+    const sets = [...new Set(list<unknown>(props.sets).map(str).filter(Boolean))];
+    const regions = new Map<number, { value: number; label: string }>();
+    for (const r of list<{ sets?: unknown; value?: unknown; label?: unknown }>(props.regions)) {
+      const at = [...new Set(list<unknown>(r?.sets).map((s) => sets.indexOf(str(s))))];
+      if (at.length === 0 || at.includes(-1) || !isNum(r.value)) continue;
+      const mask = at.reduce((m, i) => m | (1 << i), 0);
+      const seen = regions.get(mask);
+      regions.set(mask, { value: (seen?.value ?? 0) + r.value, label: seen?.label || str(r.label) });
+    }
+    const name = (mask: number) => {
+      const own = sets.filter((_, i) => mask & (1 << i));
+      return `${and(own)}${own.length < sets.length ? " only" : ""}`;
+    };
+    const shown = [...regions].map(([mask, r]) => ({ mask, ...r, name: r.label || name(mask) }));
+    const total = shown.reduce((s, r) => s + r.value, 0);
+    if (sets.length !== 2 && sets.length !== 3) {
+      return (
+        <Chart className="bbui-numbers-venn-list">
+          <dl className="bbui-numbers-facts">
+            {shown.map((r) => (
+              <div key={r.mask} className="bbui-numbers-fact">
+                <dt className="bbui-label">{r.name}</dt>
+                <dd>{fmt(r.value, { unit })}</dd>
+              </div>
+            ))}
+          </dl>
+        </Chart>
+      );
+    }
+    const r = 76;
+    const { circles, anchors, width, height } = vennLayout(sets.length as 2 | 3, r);
+    const pad = { x: 8, top: 24, bottom: sets.length === 3 ? 24 : 4 };
+    const circle = (c: Point) => `M ${c.x - r} ${c.y} a ${r} ${r} 0 1 0 ${2 * r} 0 a ${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
+    // A region's shape: the plane clipped to each circle it is in and to the outside of each it is not.
+    const shape = (mask: number) =>
+      circles.reduce<ReactNode>((inner, _, i) => <g clipPath={`url(#${uid}-${mask & (1 << i) ? "in" : "out"}${i})`}>{inner}</g>, <rect x={-pad.x} y={-pad.top} width={width + 2 * pad.x} height={height + pad.top + pad.bottom} />);
+    const current = shown.find((s) => s.mask === active);
+    return (
+      <Chart className="bbui-numbers-venn">
+        <svg
+          width={width + 2 * pad.x}
+          height={height + pad.top + pad.bottom}
+          role="img"
+          aria-label={`Overlap of ${and(sets)}: ${shown.map((s) => `${s.name} ${fmt(s.value, { unit })}`).join(", ")}`}
+        >
+          <g transform={`translate(${pad.x} ${pad.top})`}>
+            <defs>
+              {circles.map((c, i) => (
+                <Fragment key={i}>
+                  <clipPath id={`${uid}-in${i}`}><path d={circle(c)} /></clipPath>
+                  <clipPath id={`${uid}-out${i}`}><path clipRule="evenodd" d={`M ${-r} ${-r} H ${width + r} V ${height + r} H ${-r} Z ${circle(c)}`} /></clipPath>
+                </Fragment>
+              ))}
+            </defs>
+            {sets.map((s, i) => {
+              const c = circles[i]!;
+              const below = i === 2;
+              return (
+                <text key={i} className="bbui-numbers-venn-name" x={c.x} y={below ? c.y + r + 18 : c.y - r - 8} textAnchor={below ? "middle" : i === 0 ? "end" : "start"}>
+                  {s}
+                </text>
+              );
+            })}
+            <Drawn><g className="bbui-numbers-fade">
+              {circles.map((c, i) => (
+                <circle key={i} className={`bbui-numbers-venn-set bbui-numbers-s${i}`} cx={c.x} cy={c.y} r={r} />
+              ))}
+              {shown.map((s) => (
+                <g key={s.mask} className={cx("bbui-numbers-region", active === s.mask && "bbui-numbers-hot")} onMouseEnter={() => setActive(s.mask)} onMouseLeave={() => setActive(null)}>
+                  {shape(s.mask)}
+                </g>
+              ))}
+              {shown.map((s) => {
+                const p = anchors.get(s.mask)!;
+                return (
+                  <g key={s.mask} className="bbui-numbers-hit" tabIndex={0} aria-label={`${s.name}: ${fmt(s.value, { unit })}`} {...hover(s.mask, setActive)}>
+                    <text className="bbui-numbers-venn-value" x={p.x} y={p.y + 5} textAnchor="middle">
+                      {short(s.value)}
+                    </text>
+                  </g>
+                );
+              })}
+            </g></Drawn>
+          </g>
+        </svg>
+        <p className="bbui-numbers-readout">{current ? `${current.name}: ${fmt(current.value, { unit })}` : `Total ${fmt(total, { unit })}`}</p>
+      </Chart>
+    );
+  },
+});
+
+// Bridge --------------------------------------------------------------------------------------
+
+const Bridge = defineComponent({
+  name: "Bridge",
+  description: "A financial waterfall: the first step is the start total, the rest signed changes, the end total computed. better: the good direction, to colour changes good or bad.",
+  props: z.object({
+    steps: z.array(z.object({ label: z.string(), value: z.number() })),
+    end: z.string().optional(),
+    unit: z.string().optional(),
+    better: z.enum(["up", "down"]).optional(),
+  }),
+  component: ({ props }) => {
+    const [ref, width] = useWidth();
+    const unit = str(props.unit);
+    const better = props.better === "up" || props.better === "down" ? props.better : null;
+    const steps = list<{ label?: unknown; value?: unknown }>(props.steps).filter((s): s is { label: unknown; value: number } => isNum(s?.value));
+    const { bars, lo, hi } = bridge(steps.map((s) => s.value));
+    const names = [...steps.map((s) => str(s.label)), str(props.end) || "End"];
+    const axis = ticks(lo, hi, 4);
+    const left = 40;
+    const H = 200;
+    const pad = 16;
+    const slot = Math.max(48, (width - left) / Math.max(1, bars.length));
+    const bw = Math.min(24, slot * 0.6);
+    const y = (v: number) => pad + ((axis.hi - v) / (axis.hi - axis.lo)) * (H - pad * 2);
+    const bx = (i: number) => left + i * slot + (slot - bw) / 2;
+    const sign = (v: number) => `${v > 0 ? "+" : ""}${short(v)}`;
+    const colour = (b: (typeof bars)[number]) => {
+      if (b.total) return "var(--bbui-ink)";
+      const up = b.to >= b.from;
+      return TONES[better ? (up === (better === "up") ? "good" : "bad") : up ? "accent" : "neutral"];
+    };
+    const end = bars[bars.length - 1];
+    const summary = end
+      ? `Bridge from ${names[0]} ${fmt(bars[0]!.to, { unit })} to ${names[names.length - 1]} ${fmt(end.to, { unit })}: ${steps.slice(1).map((s, i) => `${names[i + 1]} ${sign(s.value)}`).join(", ")}`
+      : "Bridge: no steps yet";
+    return (
+      <Chart className="bbui-numbers-bridge">
+        <div ref={ref} className="bbui-numbers-scroll">
+          <div style={{ width: left + slot * bars.length }}>
+            <svg width={left + slot * bars.length} height={H} role="img" aria-label={summary}>
+              {axis.values.map((v) => (
+                <g key={v}>
+                  <line className="bbui-numbers-grid" x1={left} x2={left + slot * bars.length} y1={y(v)} y2={y(v)} />
+                  <text className="bbui-numbers-tick" x={left - 6} y={y(v) + 4} textAnchor="end">
+                    {fmt(v, { compact: true })}
+                  </text>
+                </g>
+              ))}
+              <Drawn>
+                {bars.map((b, i) => {
+                  const y0 = y(b.from);
+                  const y1 = Math.abs(y(b.to) - y0) < 1 ? y0 - 1 : y(b.to);
+                  return (
+                    <path key={i} className={cx("bbui-numbers-bridge-bar bbui-numbers-gy", y1 > y0 && "bbui-numbers-gd")} style={{ "--bbui-numbers-fill": colour(b) } as React.CSSProperties} d={barTo(bx(i), y0, y1, bw)}>
+                      <title>{`${names[i]}: ${b.total ? fmt(b.to, { unit }) : `${sign(b.to - b.from)}, running total ${fmt(b.to, { unit })}`}`}</title>
+                    </path>
+                  );
+                })}
+                <g className="bbui-numbers-fade">
+                  {bars.slice(0, -1).map((b, i) => (
+                    <line key={i} className="bbui-numbers-joint" x1={bx(i) + bw} x2={bx(i + 1)} y1={y(b.to)} y2={y(b.to)} />
+                  ))}
+                  {bars.map((b, i) => (
+                    <text key={i} className="bbui-numbers-label" x={bx(i) + bw / 2} y={b.to >= b.from ? y(b.to) - 5 : y(b.to) + 13} textAnchor="middle">
+                      {b.total ? short(b.to) : sign(b.to - b.from)}
+                    </text>
+                  ))}
+                </g>
+              </Drawn>
+            </svg>
+            <div className="bbui-numbers-steps bbui-numbers-tick" style={{ gridTemplateColumns: `repeat(${bars.length}, ${slot}px)`, marginLeft: left }} aria-hidden="true">
+              {bars.map((_, i) => (
+                <span key={i}>{names[i]}</span>
+              ))}
+            </div>
+          </div>
+        </div>
+        {unit ? <span className="bbui-numbers-tick bbui-numbers-unit">Values in {unit}</span> : null}
+      </Chart>
+    );
+  },
+});
+
 // Group ---------------------------------------------------------------------------------------
 
 export const numbersGroup: ExtraGroup = {
   name: "Numbers and charts",
   notes: [
-    "For bar, line, area, pie, radar and scatter charts, tables and single metrics use the built-ins; these cover levels, shares, distributions and matrices.",
+    "For bar, line, area, pie, radar and scatter charts, tables and single metrics use the built-ins; these cover levels, shares, distributions, matrices, flows, overlaps and targets.",
     'Object arguments are written inline: Funnel([{label: "Visited", value: 1200}, {label: "Paid", value: 90}]).',
   ],
-  components: [Progress, Gauge, Sparkline, SegmentedBar, SegmentedBarPart, CalendarHeatmap, Treemap, Histogram, BoxPlot, Heatmap, Funnel, KeyValue, Grid],
+  components: [Progress, Gauge, Sparkline, SegmentedBar, SegmentedBarPart, CalendarHeatmap, Treemap, Histogram, BoxPlot, Heatmap, Funnel, KeyValue, Grid, Sankey, Quadrant, Bullet, Venn, Bridge],
   examples: {
     Progress: `root = Stack([title, rows, tables])
 title = TextContent("Database migration", "large-heavy")
@@ -695,6 +1123,21 @@ funnel = Funnel([{label: "Visited pricing", value: 12400}, {label: "Started tria
     KeyValue: `root = Stack([title, facts])
 title = TextContent("Pull request 482", "large-heavy")
 facts = KeyValue({Branch: "fix/upload-race", Author: "sam", Checks: Tag("2 failing"), Updated: "2 hours ago"})`,
+    Sankey: `root = Stack([title, flow])
+title = TextContent("Engineering budget by team and project, FY2027 (sample)", "large-heavy")
+flow = Sankey([{from: "Budget", to: "Platform", value: 1800000}, {from: "Budget", to: "Product", value: 2400000}, {from: "Budget", to: "Data", value: 800000}, {from: "Platform", to: "Infrastructure", value: 1100000}, {from: "Platform", to: "Developer tools", value: 700000}, {from: "Product", to: "Checkout", value: 1300000}, {from: "Product", to: "Search", value: 1100000}, {from: "Data", to: "Search", value: 300000}, {from: "Data", to: "Reporting", value: 500000}], "USD")`,
+    Quadrant: `root = Stack([title, quad])
+title = TextContent("Roadmap candidates for Q1 (sample scores)", "large-heavy")
+quad = Quadrant([{label: "Saved searches", x: 25, y: 80}, {label: "SSO", x: 70, y: 85}, {label: "Usage alerts", x: 40, y: 68}, {label: "Offline sync", x: 85, y: 60}, {label: "CSV export", x: 15, y: 40}, {label: "Dark mode", x: 30, y: 30}, {label: "Audit log", x: 62, y: 28}], "Effort", "Impact", ["Quick wins", "Big bets", "Fill-ins", "Money pits"])`,
+    Bullet: `root = Stack([title, kpis])
+title = TextContent("Q3 targets at week 10 of 13 (sample)", "large-heavy")
+kpis = Bullet([{label: "Revenue, k USD", value: 412, target: 450, bands: [300, 400]}, {label: "New customers", value: 128, target: 120, bands: [80, 110]}, {label: "NPS", value: 41, target: 50, max: 100, bands: [20, 40]}, {label: "Tickets closed", value: 930, target: 1200, bands: [800, 1000], tone: "warn"}])`,
+    Venn: `root = Stack([title, venn])
+title = TextContent("Monthly active users by platform, October (sample)", "large-heavy")
+venn = Venn(["iOS", "Android", "Web"], [{sets: ["iOS"], value: 4200}, {sets: ["Android"], value: 5100}, {sets: ["Web"], value: 3300}, {sets: ["iOS", "Android"], value: 300}, {sets: ["iOS", "Web"], value: 1500}, {sets: ["Android", "Web"], value: 1200}, {sets: ["iOS", "Android", "Web"], value: 400, label: "All three"}], "users")`,
+    Bridge: `root = Stack([title, bridge])
+title = TextContent("Monthly recurring revenue, August to September (sample)", "large-heavy")
+bridge = Bridge([{label: "August", value: 820}, {label: "New", value: 96}, {label: "Expansion", value: 41}, {label: "Contraction", value: -18}, {label: "Churn", value: -52}], "September", "k USD", "up")`,
     Grid: `root = Stack([grid])
 grid = Grid([api, worker, search, billing], 2)
 api = KeyValue({Service: "API", Status: "Healthy", p95: "120 ms"})

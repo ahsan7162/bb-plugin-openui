@@ -1,0 +1,363 @@
+/* Hallmark · shape: app screen · scope: Expressive group · genre: modern-minimal · theme: BB (kit tokens) · states: 8 · v1.0.0 */
+/* Expressive (expressive.tsx): the kit's one opt-in motion group. It breaks the base motion and decoration
+   rules of DESIGN.md (no glow, no gradients, no loops, 420ms at most) only as DESIGN.md's section
+   "Expressive group (opt-in motion)" allows, and keeps that section's limits: loops (Marquee, Orbit) pause on
+   hover and focus, have a pause button and stop off screen or when the page is hidden; flourishes (beams,
+   hero border and shimmer, count-up, typewriter, confetti) run under 5 seconds and rest; the caret blinks once a
+   second; nothing moves while streaming; reduced motion shows the still end state. Gradients and glows are
+   colour-mix steps of the accent with the surface. Durations longer than the kit's are multiples of its tokens.
+   Two flourishes animate a paint-only property rather than transform or opacity, as the group's brief asks:
+   the beam light moves by stroke-dashoffset and the hero border turns a registered angle (@property). Both
+   change no layout, run under 5 seconds and rest; reduced motion removes them.
+   Tokens from kit.css only; buttons are the kit's .bbui-btn. */
+/* Hallmark · waive 26b · no form controls of its own, no aria-disabled · every pressable control is the kit's .bbui-btn, which carries the active and disabled states; spotlight cards and orbit items take focus but are never pressed */
+
+.bbui-expressive-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.bbui-expressive-controls { display: flex; }
+/* The final text sizes the box (invisible); the moving copy sits on top of it, so nothing shifts. */
+.bbui-expressive-stack { display: inline-grid; }
+.bbui-expressive-stack > * { grid-area: 1 / 1; min-width: 0; }
+.bbui-expressive-ghost { visibility: hidden; }
+
+/* Circles for Beams and Orbit: the image, or initials. */
+.bbui-expressive-avatar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--bbui-rule);
+  border-radius: 50%;
+  background: var(--bbui-surface);
+  color: var(--bbui-ink);
+  font: var(--bbui-head);
+  overflow: hidden;
+}
+.bbui-expressive-avatar[data-hub] {
+  width: 64px;
+  height: 64px;
+  border-color: color-mix(in oklch, var(--bbui-accent) 55%, var(--bbui-rule));
+  box-shadow: 0 0 0 4px var(--bbui-accent-soft), 0 0 24px color-mix(in oklch, var(--bbui-accent) 28%, transparent);
+}
+.bbui-expressive-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.bbui-expressive-node { position: relative; display: grid; justify-items: center; gap: var(--bbui-s1); min-width: 0; max-width: 7rem; text-align: center; }
+.bbui-expressive-node > span:last-child { overflow-wrap: anywhere; }
+.bbui-expressive-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--bbui-r-control);
+  background: var(--bbui-accent-soft);
+  color: var(--bbui-accent);
+}
+
+/* CountUp */
+.bbui-expressive-count { display: flex; flex-wrap: wrap; gap: var(--bbui-s4) var(--bbui-s6); margin: 0; }
+.bbui-expressive-stat { display: flex; flex-direction: column; gap: var(--bbui-s1); flex: 1 1 8rem; min-width: 0; }
+.bbui-expressive-stat dt { order: 2; }
+.bbui-expressive-stat dd { margin: 0; }
+.bbui-expressive-figure { order: 1; font: var(--bbui-figure); font-size: 32px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.bbui-expressive-delta { order: 3; }
+
+/* Marquee */
+.bbui-expressive-marquee { display: grid; gap: var(--bbui-s2); min-width: 0; }
+.bbui-expressive-viewport {
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, var(--bbui-ink) 10%, var(--bbui-ink) 90%, transparent);
+}
+.bbui-expressive-track { display: flex; width: max-content; animation: bbui-expressive-slide var(--bbui-expressive-loop) linear infinite; }
+.bbui-expressive-track[data-reverse] { animation-direction: reverse; }
+.bbui-expressive-track[data-running="false"],
+.bbui-expressive-viewport:hover .bbui-expressive-track,
+.bbui-expressive-viewport:focus-within .bbui-expressive-track { animation-play-state: paused; }
+/* Each copy ends with the gap, so the second copy lands exactly where the first began. */
+.bbui-expressive-chips { display: flex; flex: none; gap: var(--bbui-s2); margin: 0; padding: 0 var(--bbui-s2) 0 0; list-style: none; }
+.bbui-expressive-chips.bbui-expressive-still { flex-wrap: wrap; padding: 0; }
+.bbui-expressive-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bbui-s2);
+  min-height: 32px;
+  padding: 0 var(--bbui-s3);
+  border: 1px solid var(--bbui-rule);
+  border-radius: var(--bbui-r-control);
+  background: var(--bbui-surface);
+  white-space: nowrap;
+}
+.bbui-expressive-chip img { height: 20px; width: auto; max-width: 80px; object-fit: contain; }
+@keyframes bbui-expressive-slide { to { transform: translateX(-50%); } }
+
+/* Beams */
+.bbui-expressive-beams {
+  display: grid;
+  gap: var(--bbui-s2);
+  margin: 0;
+  border-radius: var(--bbui-r-well);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+.bbui-expressive-beams:focus-visible { outline-color: var(--bbui-ring); }
+.bbui-expressive-beams-stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--bbui-s4);
+  padding: var(--bbui-s3) 0;
+}
+.bbui-expressive-beams-svg { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.bbui-expressive-side { position: relative; display: grid; gap: var(--bbui-s4); margin: 0; padding: 0; list-style: none; min-width: 0; }
+.bbui-expressive-side[data-column="left"] { justify-items: start; }
+.bbui-expressive-side[data-column="right"] { justify-items: end; }
+.bbui-expressive-line { fill: none; stroke: var(--bbui-rule); stroke-width: 1.5; }
+.bbui-expressive-light {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 14 186;
+  stroke-dashoffset: 14;
+  opacity: 0;
+  filter: drop-shadow(0 0 3px color-mix(in oklch, var(--bbui-accent) 55%, transparent));
+}
+[data-run] > .bbui-expressive-light {
+  animation: bbui-expressive-beam calc(var(--bbui-long) * 3) var(--bbui-ease-in-out) calc(var(--bbui-expressive-step) * var(--bbui-micro)) 3 both;
+}
+@keyframes bbui-expressive-beam {
+  0% { stroke-dashoffset: 14; opacity: 0; }
+  15%, 85% { opacity: 1; }
+  100% { stroke-dashoffset: -100; opacity: 0; }
+}
+.bbui-expressive-beams figcaption { text-align: center; }
+
+/* Spotlight */
+.bbui-expressive-spotlight {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  gap: var(--bbui-s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bbui-expressive-cell { display: grid; min-width: 0; perspective: 700px; }
+.bbui-expressive-card {
+  --bbui-expressive-x: 50%;
+  --bbui-expressive-y: 50%;
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--bbui-s2);
+  padding: var(--bbui-s4);
+  border: 1px solid var(--bbui-rule);
+  border-radius: var(--bbui-r-well);
+  background: var(--bbui-surface);
+  overflow: hidden;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: transform var(--bbui-short) var(--bbui-ease-out);
+}
+.bbui-expressive-card > * { position: relative; z-index: 1; margin: 0; }
+.bbui-expressive-card::before,
+.bbui-expressive-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--bbui-short) var(--bbui-ease-out);
+}
+/* The light under the cursor. */
+.bbui-expressive-card::before {
+  background: radial-gradient(240px circle at var(--bbui-expressive-x) var(--bbui-expressive-y), color-mix(in oklch, var(--bbui-accent) 16%, transparent), transparent 70%);
+}
+/* The border highlight: the same light, masked to a 1px ring. */
+.bbui-expressive-card::after {
+  padding: 1px;
+  background: radial-gradient(160px circle at var(--bbui-expressive-x) var(--bbui-expressive-y), var(--bbui-accent), transparent 70%);
+  mask: linear-gradient(var(--bbui-ink) 0 0) content-box exclude, linear-gradient(var(--bbui-ink) 0 0);
+}
+.bbui-expressive-spotlight:not([data-effect="tilt"]) .bbui-expressive-card[data-lit]::before,
+.bbui-expressive-spotlight:not([data-effect="tilt"]) .bbui-expressive-card[data-lit]::after,
+.bbui-expressive-card:focus-visible::before,
+.bbui-expressive-card:focus-visible::after { opacity: 1; }
+/* Keyboard focus: a still, centred light. */
+.bbui-expressive-card:focus-visible {
+  --bbui-expressive-x: 50% !important;
+  --bbui-expressive-y: 50% !important;
+  outline-color: var(--bbui-ring);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .bbui-expressive-spotlight:not([data-effect="spotlight"]) .bbui-expressive-card {
+    transform: rotateX(var(--bbui-expressive-rx, 0deg)) rotateY(var(--bbui-expressive-ry, 0deg));
+  }
+  .bbui-expressive-spotlight:not([data-effect="spotlight"]) .bbui-expressive-card[data-lit] { transition-duration: var(--bbui-micro); }
+}
+
+/* Hero: a conic accent ramp turning behind a 1px gap, then resting. */
+@property --bbui-expressive-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.bbui-expressive-hero { position: relative; display: grid; padding: 1px; border-radius: var(--bbui-r-well); isolation: isolate; }
+.bbui-expressive-ring {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--bbui-expressive-angle),
+    var(--bbui-accent),
+    color-mix(in oklch, var(--bbui-accent) 38%, var(--bbui-surface)) 25%,
+    color-mix(in oklch, var(--bbui-accent) 78%, var(--bbui-surface)) 50%,
+    color-mix(in oklch, var(--bbui-accent) 38%, var(--bbui-surface)) 75%,
+    var(--bbui-accent)
+  );
+}
+.bbui-expressive-ring[data-run] { animation: bbui-expressive-turn calc(var(--bbui-long) * 3.75) linear 3; }
+@keyframes bbui-expressive-turn { to { --bbui-expressive-angle: 360deg; } }
+.bbui-expressive-panel {
+  display: grid;
+  justify-items: start;
+  gap: var(--bbui-s3);
+  min-width: 0;
+  padding: var(--bbui-s6);
+  border-radius: calc(var(--bbui-r-well) - 1px);
+  background: var(--bbui-surface);
+}
+.bbui-expressive-badge {
+  padding: 2px var(--bbui-s2);
+  border: 1px solid color-mix(in oklch, var(--bbui-accent) 35%, transparent);
+  border-radius: var(--bbui-r-control);
+  background: var(--bbui-accent-soft);
+  color: var(--bbui-ink);
+  font: var(--bbui-small);
+}
+.bbui-expressive-title {
+  position: relative;
+  max-width: 100%;
+  margin: 0;
+  font: var(--bbui-head);
+  font-size: 26px;
+  line-height: 1.2;
+  overflow: clip;
+  text-wrap: balance;
+}
+/* Shimmer: a window with a soft band slides across while the accent copy inside slides back, so the
+   copy stays over the title and only the band moves. Transform only. */
+.bbui-expressive-shine {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent 30%, var(--bbui-ink) 50%, transparent 70%);
+  animation: bbui-expressive-sweep calc(var(--bbui-long) * 4) var(--bbui-ease-in-out) var(--bbui-long) 2 both;
+}
+.bbui-expressive-shine > span { display: block; color: var(--bbui-accent); animation: inherit; animation-name: bbui-expressive-sweep-back; }
+@keyframes bbui-expressive-sweep { from { transform: translateX(-75%); } to { transform: translateX(75%); } }
+@keyframes bbui-expressive-sweep-back { from { transform: translateX(75%); } to { transform: translateX(-75%); } }
+.bbui-expressive-subtitle { max-width: 60ch; margin: 0; color: var(--bbui-muted); }
+.bbui-expressive-actions { display: flex; flex-wrap: wrap; gap: var(--bbui-s2); padding-top: var(--bbui-s1); }
+
+/* Celebrate */
+.bbui-expressive-celebrate {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--bbui-s2);
+  padding: var(--bbui-s6) var(--bbui-s4);
+  border-radius: var(--bbui-r-well);
+  background: radial-gradient(ellipse at 50% 0%, color-mix(in oklch, var(--bbui-accent) 14%, transparent), transparent 70%), var(--bbui-well);
+  text-align: center;
+}
+.bbui-expressive-celebrate-title { margin: 0; font: var(--bbui-figure); text-wrap: balance; }
+.bbui-expressive-celebrate p { max-width: 52ch; margin: 0; }
+.bbui-expressive-celebrate .bbui-btn { margin-top: var(--bbui-s2); }
+
+/* Typewriter */
+.bbui-expressive-type { min-width: 0; }
+.bbui-expressive-type .bbui-expressive-stack { display: grid; }
+.bbui-expressive-type p { margin: 0; font: var(--bbui-head); font-size: 18px; line-height: 1.45; }
+/* Zero width (the bar is its shadow), so the caret never changes where a line wraps. */
+.bbui-expressive-caret {
+  display: inline-block;
+  width: 0;
+  height: 1.1em;
+  vertical-align: text-bottom;
+  box-shadow: 1px 0 0 1px var(--bbui-accent);
+  animation: bbui-expressive-blink calc(var(--bbui-long) * 2.4) steps(1) infinite;
+}
+@keyframes bbui-expressive-blink { 50% { opacity: 0; } }
+.bbui-expressive-word { display: inline-block; animation: bbui-expressive-rise var(--bbui-long) var(--bbui-ease-out) var(--bbui-expressive-delay) both; }
+@keyframes bbui-expressive-rise { from { opacity: 0; transform: translateY(4px); } }
+
+/* Orbit: rings turn one way, their items the other, so labels stay upright. */
+.bbui-expressive-orbit { display: grid; gap: var(--bbui-s2); min-width: 0; padding-block: var(--bbui-s3); container-type: inline-size; }
+/* The side margin leaves room for chips that overhang the outer ring. */
+.bbui-expressive-stage { position: relative; width: min(100% - 64px, 340px); aspect-ratio: 1; margin-inline: auto; }
+@container (max-width: 420px) {
+  .bbui-expressive-orbit-hub .bbui-expressive-avatar[data-hub] { width: 48px; height: 48px; }
+}
+.bbui-expressive-path {
+  position: absolute;
+  border: 1px dashed var(--bbui-rule);
+  border-radius: 50%;
+  animation: bbui-expressive-spin calc(var(--bbui-long) * 95) linear infinite;
+}
+.bbui-expressive-path[data-ring="inner"] { inset: 22%; }
+.bbui-expressive-path[data-ring="outer"] { inset: 2%; animation-direction: reverse; }
+.bbui-expressive-stage[data-rings="1"] .bbui-expressive-path { inset: 10%; }
+.bbui-expressive-orbiter {
+  position: absolute;
+  translate: -50% -50%;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 var(--bbui-s2);
+  border: 1px solid var(--bbui-rule);
+  border-radius: var(--bbui-r-control);
+  background: var(--bbui-surface);
+  font: var(--bbui-small);
+  white-space: nowrap;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  animation: bbui-expressive-spin calc(var(--bbui-long) * 95) linear infinite reverse;
+}
+.bbui-expressive-path[data-ring="outer"] .bbui-expressive-orbiter { animation-direction: normal; }
+.bbui-expressive-orbiter:focus-visible { z-index: 2; outline-color: var(--bbui-ring); }
+.bbui-expressive-orbiter[data-image] { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 50%; }
+.bbui-expressive-orbiter[data-image] img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.bbui-expressive-orbiter[data-image] .bbui-expressive-orbit-label {
+  position: absolute;
+  top: calc(100% + var(--bbui-s1));
+  left: 50%;
+  translate: -50% 0;
+  padding: 0 var(--bbui-s1);
+  border-radius: var(--bbui-r-control);
+  background: var(--bbui-surface);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--bbui-short) var(--bbui-ease-out);
+}
+.bbui-expressive-orbiter[data-image]:hover .bbui-expressive-orbit-label,
+.bbui-expressive-orbiter[data-image]:focus-visible .bbui-expressive-orbit-label { opacity: 1; }
+.bbui-expressive-orbit-hub { position: absolute; top: 50%; left: 50%; translate: -50% -50%; }
+.bbui-expressive-stage[data-running="false"] :is(.bbui-expressive-path, .bbui-expressive-orbiter),
+.bbui-expressive-stage:hover :is(.bbui-expressive-path, .bbui-expressive-orbiter),
+.bbui-expressive-stage:focus-within :is(.bbui-expressive-path, .bbui-expressive-orbiter) { animation-play-state: paused; }
+@keyframes bbui-expressive-spin { to { transform: rotate(1turn); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .bbui-expressive-track, .bbui-expressive-light, .bbui-expressive-ring, .bbui-expressive-shine, .bbui-expressive-shine > span,
+  .bbui-expressive-caret, .bbui-expressive-word, .bbui-expressive-path, .bbui-expressive-orbiter { animation: none; }
+  .bbui-expressive-shine { display: none; }
+  .bbui-expressive-card, .bbui-expressive-card::before, .bbui-expressive-card::after, .bbui-expressive-orbit-label { transition: none; }
+}

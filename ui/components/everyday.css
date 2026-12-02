@@ -1,0 +1,280 @@
+/* Hallmark · shape: app screen · scope: Everyday tools group · genre: modern-minimal · theme: BB (kit tokens) · states: 8 · v1.0.0 */
+/* Everyday tools (everyday.tsx). Tokens from kit.css only; buttons are the kit's .bbui-btn. */
+
+.bbui-everyday-zones, .bbui-everyday-checklist, .bbui-everyday-tiers, .bbui-everyday-redline, .bbui-everyday-matrix,
+.bbui-everyday-recipe { display: grid; gap: var(--bbui-s3); min-width: 0; }
+.bbui-everyday-zones > *, .bbui-everyday-checklist > *, .bbui-everyday-tiers > *, .bbui-everyday-redline > *, .bbui-everyday-matrix > *,
+.bbui-everyday-recipe > * { min-width: 0; }
+.bbui-everyday-title, .bbui-everyday-section h4, .bbui-everyday-hint, .bbui-everyday-foot, .bbui-everyday-redline > p { margin: 0; }
+.bbui-everyday-section { display: grid; gap: var(--bbui-s2); min-width: 0; }
+.bbui-everyday-checks, .bbui-everyday-steps, .bbui-everyday-zone-list, .bbui-everyday-tier-rows { list-style: none; margin: 0; padding: 0; }
+.bbui-everyday-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bbui-s2); padding-top: var(--bbui-s1); }
+.bbui-everyday-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.bbui-everyday-error { display: inline-flex; align-items: flex-start; gap: var(--bbui-s1); color: var(--bbui-danger-text); overflow-wrap: anywhere; }
+.bbui-everyday-error svg { flex: none; margin-top: 2px; }
+/* Icon-only control: the kit button squared to 32px; its ::before keeps the 44px hit area. */
+.bbui-btn.bbui-everyday-icon { width: 32px; padding: 0; justify-content: center; flex: none; }
+
+/* Progress: scaleX from the left, never width. */
+.bbui-everyday-bar { display: block; height: 4px; border-radius: var(--bbui-r-control); background: var(--bbui-well); overflow: hidden; }
+.bbui-everyday-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--bbui-accent);
+  transform-origin: left center;
+  transition: transform var(--bbui-long) var(--bbui-ease-out);
+}
+.bbui-everyday-bar-small { flex: 0 0 4rem; }
+
+/* Native checkboxes: the accent fills the tick; the row's label is the hit area. */
+.bbui-everyday-box {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: calc((1lh - 16px) / 2) 0 0; /* centred on the first line of the label beside it */
+  font: inherit;
+  accent-color: var(--bbui-accent);
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: transform var(--bbui-micro) var(--bbui-ease-out);
+}
+.bbui-everyday-box:focus-visible { outline-color: var(--bbui-ring); transition: none; }
+.bbui-everyday-box:active { transform: translateY(1px); }
+.bbui-everyday-box:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.bbui-everyday-box:disabled + label { cursor: not-allowed; }
+
+/* A tickable row: checklist items, ingredients, recipe steps. Done stays in place, struck and muted. */
+.bbui-everyday-check {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  column-gap: var(--bbui-s2);
+  align-items: start;
+  padding: var(--bbui-s1) var(--bbui-s2);
+  margin-inline: calc(-1 * var(--bbui-s2));
+  border-radius: var(--bbui-r-control);
+  transition: background-color var(--bbui-micro) var(--bbui-ease-out);
+}
+.bbui-everyday-check-text { min-width: 0; overflow-wrap: anywhere; cursor: pointer; }
+.bbui-everyday-note { grid-column: 2; overflow-wrap: anywhere; }
+.bbui-everyday-check.is-done .bbui-everyday-check-text {
+  color: var(--bbui-muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--bbui-muted);
+}
+@media (hover: hover) {
+  .bbui-everyday-check:has(.bbui-everyday-box:enabled):hover { background: var(--bbui-well); }
+}
+
+/* Checklist */
+.bbui-everyday-progress { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: var(--bbui-s1) var(--bbui-s3); }
+.bbui-everyday-progress > .bbui-label { grid-column: -2; }
+.bbui-everyday-progress > .bbui-everyday-bar { grid-column: 1 / -1; }
+.bbui-everyday-group-head { display: flex; align-items: center; gap: var(--bbui-s2); }
+.bbui-everyday-group-head h4 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+/* TimeZones: rows of text + a 24 h strip; the scrubber shares the strip column, inset by half its
+   thumb, so the thumb's centre sits on the marker in every row. Stacks under 30rem. */
+.bbui-everyday-zones { container-type: inline-size; --bbui-everyday-thumb: 16px; }
+.bbui-everyday-zone-list { display: grid; gap: var(--bbui-s3); }
+.bbui-everyday-zone { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--bbui-s1); align-items: center; min-width: 0; }
+@container (min-width: 30rem) {
+  .bbui-everyday-zone { grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); column-gap: var(--bbui-s4); }
+}
+.bbui-everyday-zone-text { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--bbui-s2); align-items: baseline; min-width: 0; }
+.bbui-everyday-zone-text > .bbui-label:last-child { grid-column: 1 / -1; }
+.bbui-everyday-zone-text > .bbui-everyday-error { grid-column: 1 / -1; }
+.bbui-everyday-city { overflow-wrap: anywhere; }
+.bbui-everyday-zone-time { white-space: nowrap; }
+.bbui-everyday-outside { color: var(--bbui-ink); }
+.bbui-everyday-strip {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(48, minmax(0, 1fr));
+  height: 16px;
+  margin-inline: calc(var(--bbui-everyday-thumb) / 2);
+  border-radius: var(--bbui-r-control);
+  background: var(--bbui-well);
+  overflow: hidden;
+}
+.bbui-everyday-run { grid-row: 1; background: var(--bbui-accent-soft); }
+/* Follows the scrubber directly, so no transition. */
+.bbui-everyday-marker { position: absolute; top: 0; bottom: 0; left: calc(var(--at) * (100% - 2px)); width: 2px; background: var(--bbui-ink); }
+.bbui-everyday-range {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  border-radius: var(--bbui-r-control);
+}
+.bbui-everyday-range::-webkit-slider-runnable-track { height: 4px; border-radius: var(--bbui-r-control); background: var(--bbui-rule); }
+.bbui-everyday-range::-moz-range-track { height: 4px; border-radius: var(--bbui-r-control); background: var(--bbui-rule); }
+.bbui-everyday-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  width: var(--bbui-everyday-thumb);
+  height: var(--bbui-everyday-thumb);
+  margin-top: calc((4px - var(--bbui-everyday-thumb)) / 2);
+  border: 2px solid var(--bbui-surface);
+  border-radius: 50%;
+  background: var(--bbui-accent);
+  transition: background-color var(--bbui-micro) var(--bbui-ease-out);
+}
+.bbui-everyday-range::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--bbui-everyday-thumb);
+  height: var(--bbui-everyday-thumb);
+  border: 2px solid var(--bbui-surface);
+  border-radius: 50%;
+  background: var(--bbui-accent);
+  transition: background-color var(--bbui-micro) var(--bbui-ease-out);
+}
+.bbui-everyday-range:focus-visible { outline-color: var(--bbui-ring); }
+@media (hover: hover) {
+  .bbui-everyday-range:enabled:hover::-webkit-slider-thumb { background: color-mix(in oklch, var(--bbui-accent) 82%, var(--bbui-ink)); }
+  .bbui-everyday-range:enabled:hover::-moz-range-thumb { background: color-mix(in oklch, var(--bbui-accent) 82%, var(--bbui-ink)); }
+}
+.bbui-everyday-range:active { cursor: grabbing; }
+.bbui-everyday-range:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* TierList: the tier cell steps down an accent lightness ramp (--bbui-everyday-p, set per tier); ink text on every step. */
+.bbui-everyday-tier-rows { display: grid; gap: 0; }
+.bbui-everyday-tier { display: grid; grid-template-columns: 3rem minmax(0, 1fr); gap: var(--bbui-s3); align-items: stretch; padding-block: var(--bbui-s1); }
+.bbui-everyday-tier + .bbui-everyday-tier { border-top: 1px solid var(--bbui-rule); }
+.bbui-everyday-tier-name {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  border-radius: var(--bbui-r-control);
+  background: color-mix(in oklch, var(--bbui-accent) calc(var(--bbui-everyday-p) * 1%), var(--bbui-surface));
+  color: var(--bbui-ink);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.bbui-everyday-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bbui-s1) var(--bbui-s2); min-width: 0; }
+.bbui-btn.bbui-everyday-chip { max-width: 100%; padding: 0 var(--bbui-s3); font: var(--bbui-text); text-align: left; overflow-wrap: anywhere; }
+.bbui-btn.bbui-everyday-chip[aria-pressed="true"] { border-color: var(--bbui-accent); background: var(--bbui-accent-soft); }
+.bbui-everyday-mover {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bbui-s2);
+  padding: var(--bbui-s2) var(--bbui-s3);
+  border-radius: var(--bbui-r-well);
+  background: var(--bbui-well);
+}
+.bbui-everyday-mover-text { display: grid; flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
+.bbui-everyday-select {
+  height: 32px;
+  padding: 0 var(--bbui-s2);
+  border: 1px solid var(--bbui-field);
+  border-radius: var(--bbui-r-control);
+  background: var(--bbui-surface);
+  color: var(--bbui-ink);
+  font: var(--bbui-text);
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: border-color var(--bbui-micro) var(--bbui-ease-out), transform var(--bbui-micro) var(--bbui-ease-out);
+}
+@media (hover: hover) {
+  .bbui-everyday-select:enabled:hover { border-color: color-mix(in oklch, var(--bbui-field), var(--bbui-ink) 30%); }
+}
+.bbui-everyday-select:focus-visible { outline-color: var(--bbui-ring); transition: none; }
+.bbui-everyday-select:active { transform: translateY(1px); }
+.bbui-everyday-select:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+
+/* Redline: inline changes in running text. Accepted: the old text struck, the new underlined in accent.
+   Rejected: the old text restored in ink, the suggestion struck, on a well. Text stays ink or muted. */
+.bbui-everyday-prose { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
+.bbui-everyday-change {
+  padding: 1px 2px;
+  border-radius: var(--bbui-r-control);
+  cursor: pointer;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+  transition: background-color var(--bbui-micro) var(--bbui-ease-out);
+}
+.bbui-everyday-change:focus-visible { outline-color: var(--bbui-ring); transition: none; }
+@media (hover: hover) {
+  .bbui-everyday-change:hover { background: var(--bbui-well); }
+  .bbui-everyday-change[data-state="rejected"]:hover { background: color-mix(in oklch, var(--bbui-well), var(--bbui-ink) 8%); }
+}
+.bbui-everyday-change:active { background: var(--bbui-accent-soft); }
+.bbui-everyday-change del { color: var(--bbui-muted); text-decoration: line-through; text-decoration-color: var(--bbui-danger); }
+.bbui-everyday-change ins { color: var(--bbui-ink); text-decoration: underline 2px; text-decoration-color: var(--bbui-accent); text-underline-offset: 3px; }
+.bbui-everyday-change del + ins { margin-inline-start: var(--bbui-s1); }
+.bbui-everyday-change[data-state="rejected"] { background: var(--bbui-well); }
+.bbui-everyday-change[data-state="rejected"] del { color: var(--bbui-ink); text-decoration: none; }
+.bbui-everyday-change[data-state="rejected"] ins { color: var(--bbui-muted); text-decoration: line-through; text-decoration-color: var(--bbui-muted); }
+.bbui-everyday-space { margin-inline: 2px; padding: 0 var(--bbui-s1); border: 1px dashed var(--bbui-rule); border-radius: var(--bbui-r-control); font: var(--bbui-tiny); color: var(--bbui-muted); }
+
+/* FeatureMatrix: horizontal rules only; the feature column stays put when the table scrolls sideways. */
+.bbui-everyday-matrix-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--bbui-s2); }
+.bbui-everyday-toggle { display: inline-flex; align-items: center; gap: var(--bbui-s2); min-height: 32px; font: var(--bbui-small); }
+.bbui-everyday-toggle .bbui-everyday-box { margin: 0; }
+.bbui-everyday-toggle label { cursor: pointer; }
+.bbui-everyday-scroll { overflow-x: auto; overscroll-behavior-x: contain; min-width: 0; border-radius: var(--bbui-r-control); outline: 2px solid transparent; outline-offset: 2px; }
+.bbui-everyday-scroll:focus-visible { outline-color: var(--bbui-ring); }
+.bbui-everyday-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.bbui-everyday-table th, .bbui-everyday-table td { padding: var(--bbui-s2) var(--bbui-s3); border-bottom: 1px solid var(--bbui-rule); text-align: left; vertical-align: top; }
+.bbui-everyday-table thead th { vertical-align: bottom; font-weight: inherit; }
+.bbui-everyday-table thead th > span { display: block; }
+.bbui-everyday-table .bbui-everyday-col { min-width: 5rem; text-align: center; overflow-wrap: anywhere; }
+.bbui-everyday-table thead .bbui-everyday-col.is-recommended { background: var(--bbui-accent-soft); border-radius: var(--bbui-r-control) var(--bbui-r-control) 0 0; }
+.bbui-everyday-feature { position: sticky; left: 0; z-index: 1; min-width: 7rem; max-width: 15rem; background: var(--bbui-surface); font: var(--bbui-text); overflow-wrap: anywhere; }
+.bbui-everyday-table tbody .bbui-everyday-feature > span { display: block; }
+.bbui-everyday-group-row th { padding-top: var(--bbui-s4); }
+.bbui-everyday-group-row th > span { position: sticky; left: var(--bbui-s3); display: inline-block; }
+.bbui-everyday-yes, .bbui-everyday-no { display: inline-flex; vertical-align: middle; }
+.bbui-everyday-yes { color: var(--bbui-ink); }
+.bbui-everyday-no { color: var(--bbui-muted); }
+.bbui-everyday-partial path { fill: currentColor; } /* Contrast's inner half filled, so it reads as half, not a letter */
+
+/* Recipe */
+.bbui-everyday-recipe-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--bbui-s1) var(--bbui-s3); }
+.bbui-everyday-time { display: inline-flex; align-items: center; gap: var(--bbui-s1); }
+.bbui-everyday-serves { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bbui-s1); }
+.bbui-everyday-serves > .bbui-label { margin-left: var(--bbui-s1); }
+.bbui-everyday-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 3rem;
+  height: 32px;
+  padding: 0 var(--bbui-s2);
+  border: 1px solid var(--bbui-field);
+  border-radius: var(--bbui-r-control);
+  font: var(--bbui-head);
+  font-variant-numeric: tabular-nums;
+}
+.bbui-everyday-amount { font-weight: 560; }
+.bbui-everyday-steps { counter-reset: bbui-everyday-step; display: grid; gap: var(--bbui-s1); }
+.bbui-everyday-steps > li { counter-increment: bbui-everyday-step; grid-template-columns: 1.25rem 16px minmax(0, 1fr); }
+.bbui-everyday-steps > li::before { content: counter(bbui-everyday-step); color: var(--bbui-muted); font-variant-numeric: tabular-nums; }
+/* The step's checkbox gets a 44px hit area from its wrapping label. */
+.bbui-everyday-hit { display: grid; place-items: center; width: 16px; height: 22px; position: relative; cursor: pointer; }
+.bbui-everyday-hit::before { content: ""; position: absolute; inset: -11px -14px; }
+.bbui-everyday-hit .bbui-everyday-box { margin: 0; }
+.bbui-everyday-md { cursor: auto; }
+.bbui-everyday-md p, .bbui-everyday-md ul, .bbui-everyday-md ol { margin: 0; }
+.bbui-everyday-md > * + * { margin-top: var(--bbui-s1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .bbui-everyday-bar > span, .bbui-everyday-box, .bbui-everyday-check, .bbui-everyday-select, .bbui-everyday-change,
+  .bbui-everyday-range::-webkit-slider-thumb, .bbui-everyday-range::-moz-range-thumb { transition: none; }
+}

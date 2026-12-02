@@ -65,6 +65,18 @@ A group is one file `ui/components/<group>.tsx` exporting one `ExtraGroup` (`typ
 7. Layout: fits the chat measure (about 640 to 760px) and down to 320px; `min-width: 0` on flex/grid children; long text wraps (`overflow-wrap: anywhere` for paths and hashes); tables full width, horizontal rules only, no outer border.
 8. Accessibility: semantic elements (`button`, `ol`, `dl`, `table`, `figure` + `figcaption`), charts get `role="img"` and an `aria-label` that states what the chart shows, contrast AA.
 
+## Expressive group (opt-in motion)
+
+One group, `expressive.tsx`, is allowed to break the motion and decoration rules above, for showcase and celebration moments (a launch summary, a finished checklist), never for ordinary data. Everything else in this file still applies to it: tokens only, copy rules, accessibility, layout, streaming guards. What it may do, and the limits:
+
+- **Allowed:** gradients and glows built from the accent ramp (`color-mix` of `--bbui-accent` with the surface), cursor-following light, tilt up to 6 degrees, motion longer than 420ms, continuous loops, particles on a canvas.
+- **Loops pause or stop.** Anything that moves for more than 5 seconds pauses on hover and on focus inside it, has a visible pause/play button, and stops when off screen (IntersectionObserver) or when the page is hidden. Short flourishes (shimmer, beams) run a few cycles and then rest.
+- **No flashing** more than three times a second, no sound, no autoplay video.
+- **Reduced motion** (`prefers-reduced-motion: reduce`) shows the finished, static state at once: final numbers, full text, a still layout, no particles.
+- **Nothing moves while streaming.** Motion starts once the reply has finished (`useStreaming()` false).
+- **Still `transform` and `opacity`** (and canvas) for anything that animates; never animate layout properties.
+- Group notes tell agents to use at most one expressive component per reply.
+
 ## Checks before you report
 
 ```bash

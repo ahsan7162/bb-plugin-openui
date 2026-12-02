@@ -98,12 +98,13 @@ const formatters = new Map<string, Intl.NumberFormat>();
 /** Locale number formatting with tabular-friendly output; `compact` gives 12.4K. */
 export function fmt(value: number, { decimals, compact = false, unit }: { decimals?: number; compact?: boolean; unit?: string } = {}): string {
   if (!Number.isFinite(value)) return "-";
-  const key = `${decimals}|${compact}`;
+  const places = decimals ?? (Math.abs(value) < 10 ? 2 : Math.abs(value) < 1000 ? 1 : 0);
+  const key = `${places}|${decimals !== undefined}|${compact}`;
   let format = formatters.get(key);
   if (!format) {
     format = new Intl.NumberFormat(undefined, {
       notation: compact ? "compact" : "standard",
-      maximumFractionDigits: decimals ?? (Math.abs(value) < 10 ? 2 : Math.abs(value) < 1000 ? 1 : 0),
+      maximumFractionDigits: places,
       minimumFractionDigits: decimals ?? 0,
     });
     formatters.set(key, format);

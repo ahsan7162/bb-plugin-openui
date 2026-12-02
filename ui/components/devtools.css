@@ -1,0 +1,409 @@
+/* Hallmark · shape: app screen · scope: component group (Developer tools) · genre: modern-minimal · theme: BB (kit tokens) · states: 8 · v1.0.0 */
+/* Developer tools (devtools.tsx): Regex, Cron, Request, Shortcuts, AnnotatedCode, Contrast. Kit tokens only (see DESIGN.md); buttons are the kit's .bbui-btn.
+   The one exception: Contrast's preview tile is painted inline in the colours being checked, because showing them is its job. */
+
+.bbui-devtools { display: grid; gap: var(--bbui-s3); margin: 0; min-width: 0; }
+.bbui-devtools > * { min-width: 0; }
+.bbui-devtools-title { margin: 0; }
+.bbui-devtools-stack { display: grid; gap: var(--bbui-s1); min-width: 0; }
+.bbui-devtools-part { display: grid; gap: var(--bbui-s1); min-width: 0; }
+.bbui-devtools-subhead { margin: 0; }
+.bbui-devtools-spread { display: flex; justify-content: space-between; align-items: center; gap: var(--bbui-s2); min-width: 0; }
+.bbui-devtools-wrap { flex-wrap: wrap; }
+.bbui-devtools-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--bbui-s2); }
+.bbui-devtools-code { font-family: var(--bbui-mono); font-size: 12px; overflow-wrap: anywhere; }
+.bbui-devtools-bad { color: var(--bbui-danger-text); }
+.bbui-devtools-count, .bbui-devtools-error { display: inline-flex; align-items: center; gap: var(--bbui-s1); }
+.bbui-devtools-count > svg, .bbui-devtools-error > svg { flex: none; }
+.bbui-devtools-error { margin: 0; font: var(--bbui-small); }
+.bbui-devtools-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Text fields: the inputs group's field, in this group's prefix. */
+.bbui-devtools-field {
+  min-width: 0;
+  height: 32px;
+  padding: 0 var(--bbui-s2);
+  border: 1px solid var(--bbui-field);
+  border-radius: var(--bbui-r-control);
+  background: transparent;
+  color: var(--bbui-ink);
+  font: var(--bbui-text);
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+  transition: border-color var(--bbui-micro) var(--bbui-ease-out);
+}
+.bbui-devtools-field.bbui-devtools-code { font-family: var(--bbui-mono); font-size: 12px; }
+.bbui-devtools-field::placeholder { color: var(--bbui-muted); }
+@media (hover: hover) {
+  .bbui-devtools-field:hover:not(:disabled) { border-color: color-mix(in oklch, var(--bbui-field), var(--bbui-ink) 30%); }
+}
+.bbui-devtools-field:focus-visible { outline-color: var(--bbui-ring); transition: none; }
+.bbui-devtools-field:disabled { opacity: 0.55; cursor: not-allowed; }
+.bbui-devtools-field[aria-invalid="true"] { border-color: var(--bbui-danger); }
+
+/* Chips: flags, time zone and platform toggles. Pressed is the selected state. */
+.bbui-devtools-chips { display: flex; flex-wrap: wrap; gap: var(--bbui-s1); }
+.bbui-devtools-chip {
+  appearance: none;
+  position: relative;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 var(--bbui-s3);
+  border: 1px solid var(--bbui-rule);
+  border-radius: var(--bbui-r-control);
+  background: transparent;
+  color: var(--bbui-muted);
+  font: var(--bbui-small);
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: background-color var(--bbui-micro) var(--bbui-ease-out), border-color var(--bbui-micro) var(--bbui-ease-out),
+    color var(--bbui-micro) var(--bbui-ease-out), transform var(--bbui-micro) var(--bbui-ease-out);
+}
+.bbui-devtools-chip.bbui-devtools-code { padding: 0 var(--bbui-s2); font-family: var(--bbui-mono); font-size: 12px; }
+.bbui-devtools-chip::before { content: ""; position: absolute; inset: -6px -2px; } /* 44px tall hit area */
+@media (hover: hover) {
+  .bbui-devtools-chip:hover:not(:disabled) { background: var(--bbui-well); color: var(--bbui-ink); }
+}
+.bbui-devtools-chip:focus-visible { outline-color: var(--bbui-ring); transition: none; }
+.bbui-devtools-chip:active:not(:disabled) { transform: translateY(1px); }
+.bbui-devtools-chip[aria-pressed="true"] { border-color: var(--bbui-accent); background: var(--bbui-accent-soft); color: var(--bbui-ink); }
+.bbui-devtools-chip:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* Icon-only kit button. */
+.bbui-btn.bbui-devtools-icon { width: 32px; padding: 0; justify-content: center; flex: none; }
+
+/* Regex: each sample is a textarea over a copy of its text with the matches marked. Both share
+   one grid cell, font, padding and border, so the marks sit exactly under the typed text. */
+.bbui-devtools-samples { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--bbui-s3); }
+.bbui-devtools-sample { display: grid; gap: var(--bbui-s1); min-width: 0; }
+.bbui-devtools-overlay {
+  display: grid;
+  max-height: 220px;
+  overflow-y: auto;
+  border-radius: var(--bbui-r-control);
+}
+.bbui-devtools-overlay > * { grid-area: 1 / 1; }
+.bbui-devtools-backdrop, .bbui-devtools-sampletext {
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--bbui-s1) var(--bbui-s2);
+  border: 1px solid transparent;
+  border-radius: var(--bbui-r-control);
+  font-family: var(--bbui-mono);
+  font-size: 12px;
+  line-height: 18px;
+  letter-spacing: normal;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+}
+.bbui-devtools-backdrop { color: var(--bbui-ink); background: var(--bbui-well); }
+.bbui-devtools-sampletext {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  align-self: stretch;
+  resize: none;
+  overflow: hidden;
+  border-color: var(--bbui-field);
+  background: transparent;
+  color: transparent;
+  caret-color: var(--bbui-ink);
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+  transition: border-color var(--bbui-micro) var(--bbui-ease-out);
+}
+.bbui-devtools-sampletext::selection { color: transparent; background: color-mix(in oklch, var(--bbui-ring) 35%, transparent); }
+@media (hover: hover) {
+  .bbui-devtools-sampletext:hover:not(:disabled) { border-color: color-mix(in oklch, var(--bbui-field), var(--bbui-ink) 30%); }
+}
+.bbui-devtools-sampletext:focus-visible { outline-color: var(--bbui-ring); transition: none; }
+.bbui-devtools-overlay:has(.bbui-devtools-sampletext:disabled) { opacity: 0.55; cursor: not-allowed; }
+.bbui-devtools-sampletext:disabled { cursor: not-allowed; }
+.bbui-devtools-mark { padding: 0; color: inherit; background: var(--bbui-accent-soft); box-shadow: inset 0 -1px 0 var(--bbui-accent); }
+.bbui-devtools-mark.is-alt { background: color-mix(in oklch, var(--bbui-accent) 30%, transparent); }
+/* A zero-length match: a caret mark that takes no space. */
+.bbui-devtools-zero { display: inline-block; width: 0; height: 1em; vertical-align: -0.15em; box-shadow: 0 0 0 1px var(--bbui-accent); }
+@media (forced-colors: active) {
+  .bbui-devtools-backdrop { visibility: hidden; }
+  .bbui-devtools-sampletext { color: CanvasText; }
+}
+.bbui-devtools-note-line { margin: 0; }
+.bbui-devtools-groups { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--bbui-s1); }
+.bbui-devtools-groups > li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--bbui-s1) var(--bbui-s3); min-width: 0; }
+.bbui-devtools-groupvals { display: flex; flex-wrap: wrap; gap: var(--bbui-s1) var(--bbui-s3); margin: 0; min-width: 0; }
+.bbui-devtools-groupvals > div { display: flex; align-items: baseline; gap: var(--bbui-s1); min-width: 0; }
+.bbui-devtools-groupvals dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+
+/* Cron */
+.bbui-devtools-expr { font-size: 13px; }
+.bbui-devtools-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+  gap: var(--bbui-s1);
+  margin: 0;
+}
+.bbui-devtools-fieldbox {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--bbui-s2);
+  border-radius: var(--bbui-r-control);
+  background: var(--bbui-well);
+}
+.bbui-devtools-fieldbox dd { margin: 0; font-size: 13px; color: var(--bbui-ink); }
+.bbui-devtools-fieldbox.is-bad { box-shadow: inset 0 0 0 1px var(--bbui-danger); }
+.bbui-devtools-reading { margin: 0; }
+.bbui-devtools-runs { list-style: none; margin: 0; padding: 0; }
+.bbui-devtools-runs > li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0 var(--bbui-s3);
+  padding: var(--bbui-s1) 0;
+  border-top: 1px solid var(--bbui-rule);
+}
+.bbui-devtools-runs > li:first-child { border-top: 0; }
+
+/* Request */
+.bbui-devtools-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bbui-s1) var(--bbui-s2); min-width: 0; }
+.bbui-devtools-method {
+  flex: none;
+  padding: 2px var(--bbui-s2);
+  border-radius: var(--bbui-r-control);
+  background: var(--bbui-well);
+  color: var(--bbui-ink);
+  font-weight: 560;
+}
+.bbui-devtools-url { flex: 1 1 12rem; min-width: 0; color: var(--bbui-ink); }
+.bbui-devtools-url .bbui-label { font: inherit; }
+.bbui-devtools-param { background: var(--bbui-accent-soft); border-radius: var(--bbui-r-control); }
+.bbui-devtools-pairs {
+  display: grid;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  gap: var(--bbui-s1) var(--bbui-s3);
+  align-items: center;
+  margin: 0;
+}
+.bbui-devtools-pair { display: contents; }
+.bbui-devtools-pairs dt { color: var(--bbui-muted); min-width: 0; }
+.bbui-devtools-pairs dd { display: flex; align-items: center; gap: var(--bbui-s2); margin: 0; min-width: 0; color: var(--bbui-ink); }
+.bbui-devtools-pairs dd > span:first-child { min-width: 0; }
+.bbui-devtools-response { display: grid; gap: var(--bbui-s3); padding-top: var(--bbui-s3); border-top: 1px solid var(--bbui-rule); min-width: 0; }
+.bbui-devtools-status { display: inline-flex; align-items: center; gap: var(--bbui-s1); font: var(--bbui-head); }
+.bbui-devtools-status[data-tone="good"] { color: var(--bbui-success-text); }
+.bbui-devtools-status[data-tone="warn"] { color: var(--bbui-warning-text); }
+.bbui-devtools-status[data-tone="bad"] { color: var(--bbui-danger-text); }
+.bbui-devtools-status[data-tone="neutral"] { color: var(--bbui-ink); }
+.bbui-devtools-body {
+  max-height: 320px;
+  overflow: auto;
+  border-radius: var(--bbui-r-well);
+  background: var(--bbui-well);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+.bbui-devtools-body:focus-visible, .bbui-devtools-codebox:focus-visible { outline-color: var(--bbui-ring); }
+
+/* BB's highlighted code block, flattened onto an 18px line grid (as Snippet does). */
+.bbui-devtools-markdown { min-width: 0; overflow-x: auto; }
+.bbui-devtools-markdown :where(pre) {
+  margin: 0;
+  padding: var(--bbui-s2) var(--bbui-s3);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  white-space: pre;
+}
+.bbui-devtools-markdown :where(pre, pre code, pre span) {
+  font-family: var(--bbui-mono);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* Shortcuts */
+.bbui-devtools-keys { margin: 0; }
+.bbui-devtools-keyrow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--bbui-s1) var(--bbui-s3);
+  padding: var(--bbui-s1) 0;
+  border-top: 1px solid var(--bbui-rule);
+}
+.bbui-devtools-keyrow:first-child { border-top: 0; }
+.bbui-devtools-keyrow dt { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
+.bbui-devtools-keyrow dd { margin: 0; }
+.bbui-devtools-combo { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--bbui-s1) var(--bbui-s2); }
+.bbui-devtools-chord { display: inline-flex; align-items: center; gap: 2px; }
+.bbui-devtools-plus { color: var(--bbui-muted); font: var(--bbui-tiny); }
+.bbui-devtools-kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 var(--bbui-s1);
+  border: 1px solid var(--bbui-rule);
+  border-bottom-width: 2px;
+  border-radius: var(--bbui-r-control);
+  background: var(--bbui-surface);
+  color: var(--bbui-ink);
+  font: var(--bbui-small);
+}
+
+/* AnnotatedCode: notes beside the code from 640px of the block's own width, below it when narrower. */
+.bbui-devtools-annotated { container-type: inline-size; width: 100%; }
+.bbui-devtools-annotated-body { display: grid; gap: var(--bbui-s3); align-items: start; min-width: 0; }
+.bbui-devtools-annotated-body > * { min-width: 0; }
+@container (min-width: 640px) {
+  .bbui-devtools-annotated-body { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .bbui-devtools-notes { max-height: 420px; overflow-y: auto; }
+}
+.bbui-devtools-codebox {
+  max-height: 420px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-radius: var(--bbui-r-well);
+  background: var(--bbui-well);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+.bbui-devtools-codegrid { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); }
+.bbui-devtools-codegrid > .bbui-devtools-gutter, .bbui-devtools-codegrid > .bbui-devtools-codetext { position: relative; }
+.bbui-devtools-band {
+  position: absolute;
+  top: var(--bbui-s2);
+  left: 0;
+  right: 0;
+  background: var(--bbui-accent-soft);
+  box-shadow: inset 2px 0 0 var(--bbui-accent);
+  pointer-events: none;
+  transition: transform var(--bbui-short) var(--bbui-ease-out);
+}
+.bbui-devtools-gutter {
+  display: grid;
+  align-content: start;
+  padding: var(--bbui-s2) var(--bbui-s2) var(--bbui-s2) var(--bbui-s1);
+  font-family: var(--bbui-mono);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--bbui-muted);
+  user-select: none;
+}
+.bbui-devtools-gutterrow { display: flex; align-items: center; justify-content: flex-end; gap: var(--bbui-s1); height: 18px; }
+.bbui-devtools-markers { display: inline-flex; gap: 2px; min-width: 18px; justify-content: flex-end; }
+.bbui-devtools-ln { min-width: var(--bbui-devtools-digits, 2ch); text-align: right; }
+.bbui-devtools-marker, .bbui-devtools-num {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 16px;
+  padding: 0 var(--bbui-s1);
+  border: 1px solid var(--bbui-rule);
+  border-radius: var(--bbui-r-control);
+  background: var(--bbui-surface);
+  color: var(--bbui-ink);
+  font: 560 11px/1 var(--bbui-font);
+}
+.bbui-devtools-marker {
+  appearance: none;
+  position: relative;
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+  transition: background-color var(--bbui-micro) var(--bbui-ease-out), border-color var(--bbui-micro) var(--bbui-ease-out), transform var(--bbui-micro) var(--bbui-ease-out);
+}
+/* The marker's hit area stops at the 18px line grid; the note list beside it is the full-size target. */
+.bbui-devtools-marker::before { content: ""; position: absolute; inset: -1px -4px; }
+@media (hover: hover) {
+  .bbui-devtools-marker:hover:not(:disabled) { border-color: var(--bbui-accent); }
+}
+.bbui-devtools-marker:focus-visible { outline-color: var(--bbui-ring); transition: none; }
+.bbui-devtools-marker:active:not(:disabled) { transform: translateY(1px); }
+.bbui-devtools-marker:disabled { opacity: 0.55; cursor: not-allowed; }
+.bbui-devtools-marker[aria-pressed="true"], .bbui-devtools-note.is-on .bbui-devtools-num { border-color: var(--bbui-accent); background: var(--bbui-accent-soft); }
+.bbui-devtools-notes { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--bbui-s1); align-content: start; }
+.bbui-devtools-note {
+  display: grid;
+  gap: var(--bbui-s1);
+  padding: var(--bbui-s1) var(--bbui-s2) var(--bbui-s2);
+  border-radius: var(--bbui-r-well);
+  transition: background-color var(--bbui-short) var(--bbui-ease-out);
+}
+.bbui-devtools-note.is-on { background: var(--bbui-accent-soft); }
+.bbui-devtools-notehead {
+  appearance: none;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--bbui-s2);
+  min-height: 32px;
+  margin: 0 calc(-1 * var(--bbui-s1));
+  padding: 0 var(--bbui-s1);
+  border: 0;
+  border-radius: var(--bbui-r-control);
+  background: transparent;
+  color: var(--bbui-ink);
+  font: var(--bbui-small);
+  text-align: left;
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+  transition: background-color var(--bbui-micro) var(--bbui-ease-out), transform var(--bbui-micro) var(--bbui-ease-out);
+}
+.bbui-devtools-notehead::before { content: ""; position: absolute; inset: -6px 0; } /* 44px hit area */
+@media (hover: hover) {
+  .bbui-devtools-notehead:hover:not(:disabled) { background: var(--bbui-well); }
+}
+.bbui-devtools-notehead:focus-visible { outline-color: var(--bbui-ring); transition: none; }
+.bbui-devtools-notehead:active:not(:disabled) { transform: translateY(1px); }
+.bbui-devtools-notehead:disabled { opacity: 0.55; cursor: not-allowed; }
+.bbui-devtools-notetext { min-width: 0; overflow-wrap: anywhere; }
+.bbui-devtools-notetext :where(p) { margin: 0; }
+
+/* Contrast: the tile wraps above the figures when the block is narrow. */
+.bbui-devtools-contrastlist { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--bbui-s4); }
+.bbui-devtools-contrastrow { display: flex; flex-wrap: wrap; gap: var(--bbui-s3); min-width: 0; }
+.bbui-devtools-contrastrow > .bbui-error { flex: 1 1 100%; }
+.bbui-devtools-tile {
+  flex: 1 1 10rem;
+  max-width: 100%;
+  display: grid;
+  align-content: center;
+  gap: var(--bbui-s1);
+  min-height: 96px;
+  padding: var(--bbui-s3);
+  border-radius: var(--bbui-r-well);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--bbui-ink) 14%, transparent);
+  overflow-wrap: anywhere;
+}
+.bbui-devtools-tile-normal { font: 400 14px/1.4 var(--bbui-font); }
+.bbui-devtools-tile-large { font: 400 24px/1.2 var(--bbui-font); } /* WCAG large text: 24px regular */
+.bbui-devtools-contrastinfo { flex: 999 1 16rem; display: grid; gap: var(--bbui-s1); align-content: start; min-width: 0; }
+.bbui-devtools-pairtext { color: var(--bbui-muted); }
+.bbui-devtools-checks { list-style: none; margin: var(--bbui-s1) 0 0; padding: 0; display: grid; gap: 2px; }
+.bbui-devtools-checks > li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 9.5rem) 2.5rem auto;
+  align-items: center;
+  gap: var(--bbui-s2);
+  font: var(--bbui-small);
+}
+.bbui-devtools-checks > li[data-pass="true"] > svg { color: var(--bbui-success-text); }
+.bbui-devtools-checks > li[data-pass="false"] > svg { color: var(--bbui-danger-text); }
+.bbui-devtools-verdict { font: var(--bbui-head); font-size: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bbui-devtools-band, .bbui-devtools-note, .bbui-devtools-chip, .bbui-devtools-marker, .bbui-devtools-notehead { transition: none; }
+}

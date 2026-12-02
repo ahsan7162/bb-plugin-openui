@@ -1,0 +1,87 @@
+/* Hallmark · shape: app screen · scope: component group · genre: modern-minimal · theme: BB (kit tokens) · states: 8 · v1.0.0 */
+/* Graphs and ranks (graphs.tsx). Tokens from kit.css only. Reuses numbers.css for the accent ramp (bbui-numbers-s0..s5),
+   the draw-in, ticks, gridlines, label halo, focus ring, readout and visually hidden lists. */
+
+.bbui-graphs svg { display: block; overflow: visible; }
+
+/* Hover and focus: the marks in play keep full strength, the rest dim by one opacity step. */
+.bbui-graphs-mark { transition: opacity var(--bbui-short) var(--bbui-ease-out); }
+.bbui-graphs-focus .bbui-graphs-mark:not(.bbui-graphs-hot) { opacity: 0.18; }
+
+/* Focus on shaped marks: the ring follows the shape instead of a box around it. */
+.bbui-graphs :is(.bbui-graphs-arc, .bbui-graphs-centre, .bbui-graphs-node, .bbui-graphs-group, .bbui-graphs-dot):focus-visible { outline: none; }
+.bbui-graphs :is(.bbui-graphs-arc:focus-visible, .bbui-graphs-dot:focus-visible, .bbui-graphs-centre:focus-visible circle, .bbui-graphs-group:focus-visible path, .bbui-graphs-node:focus-visible circle:not(.bbui-graphs-grip)) {
+  stroke: var(--bbui-ring);
+  stroke-width: 2px;
+}
+
+/* Sunburst: ring colour is the branch's ramp step, deeper rings lighter; 1px surface seams between arcs. */
+.bbui-graphs-sunburst svg, .bbui-graphs-chord svg { margin: 0 auto; }
+.bbui-graphs-arc { stroke: var(--bbui-surface); stroke-width: 1px; }
+.bbui-graphs-d2 { fill-opacity: 0.7; }
+.bbui-graphs-d3 { fill-opacity: 0.46; }
+.bbui-graphs-sunburst .bbui-graphs-focus .bbui-graphs-mark:not(.bbui-graphs-hot) { opacity: 0.45; }
+.bbui-graphs-zoom, .bbui-graphs-centre[role="button"] { cursor: pointer; }
+.bbui-graphs-arclabel { pointer-events: none; }
+.bbui-graphs-centre circle { fill: var(--bbui-well); }
+.bbui-graphs-centre-name { font: var(--bbui-head); fill: var(--bbui-ink); }
+
+/* Breadcrumb above the Sunburst: text buttons, 32px tall with a 44px hit area. */
+.bbui-graphs-crumbs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--bbui-s1); font: var(--bbui-small); }
+.bbui-graphs-crumbs li { display: flex; align-items: center; gap: var(--bbui-s1); min-width: 0; overflow-wrap: anywhere; }
+.bbui-graphs-crumbs [aria-current] { padding: 0 var(--bbui-s2); color: var(--bbui-ink); }
+.bbui-graphs-crumb {
+  appearance: none;
+  position: relative;
+  min-height: 32px;
+  padding: 0 var(--bbui-s2);
+  border: 0;
+  border-radius: var(--bbui-r-control);
+  background: transparent;
+  color: var(--bbui-muted);
+  font: var(--bbui-small);
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: background-color var(--bbui-micro) var(--bbui-ease-out), transform var(--bbui-micro) var(--bbui-ease-out);
+}
+.bbui-graphs-crumb::before { content: ""; position: absolute; inset: -6px 0; }
+.bbui-graphs-crumb:focus-visible { outline-color: var(--bbui-ring); transition: none; }
+@media (hover: hover) {
+  .bbui-graphs-crumb:hover { background: var(--bbui-well); }
+}
+.bbui-graphs-crumb:active { transform: translateY(1px); }
+.bbui-graphs-crumb:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+
+/* NetworkGraph: muted links under nodes, nodes ringed in the surface so they read over links. */
+.bbui-graphs-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--bbui-s1) var(--bbui-s4); font: var(--bbui-small); color: var(--bbui-muted); }
+.bbui-graphs-legend li { display: inline-flex; align-items: center; gap: var(--bbui-s2); }
+.bbui-graphs-link { stroke: var(--bbui-muted); opacity: 0.5; }
+.bbui-graphs-link.bbui-graphs-hot { opacity: 1; }
+.bbui-graphs-arrow { fill: var(--bbui-muted); }
+.bbui-graphs-node { cursor: grab; touch-action: none; }
+.bbui-graphs-node:active { cursor: grabbing; }
+.bbui-graphs-node circle { stroke: var(--bbui-surface); stroke-width: 1.5px; }
+.bbui-graphs-node .bbui-graphs-grip { fill: none; stroke: none; pointer-events: all; }
+.bbui-graphs-nodelabel { pointer-events: none; }
+
+/* Chord: group arcs on the ring, ribbons in the source's ramp step at low strength. */
+.bbui-graphs-ribbon { opacity: 0.45; stroke: var(--bbui-surface); stroke-width: 0.5px; }
+.bbui-graphs-ribbon.bbui-graphs-hot { opacity: 0.85; }
+.bbui-graphs-name { font: var(--bbui-small); fill: var(--bbui-ink); }
+
+/* Bump: 2px lines that carry the ramp step as stroke only, a wide invisible stroke to hover. */
+.bbui-graphs .bbui-graphs-line { fill: none; stroke: var(--bbui-numbers-step); stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; }
+.bbui-graphs-hitline { fill: none; stroke: var(--bbui-ink); stroke-opacity: 0; stroke-width: 12px; pointer-events: stroke; }
+.bbui-graphs-point { stroke: var(--bbui-surface); stroke-width: 1.5px; }
+.bbui-graphs-top { pointer-events: none; }
+.bbui-graphs-bump :is(.bbui-graphs-hot .bbui-graphs-line, .bbui-graphs-hot .bbui-graphs-point, .bbui-graphs-top) { --bbui-numbers-step: var(--bbui-accent); }
+
+/* Beeswarm: accent dots, a muted median tick per row, the dot in focus ringed in ink. */
+.bbui-graphs-dot { fill: var(--bbui-accent); }
+.bbui-graphs-dot.bbui-graphs-hot { stroke: var(--bbui-ink); stroke-width: 1.5px; }
+.bbui-graphs-median { stroke: var(--bbui-muted); stroke-width: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.bbui-graphs-mark, .bbui-graphs-crumb) { transition: none; }
+}

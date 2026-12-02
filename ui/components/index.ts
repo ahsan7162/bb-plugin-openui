@@ -1,5 +1,10 @@
 // Every group of the plugin's own components. Add a group here (and its CSS to styles.css) to ship it.
+import { designGroup } from "./design";
+import { devtoolsGroup } from "./devtools";
+import { everydayGroup } from "./everyday";
+import { expressiveGroup } from "./expressive";
 import { filesGroup } from "./files";
+import { graphsGroup } from "./graphs";
 import { inputsGroup } from "./inputs";
 import { numbersGroup } from "./numbers";
 import { planningGroup } from "./planning";
@@ -18,4 +23,9 @@ export const EXTRA_GROUPS: ExtraGroup[] = [
   reportsGroup,
   projectGroup,
   webGroup,
+  devtoolsGroup,
+  everydayGroup,
+  graphsGroup,
+  designGroup,
+  expressiveGroup,
 ];

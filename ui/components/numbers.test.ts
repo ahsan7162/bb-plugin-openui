@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { band, bin, boxStats, buildTree, calendarLayout, layoutTreemap, level, parseDays, quantile, squarify, ticks } from "./numbers/math";
+import { band, bin, boxStats, bridge, buildTree, calendarLayout, layoutTreemap, level, nudge, parseDays, quantile, sankeyLayout, squarify, ticks, vennLayout } from "./numbers/math";
 
 test("ticks give 3 to 5 gridlines on round values covering the range", () => {
   for (const [min, max] of [[0, 7], [0, 348], [61, 236], [-3, 12], [0, 0.07], [1.8, 19.7]] as const) {
@@ -92,4 +92,93 @@ test("calendar puts weeks in columns, Monday first, with month labels", () => {
 test("levels split values into five steps", () => {
   assert.deepEqual([0, 1, 25, 26, 100].map((v) => level(v, 100)), [0, 1, 1, 2, 4]);
   assert.deepEqual([0, 10, 20, 30].map((v) => band(v, 0, 30)), [0, 1, 3, 4]);
+});
+
+test("sankey conserves flow and ribbons fill their nodes", () => {
+  const links = [
+    { from: "Budget", to: "Platform", value: 1.8 },
+    { from: "Budget", to: "Product", value: 2.4 },
+    { from: "Budget", to: "Data", value: 0.8 },
+    { from: "Platform", to: "Infra", value: 1.1 },
+    { from: "Platform", to: "Tools", value: 0.7 },
+    { from: "Product", to: "Search", value: 1.1 },
+    { from: "Product", to: "Search", value: 0.2 },
+    { from: "Product", to: "Checkout", value: 1.1 },
+    { from: "Data", to: "Search", value: 0.3 },
+    { from: "Data", to: "Reporting", value: 0.5 },
+    { from: "Data", to: "Lost", value: 0 },
+    { from: "Data", to: "Data", value: 5 },
+  ];
+  const { nodes, bands, columns, rows, k, dropped } = sankeyLayout(links, 300);
+  assert.equal(columns, 3);
+  assert.equal(rows, 5);
+  assert.equal(dropped.length, 0);
+  assert.equal(bands.length, 9, "duplicates merged, zero and self links dropped");
+  const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+  for (const n of nodes) {
+    const outW = bands.filter((b) => b.source === n).reduce((s, b) => s + b.w, 0);
+    const inW = bands.filter((b) => b.target === n).reduce((s, b) => s + b.w, 0);
+    assert.ok(near(outW, n.out * k) && near(inW, n.in * k), n.name);
+    assert.ok(near(Math.max(outW, inW), n.h), `${n.name}: the larger side fills the node`);
+    for (const b of bands.filter((b) => b.source === n)) assert.ok(b.sy >= n.y - 1e-9 && b.sy + b.w <= n.y + n.h + 1e-9);
+    for (const b of bands.filter((b) => b.target === n)) assert.ok(b.ty >= n.y - 1e-9 && b.ty + b.w <= n.y + n.h + 1e-9);
+    assert.ok(n.y >= -1e-9 && n.y + n.h <= 300 + 1e-9, `${n.name} inside the height`);
+  }
+  const by = (name: string) => nodes.find((n) => n.name === name)!;
+  assert.ok(near(by("Budget").out, 5));
+  assert.ok(near(by("Search").in, 1.6));
+  assert.deepEqual(["Budget", "Product", "Search"].map((n) => by(n).col), [0, 1, 2]);
+  const sinks = nodes.filter((n) => n.out === 0).reduce((s, n) => s + n.in, 0);
+  assert.ok(near(sinks, 5), "what leaves the sources reaches the sinks");
+});
+
+test("sankey drops the back-edge of a cycle and terminates", () => {
+  const { nodes, bands, dropped, columns } = sankeyLayout(
+    [
+      { from: "A", to: "B", value: 3 },
+      { from: "B", to: "C", value: 2 },
+      { from: "C", to: "A", value: 1 },
+      { from: "C", to: "B", value: 1 },
+    ],
+    200,
+  );
+  assert.deepEqual(dropped.map((l) => `${l.from}>${l.to}`).sort(), ["C>A", "C>B"]);
+  assert.equal(bands.length, 2);
+  assert.equal(columns, 3);
+  assert.deepEqual(nodes.map((n) => n.col), [0, 1, 2]);
+  assert.deepEqual(sankeyLayout([], 200).nodes, []);
+  assert.deepEqual(sankeyLayout([{ from: "A" } as never], 200).bands, []);
+});
+
+test("bridge runs the total through signed changes, axis holds zero", () => {
+  const up = bridge([820, 96, 41, -18, -52]);
+  assert.deepEqual(up.bars.map((b) => [b.from, b.to, b.total]), [[0, 820, true], [820, 916, false], [916, 957, false], [957, 939, false], [939, 887, false], [0, 887, true]]);
+  assert.deepEqual([up.lo, up.hi], [0, 957]);
+  const neg = bridge([100, -250, 50]);
+  assert.equal(neg.bars[neg.bars.length - 1]!.to, -100);
+  assert.deepEqual([neg.lo, neg.hi], [-150, 100]);
+  const axis = ticks(neg.lo, neg.hi);
+  assert.ok(axis.values.includes(0) && axis.lo <= -150 && axis.hi >= 100);
+  assert.equal(bridge([0.1, 0.2]).bars[2]!.to, 0.3, "no float drift");
+  assert.deepEqual(bridge([]).bars, []);
+});
+
+test("every Venn anchor sits inside exactly its own sets", () => {
+  for (const sets of [2, 3] as const) {
+    const r = 80;
+    const { circles, anchors, width, height } = vennLayout(sets, r);
+    assert.equal(anchors.size, 2 ** sets - 1);
+    for (const [mask, p] of anchors) {
+      circles.forEach((c, i) => {
+        const d = Math.hypot(p.x - c.x, p.y - c.y);
+        if (mask & (1 << i)) assert.ok(d < r - 12, `${sets} sets, region ${mask} inside circle ${i}`);
+        else assert.ok(d > r + 12, `${sets} sets, region ${mask} outside circle ${i}`);
+      });
+    }
+    for (const c of circles) assert.ok(c.x - r >= -1e-9 && c.x + r <= width + 1e-9 && c.y - r >= -1e-9 && c.y + r <= height + 1e-9);
+  }
+});
+
+test("nudge moves overlapping labels below each other", () => {
+  assert.deepEqual(nudge([{ x: 0, y: 10, w: 50 }, { x: 20, y: 14, w: 50 }, { x: 200, y: 12, w: 50 }, { x: 10, y: 15, w: 50 }], 12), [10, 22, 12, 34]);
 });

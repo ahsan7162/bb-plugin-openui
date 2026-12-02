@@ -1,7 +1,7 @@
 // Inputs and learning: small controls a program can read through a $binding (Stepper, Rating,
 // ListEditor, Swatches), one-click follow-ups, a Timer, and step-at-a-time learning blocks
 // (Quiz, Flashcards, Walkthrough). Styles: inputs.css. Pure logic: inputs/logic.ts.
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { defineComponent, reactive, useStateField } from "@openuidev/react-lang";
 import { Markdown } from "@get-bb/plugin-sdk/app";
 import { z } from "zod/v4";
@@ -9,6 +9,7 @@ import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, Copy, CornerDownR
 import { Button, cx, useAsk, useStreaming } from "./kit";
 import type { ExtraGroup } from "./types";
 import { clock, codeFence, moveItem, quizScore, removeAt, replaceAt, stepTo } from "./inputs/logic";
+import { burst } from "./expressive/confetti";
 
 const ICON = { size: 16, strokeWidth: 1.75, "aria-hidden": true } as const;
 const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
@@ -394,8 +395,8 @@ const QuizQuestion = defineComponent({
 
 const Quiz = defineComponent({
   name: "Quiz",
-  description: "A self-check quiz, one question at a time, with the score at the end and a button to send it.",
-  props: z.object({ questions: z.array(QuizQuestion.ref) }),
+  description: "A self-check quiz, one question at a time, with the score at the end and a button to send it; celebrate adds confetti for a perfect score.",
+  props: z.object({ questions: z.array(QuizQuestion.ref), celebrate: z.boolean().optional() }),
   component: ({ props }) => {
     const streaming = useStreaming();
     const ask = useAsk();
@@ -404,7 +405,11 @@ const Quiz = defineComponent({
     const [picks, setPicks] = useState<(number | null)[]>([]);
     const [checked, setChecked] = useState(false);
     const [sent, setSent] = useState(false);
+    const finish = useRef<HTMLDivElement>(null);
     const questions = childProps(props.questions).map((p) => ({ q: str(p.q) ?? "", options: strings(p.options), answer: num(p.answer), why: str(p.why) }));
+    // Confetti once per perfect finish (burst skips it under reduced motion); Try again re-arms it.
+    const perfect = props.celebrate === true && questions.length > 0 && at >= questions.length && quizScore(picks, questions.map((q) => q.answer)) === questions.length;
+    useEffect(() => (perfect && finish.current ? burst(finish.current) : undefined), [perfect]);
     if (questions.length === 0) return null;
     const answers = questions.map((q) => q.answer);
     const score = quizScore(picks, answers);
@@ -419,7 +424,7 @@ const Quiz = defineComponent({
       const missed = questions.filter((q, i) => picks[i] !== q.answer).map((q) => q.q);
       const message = `My quiz score: ${score} of ${questions.length}.${missed.length ? ` I missed: ${missed.join(" | ")}` : ""}`;
       return (
-        <div className="bbui bbui-inputs-stack">
+        <div ref={finish} className="bbui bbui-inputs-stack">
           <span className="bbui-label">Your score</span>
           <span className="bbui-figure">
             {score} of {questions.length}

@@ -46,7 +46,7 @@ Everything below is the plugin's own rendering, on bb's dark theme.
 
 ## Components
 
-On top of OpenUI's standard library (cards, tables, charts, forms, tabs and more), this plugin adds the components below. Agents fetch their signatures with the `openui_components` tool when they need them, so the always-on prompt stays small. Plan, Decision, Choice, Quiz and FollowUps send the user's answer back into the thread as their next message.
+On top of OpenUI's standard library (cards, tables, charts, forms, tabs and more), this plugin adds the components below. Agents fetch their signatures with the `openui_components` tool when they need them, so the always-on prompt stays small. Plan, Decision, Choice, Quiz, FollowUps, TimeZones, Checklist, TierList and Redline send the user's answer back into the thread as their next message.
 
 ### Numbers and charts
 
@@ -65,6 +65,11 @@ On top of OpenUI's standard library (cards, tables, charts, forms, tabs and more
 | KeyValue | Facts as a list of name and value, e.g. branch, author, checks. |
 | Diagram | Flowcharts, sequences and state machines from Mermaid source, drawn by bb's renderer. |
 | Grid | Equal tiles side by side for comparable items (Gauges, small charts, short cards). |
+| Sankey | Flows between stages, e.g. budget to teams to projects, or traffic sources to pages. |
+| Quadrant | A 2x2 for prioritising, e.g. impact against effort, with every item listed by quadrant. |
+| Bullet | KPIs against targets on qualitative bands, one row each. |
+| Venn | Overlaps of 2 or 3 sets with a count in each region. |
+| Bridge | A financial waterfall: a start total, signed changes and the end total. |
 
 ### Inputs and learning
 
@@ -149,6 +154,64 @@ On top of OpenUI's standard library (cards, tables, charts, forms, tabs and more
 | ImageSearch | A freely licensed, credited photo from Wikimedia Commons for a short description. |
 | App | A small self-contained HTML, CSS and JS page run in a sandboxed frame with no network. |
 | Shader | A Shadertoy-style GLSL fragment shader: define void mainImage(out vec4 fragColor, in vec2 fragCoord); iTime, iResolution and iMouse are provided. |
+
+### Developer tools
+
+| Component | What it does |
+| --- | --- |
+| Regex | A live regex tester: edit the pattern, flags and samples and see matches and capture groups. Matches run in a worker with a time limit (where the host allows workers), so a runaway pattern stops instead of freezing the chat. |
+| Cron | Explains a cron schedule: each field labelled, a plain-English reading and the next runs. |
+| Request | An HTTP request and its response: method, URL, headers, body, status and timing, with Copy as curl. Credential headers are masked on screen. |
+| Shortcuts | Keyboard shortcuts drawn as keys, grouped, with a Mac or Windows and Linux toggle. |
+| AnnotatedCode | Code explained line by line: numbered markers on the lines, notes beside the code. |
+| Contrast | WCAG contrast check for colour pairs: a preview, the ratio and pass or fail for AA and AAA. |
+
+### Everyday tools
+
+| Component | What it does |
+| --- | --- |
+| TimeZones | One moment across cities with working hours shaded and a shared scrubber; Propose this time sends it. |
+| Checklist | A list the user ticks off, in sections with progress; Send progress sends what is done. |
+| TierList | A ranking in tiers (S, A, B...) the user can rearrange and send back. |
+| Redline | Suggested edits to prose as tracked changes the user accepts or rejects one by one, then uses. |
+| FeatureMatrix | Products or plans compared feature by feature, with an Only differences toggle. |
+| Recipe | A recipe with a servings stepper that rescales every amount, tickable ingredients and steps. |
+
+### Graphs and ranks
+
+| Component | What it does |
+| --- | --- |
+| Sunburst | A hierarchy as rings, e.g. budget or bundle size; click a ring to zoom into it. |
+| NetworkGraph | Nodes and links you can drag, e.g. services or people; hovering a node lights up its neighbours. |
+| Chord | Flows between groups around a circle, e.g. team handoffs or plan changes. |
+| Bump | How rankings change over time, from ranks or from values ranked per period. |
+| Beeswarm | Every data point as a dot spread by value, one row per group, with the median marked. |
+
+### Design and layout
+
+| Component | What it does |
+| --- | --- |
+| Bento | Mixed-size tiles for a summary: a big figure, a chart, a quote, a short list. |
+| Mockup | A browser, phone, laptop or window frame around a screenshot or live content such as an App. |
+| Terminal | A shell session shown whole; replay it typed out, step through it and copy the commands. |
+| Easing | A CSS easing curve to see and tweak: drag the handles, pick a preset, run a dot, copy the CSS. |
+| TypeSpecimen | Fonts and a type scale previewed with real text, and a heading over body pairing. |
+| Moodboard | Images, colours and words on one board to set a visual direction. |
+
+### Expressive
+
+Eye-catching motion for showcase and celebration moments, at most one per reply. Motion starts after the reply finishes, loops can be paused and stop off screen, and people who ask for reduced motion see the finished still state. Quiz and Checklist also take `celebrate` for confetti on a perfect score or a finished list.
+
+| Component | What it does |
+| --- | --- |
+| CountUp | Headline figures that count up once when they come into view. |
+| Marquee | Logos, names or short quotes scrolling in a loop. |
+| Beams | Services joined to a central hub by lines a light runs along. |
+| Spotlight | Feature cards lit by a light that follows the cursor, with an optional tilt. |
+| Hero | A launch-style heading with an animated gradient border and action buttons. |
+| Celebrate | A milestone message with a short burst of confetti. |
+| Typewriter | A line or two that type themselves once when shown. |
+| Orbit | Names or logos circling a centre on one or two slow rings. |
 
 ## Install
 
