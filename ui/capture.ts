@@ -1,0 +1,139 @@
+// Copy as image: a block drawn as a PNG. Its markup is cloned into an SVG <foreignObject> with the page's style rules
+// and the fonts it uses (inlined as data: URLs, since an SVG image loads nothing), then painted onto a canvas.
+// Chromium (bb Desktop is Electron) leaves a canvas clean for a data: SVG with nothing external in it.
+// shortcut: iframes (App, Mermaid frames) and remote images become blank boxes; draw them via their own export if asked.
+
+const REMOTE_URL = /url\(\s*(?!['"]?data:)[^)]*\)/gi;
+const fontCache = new Map<string, Promise<string>>();
+
+/** A font file as a data: URL, fetched once per page. */
+function dataUrl(url: string): Promise<string> {
+  let cached = fontCache.get(url);
+  if (!cached) {
+    cached = fetch(url)
+      .then((r) => r.blob())
+      .then((blob) => new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+      }));
+    cached.catch(() => fontCache.delete(url));
+    fontCache.set(url, cached);
+  }
+  return cached;
+}
+
+/** A sheet's CSS as written: CSSOM's cssText would drop var() shorthands such as `font: var(--x)`. */
+async function sheetText(sheet: CSSStyleSheet): Promise<string> {
+  const node = sheet.ownerNode;
+  if (node instanceof HTMLStyleElement) return node.textContent ?? "";
+  if (sheet.href) return fetch(sheet.href).then((r) => (r.ok ? r.text() : ""), () => "");
+  return "";
+}
+
+/** The page's styles, with each @font-face the block uses made self-contained and everything else that loads dropped. */
+async function pageCss(families: Set<string>): Promise<string> {
+  const sheets = await Promise.all(
+    Array.from(document.styleSheets).map(async (sheet) => {
+      const base = sheet.href ?? location.href;
+      const text = (await sheetText(sheet)).replace(/@import[^;]*;/g, "");
+      const faces = await Promise.all(
+        [...text.matchAll(/@font-face\s*\{[^}]*\}/g)].map(async ([face]) => {
+          const family = /font-family\s*:\s*['"]?([^;'"}]+)/.exec(face)?.[1]?.trim().toLowerCase() ?? "";
+          if (!families.has(family)) return [face, ""] as const;
+          let inlined = face;
+          for (const [whole, url] of face.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)) {
+            if (!url!.startsWith("data:")) inlined = inlined.replace(whole, `url(${await dataUrl(new URL(url!, base).href).catch(() => "data:,")})`);
+          }
+          return [face, inlined] as const;
+        }),
+      );
+      const kept = faces.reduce((css, [from, to]) => css.replace(from, to), text);
+      return kept.replace(/@font-face\s*\{[^}]*\}/g, (face) => (face.includes("url(data:") || face.includes('url("data:') ? face : "")).replace(REMOTE_URL, "none");
+    }),
+  );
+  return sheets.join("\n");
+}
+
+/** What the clone doesn't carry over: typed input, ticked boxes and canvas pixels. Collects the font families in use. */
+function carryOver(from: Element, to: Element, families: Set<string>) {
+  if (from instanceof HTMLElement) {
+    for (const f of getComputedStyle(from).fontFamily.split(",")) families.add(f.replace(/["']/g, "").trim().toLowerCase());
+  }
+  if (from instanceof HTMLInputElement && to instanceof HTMLInputElement) {
+    to.setAttribute("value", from.value);
+    if (from.checked) to.setAttribute("checked", "");
+  } else if (from instanceof HTMLTextAreaElement) {
+    to.textContent = from.value;
+  } else if (from instanceof HTMLSelectElement && to instanceof HTMLSelectElement) {
+    to.querySelectorAll("option").forEach((o, i) => (i === from.selectedIndex ? o.setAttribute("selected", "") : o.removeAttribute("selected")));
+  } else if (from instanceof HTMLCanvasElement) {
+    const img = document.createElement("img");
+    try {
+      img.src = from.toDataURL();
+    } catch {
+      // a tainted canvas stays blank
+    }
+    img.setAttribute("style", `width:${from.clientWidth}px;height:${from.clientHeight}px`);
+    to.replaceWith(img);
+    return;
+  }
+  const a = from.children;
+  const b = Array.from(to.children);
+  for (let i = 0; i < a.length && i < b.length; i++) carryOver(a[i]!, b[i]!, families);
+}
+
+const attrs = (el: Element, skip: string[] = []) =>
+  Array.from(el.attributes)
+    .filter((a) => !skip.includes(a.name) && !a.name.startsWith("xmlns"))
+    .map((a) => ` ${a.name}="${a.value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")}"`)
+    .join("");
+
+/** The block as one self-contained SVG document, without its toolbar and with entrances already finished. */
+export async function blockSvg(fence: HTMLElement): Promise<{ svg: string; w: number; h: number }> {
+  const { width, height } = fence.getBoundingClientRect();
+  const w = Math.ceil(width);
+  const h = Math.ceil(height);
+  const clone = fence.cloneNode(true) as HTMLElement;
+  const families = new Set<string>();
+  carryOver(fence, clone, families);
+  clone.setAttribute("data-bbui-motion", "off");
+  // The tokens and inherited type the block resolves, written onto it: the page's own selectors (html.dark, body)
+  // can't match inside the image, whose root is the <svg>.
+  const computed = getComputedStyle(fence);
+  const inherited = ["color", "font-family", "font-size", "line-height", "color-scheme"].map((n) => `${n}:${computed.getPropertyValue(n)}`);
+  const tokens = Array.from(computed).filter((n) => n.startsWith("--")).map((n) => `${n}:${computed.getPropertyValue(n).replace(REMOTE_URL, "none")}`);
+  clone.setAttribute("style", [...tokens, ...inherited, clone.getAttribute("style") ?? "", "margin:0"].join(";"));
+  for (const el of Array.from(clone.querySelectorAll("[data-bbui-toolbar], iframe, object, embed, img:not([src^='data:'])"))) {
+    const box = document.createElement("div");
+    box.setAttribute("style", `width:${(el as HTMLElement).offsetWidth || 0}px;height:${(el as HTMLElement).offsetHeight || 0}px`);
+    if (el.hasAttribute("data-bbui-toolbar")) el.remove();
+    else el.replaceWith(box);
+  }
+  const css = (await pageCss(families)).replaceAll("]]>", "]]]]><![CDATA[>");
+  const root = document.documentElement;
+  const body = new XMLSerializer().serializeToString(clone);
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"${attrs(root, ["width", "height"])}>` +
+    `<foreignObject x="0" y="0" width="100%" height="100%">` +
+    `<body xmlns="http://www.w3.org/1999/xhtml"${attrs(document.body, ["style"])} style="margin:0;padding:0;background:transparent;width:${w}px">` +
+    `<style><![CDATA[${css}]]></style>${body}</body></foreignObject></svg>`;
+  return { svg, w, h };
+}
+
+/** The block as a PNG at the screen's pixel density. */
+export async function blockImage(fence: HTMLElement): Promise<Blob> {
+  const { svg, w, h } = await blockSvg(fence);
+  const img = new Image();
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  await img.decode();
+  const scale = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+  const canvas = document.createElement("canvas");
+  canvas.width = w * scale;
+  canvas.height = h * scale;
+  const ctx = canvas.getContext("2d")!;
+  ctx.scale(scale, scale);
+  ctx.drawImage(img, 0, 0, w, h);
+  return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The block could not be drawn"))), "image/png"));
+}

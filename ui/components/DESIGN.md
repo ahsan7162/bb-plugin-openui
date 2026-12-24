@@ -2,35 +2,25 @@
 
 Every component in `ui/components/` follows this file. It is the approved outcome of genjutsu (paint), design-taste-frontend and Hallmark (app-screen scope), applied to a kit that renders inside BB's chat.
 
-## Thesis (approved)
+## Thesis (v3: quiet by default, expressive on purpose)
 
-**Visual.** Part of the conversation, not a dashboard pasted into it. BB's own neutrals; BB's accent as the only signal colour, spent on the one thing each component is about (the current value, the selected option, the primary action); success, warning and danger only for real state. BB's Inter at its 13px scale, one heading weight (560), tabular numerals on every figure, sentence-case labels, mono only for code, paths, hashes and IDs. Dense but breathing on a 4px unit. Flat surfaces: whitespace, then a hairline, then a tinted well. Never a card inside the block's card. One radius per nesting level.
+**Visual.** Part of the conversation, but designed: every block has one thing it is about, and that thing is unmistakable. BB's own neutrals and BB's accent lead; distinct categories get distinct hues from the series palette (`--bbui-c1..c8`), ordered data gets the accent ramp, and success, warning and danger stay reserved for real state. BB's Inter at its 13px scale for body text; titles and headline figures in the display face (`--bbui-display`, BB's font unless a look names another) at weight 620 with slightly tight tracking; tabular numerals on every figure; sentence-case labels; mono only for code, paths, hashes and IDs. Dense but breathing on a 4px unit. The block has one level of depth (`--bbui-depth`); inside it, whitespace, then a hairline, then a tinted well. Never a card inside the block's card. One radius per nesting level.
 
-**Interaction.** Fast and dry: 120ms press and colour, 220ms hover and menus, 420ms at most for expanding. Hover is one signal (a colour step), press a 1px drop. Charts draw once, after the block stops streaming. No scroll reveals, no bounce or overshoot, no glow, no looping animation except the loading skeleton and a running Timer. Reduced motion shows the end state at once.
+**Interaction.** Fast, with a little life: 120ms press and colour, 220ms hover and menus, 420ms for expanding. Hover shows a styled readout (the value under the pointer), never just a native `title`. When a block finishes streaming, its marks may draw in once (bars grow, lines trace, figures count up) in up to 700ms, staggered; after that nothing moves except a running Timer or ticking clock. No bounce, no overshoot, no looping decoration outside the Expressive group. Reduced motion shows the end state at once.
 
-**Allowed patterns:** tabular numerals, mono for code/paths/hashes, hairline rules, an accent lightness ramp for multi-series data, the skeleton pulse, a live Timer tick.
+**Allowed patterns:** tabular numerals, mono for code/paths/hashes, hairline rules, the series palette for categories and the accent ramp for levels, gradient fills under area lines and in bars and arcs (from the mark's own colour to transparent or to a lighter step), one level of depth on the block, display figures, a single draw-in after streaming, the skeleton pulse, a live Timer tick.
 
-Dials: variance 3, motion 3, density 7.
+Dials: variance 5, motion 4, density 7.
 
-## Tokens (`kit.css`)
+## Performance and prompt budget
 
-Use only these. No literal colour, font-family, radius or duration in component CSS or inline styles.
+Every block lives in a thread that can hold dozens of them, and every session pays for the always-on prompt.
 
-| Token | For |
-| --- | --- |
-| `--bbui-ink`, `--bbui-muted` | text, secondary text |
-| `--bbui-surface`, `--bbui-well`, `--bbui-rule`, `--bbui-field` | block background, tinted well, hairline, input border |
-| `--bbui-accent`, `--bbui-accent-soft` | data marks, current value, selection (soft = selected background) |
-| `--bbui-action`, `--bbui-action-ink` | the one primary button per block |
-| `--bbui-success`, `--bbui-warning`, `--bbui-danger`, `--bbui-attention` | real state only |
-| `--bbui-ring` | focus ring |
-| `--bbui-s1..s6` (4, 8, 12, 16, 24px) | spacing |
-| `--bbui-r-control` (6px), `--bbui-r-well` (8px) | radii: controls; wells and containers |
-| `--bbui-text`, `--bbui-small`, `--bbui-tiny`, `--bbui-head`, `--bbui-figure` | `font:` shorthands |
-| `--bbui-mono`, `--bbui-font` | families |
-| `--bbui-micro` 120ms, `--bbui-short` 220ms, `--bbui-long` 420ms; `--bbui-ease-out`, `--bbui-ease-in`, `--bbui-ease-in-out` | motion |
-
-Multi-series colour: a lightness ramp of the accent, e.g. `color-mix(in oklch, var(--bbui-accent) 100%/78%/56%/38%, var(--bbui-surface))` in a fixed order; context/reference series in `--bbui-muted`. Text never wears the data colour; a series is named by a swatch beside its label.
+- **Prompt.** Never grow the core prompt (`CORE` in `ui/library.ts`, the preamble in `scripts/generate.ts`). New components, looks and topics are described on demand through `openui_components`. Descriptions stay one sentence, under ~200 characters. New components join an existing group (a new group adds a label to the index). `STOCK_EDITS` in `scripts/generate.ts` trims OpenUI's own prompt text; each edit throws if OpenUI's wording changes, so an upgrade can't silently grow it back. OpenUI's own rules about components that are only indexed (Form, Tabs/Accordion/Modal, card blocks, inline Text, EditableTable) move from the prompt to those components' docs. `openui_examples` returns the five designed replies in `scripts/examples.ts`; the generator throws if one stops parsing.
+- **Per theme, not per block.** Work that reads the DOM or BB's colours (resolving palettes, measuring fonts) runs once per theme change at module scope and is shared by every block.
+- **Motion runs once,** only for a block the user watched stream in, only once it has ended and is on screen (one IntersectionObserver per fence, `ui/motion.ts`). The fence carries `data-bbui-motion` (`stream`, `wait`, `run`, `off`); `app.css` holds entrances while `stream` or `wait` and drops them when `off`, so a block from history, or one bb remounts after it played, shows its final state. While streaming the only motion is a 180ms opacity fade as each top-level part arrives. Anything that keeps ticking pauses when hidden.
+- **Caps.** Inputs from the agent are capped (items, points, characters) so a long reply stays fast; say the cap in the component's notes.
+- **No new dependencies** for what a few lines of SVG or CSS can do.
 
 ## Kit (`kit.tsx`, `../data.tsx`)
 
@@ -40,6 +30,12 @@ Multi-series colour: a lightness ramp of the accent, e.g. `color-mix(in oklch, v
 - `Button({variant: "primary", state})`: the 8-state control. Class `.bbui-btn` if you need the raw element.
 - `useAsk()(text)`: sends `text` as the user's next message. Use for choices, approvals and follow-ups.
 - `useStreaming()`: true while the reply streams. Draw charts and enable interactions only when false.
+- `useDrawIn()`: `{hold, animate}`. `hold` while a watched block streams (show a `Skeleton` of the final height), `animate` when the block may draw in; CSS entrances need nothing more, the fence holds and releases them.
+- `Counting({value, format})`: a figure that counts up once with the block's draw-in; the final text sizes the box.
+- `Ring({value, size, stroke, tone, label, children})`: a 0..1 ring that fills once with the draw-in, then eases between values; children sit in the middle. Rings in Tests, Checklist and Timer.
+- `cat(i)`: the class for the i-th identity (set, group, lane, series): `bbui-cat1..8` set `--bbui-cat` (and fill/background) to `--bbui-c1..c8` in fixed order; the 9th and up share one grey (`bbui-cat0`), never a cycled hue. Read `--bbui-cat` for strokes and borders. Ordered data (levels, heat) uses the accent ramp instead: `color-mix` of `--bbui-accent` toward the surface, one hue, lightness moving one way; diverging data adds a second hue with grey at zero (numbers.tsx `seqColor`, `divColor`).
+- `.bbui-enter`: put it on any element with a one-shot CSS entrance; the fence holds it while the block streams or sits off screen and drops it for blocks from history.
+- Hover readout: inside the numbers group's `Chart`, put `data-tip="text"` on a mark and the chart shows it in a styled readout under the pointer. Never a native `<title>`.
 - `fmt(n, {decimals, compact, unit})`, `clamp`, `TONES` (`neutral|accent|good|warn|bad|info` to a token), `cx`.
 - Base classes: `.bbui` (put on every component root), `.bbui-label`, `.bbui-head`, `.bbui-figure`, `.bbui-mono`, `.bbui-well`, `.bbui-rule`.
 
@@ -59,11 +55,31 @@ A group is one file `ui/components/<group>.tsx` exporting one `ExtraGroup` (`typ
 1. `.bbui` on the root. Every colour, font, radius and duration from a token.
 2. Controls: eight states (default, hover inside `@media (hover: hover)`, `:focus-visible` ring at once, active 1px drop, disabled = `opacity: 0.55` + `cursor: not-allowed` + native `disabled`, loading, error, success). 32px tall, 44px hit area. `type="button"` on every button. Labels and `aria-*` on every field.
 3. Regions that load data: skeleton, empty (what is empty + how to fill it), error (what broke + what to do), data. Use `LoadedView`.
-4. Charts: inline SVG written for the data, no chart library. Bars <= 24px, from zero, rounded 2px at the data end only; lines 2px; 3 to 5 hairline gridlines; one y-axis; no shadows, 3D or gradients (sparkline fade-fill excepted). Colour SVG through CSS classes or `style={{ fill: "var(--bbui-accent)" }}`, never a `fill="var(...)"` attribute. Axis and value text in `--bbui-muted` / `--bbui-ink`, `--bbui-tiny`.
-5. Motion: `transform` and `opacity` only; never `transition: all`, never animate width/height/top/left (animate `transform: scaleX()` with `transform-origin` instead). Every animation has a `prefers-reduced-motion: reduce` override.
+4. Charts: inline SVG written for the data, no chart library. Bars <= 24px, from zero, rounded 2px at the data end only; lines 2px; 3 to 5 hairline gridlines; one y-axis; no 3D and no drop shadows on marks. Gradients only from a mark's own colour (area fills, bar and arc fills). Mark the one thing the chart is about (the current value, the biggest change, the target) more strongly than the rest. Hover shows a styled readout. Colour SVG through CSS classes or `style={{ fill: "var(--bbui-accent)" }}`, never a `fill="var(...)"` attribute. Axis and value text in `--bbui-muted` / `--bbui-ink`, `--bbui-tiny`. Figures and axis ticks are tabular; names are not (Inter's tabular set widens the hyphen), so a tick that holds a name also takes `bbui-numbers-name`.
+5. Motion: `transform`, `opacity` and `stroke-dashoffset` only; never `transition: all`, never animate width/height/top/left (animate `transform: scaleX()` with `transform-origin` instead). Draw-in runs once after streaming, up to 700ms, through the fence's motion state (see Performance). A new entrance class joins the list in `app.css`. Every animation has a `prefers-reduced-motion: reduce` override.
 6. Copy: no em or en dashes anywhere (use a comma, colon, full stop or hyphen), no tracked capitals, eyebrows or small caps, no middle-dot-joined strings, no decorative status dots (a dot only for real state, with a text label), no emoji as icons, no "Oops", no exclamation marks. Icons: `lucide-react` (already a dependency of OpenUI; one family), 14 to 16px, `strokeWidth` 1.75.
 7. Layout: fits the chat measure (about 640 to 760px) and down to 320px; `min-width: 0` on flex/grid children; long text wraps (`overflow-wrap: anywhere` for paths and hashes); tables full width, horizontal rules only, no outer border.
 8. Accessibility: semantic elements (`button`, `ol`, `dl`, `table`, `figure` + `figcaption`), charts get `role="img"` and an `aria-label` that states what the chart shows, contrast AA.
+
+## OpenUI's own parts (`stock.tsx`, `stock.css`)
+
+TagBlock, TextContent and Callout keep their stock props and descriptions (the prompt doesn't change) and draw through `stock.tsx`: a tag that is a status word ("Passed", "3 failed", "At risk", "In progress") takes its tone, anything else stays neutral; a large-heavy TextContent that is only a figure ("12,480", "$48.2K", "3.9%") is a KPI in `.bbui-figure` and counts up once; Callout "error" draws as an error (stock draws it as a warning). `stock.css` restyles Table (tabular figures, row hover), Callout (a tinted panel with an icon per tone instead of the side stripe), Steps (accent circles joined by a visible line, the title leading) and MetricIndicator (the main figure in the display face) over react-ui's class names, scoped to the fence. A rule under CardHeader was tried and dropped: it split small KPI cards. Re-check those selectors on every `@openuidev/react-ui` upgrade.
+
+## Emphasis on OpenUI's charts
+
+OpenUI's BarChart, LineChart and AreaChart keep their props and descriptions (the prompt is unchanged) but draw through `numbers/charts.tsx`: a skeleton while a watched block streams, then one draw-in; line and area charts turn on OpenUI's hover crosshair. `Focus(chart, emphasis, $selected)` lays the story over one of them: the highlighted category or series stays and the rest fade (CSS on OpenUI's mark groups), a target line (its label moves under the line when a line chart's data runs through it; bars keep it above), notes on points, the first-to-last change coloured by `goodWhen` (arrow and words, never colour alone), and click or arrow keys to pick a point, then an Ask button that sends the filled question with the point as its context. Positions come from what OpenUI drew (`numbers/geometry.ts` reads its tick attributes and bars); if its markup changes the layer hides and notes fall back to a list. The preview harness checks every mark against the measured geometry to 1px. Its fourth prop, `steps`, tells the story in turns: each step's title and text sit above the chart, its highlight, target and notes replace the base emphasis (`storyAt`), and Previous and Next move between them while the chart stays mounted. Over a PieChart or Table, Focus picks a slice or row instead (`PickView`: highlight and ask, found through react-ui's markup in `PICK_ITEM`; re-check on upgrade). NetworkGraph takes the same `ask` for a clicked node.
+
+## Wide view and Copy as image (`ui/LookFence.tsx`, `ui/capture.ts`)
+
+Every finished block has two buttons, shown on hover or focus. Open wide moves the block's own host element (rendered through a portal) to `<body>` as a fixed overlay at z-index 901 over a scrim; nothing remounts, so inputs keep their values, except an App iframe, which reloads. Escape or the button closes it and focus returns. Copy as image draws the block into an SVG `foreignObject` (resolved custom properties inlined on the clone, the page's authored CSS, used fonts as data URLs), then onto a canvas, and writes a PNG to the clipboard, saving the file when the clipboard refuses. Iframes and remote images come out as blank boxes. Neither button costs anything until clicked.
+
+## Expressions and WhatIf
+
+OpenUI Lang recomputes expressions live: `+ - * /` on `$vars` and numbers, `@Round(x, digits)`, and `@Sum`, `@Avg`, `@Min`, `@Max` over a list. That is the whole calculator; no component evaluates formulas. `WhatIf` (inputs group) only lays it out: inputs on one side, outputs built from expressions on the other, each with its change from the values it first settled on (caught two frames after streaming ends, since the first render sees `$vars` unset), toned by `better`.
+
+## Build your own group (agent-built components)
+
+`build.tsx` lets the agent draw what no component does from Box, Span and Shape, styled by its own CSS in a Style. The agent's classes render as `bbu-<name>` and only its Style reaches them; `ui/css.ts` prefixes the classes in its CSS, scopes it to the block (minus nested Use blocks) with `contain: paint`, and refuses anything that loads. The plugin's own defaults around those parts use `bbui-build-*` (focus ring, Shape and Use boxes). The notes point the agent at the kit tokens, so built components follow light, dark and the reply's Look like everything else.
 
 ## Expressive group (opt-in motion)
 

@@ -7,6 +7,9 @@ import { defineRpcContract, type BbPluginApi } from "@get-bb/plugin-sdk";
 import { createParser } from "@openuidev/lang-core";
 import { z } from "zod";
 import { DOCS, EXAMPLES, PROMPT, ROOT, SCHEMA } from "./generated/openui";
+import { cssProblems } from "./ui/css";
+import { DEFINE_NAME, MAX_DEFINE_CHARS, callArgs, definedNames } from "./ui/define";
+import { createDefines } from "./server/defines";
 import { MAX_MEDIA_BYTES, MAX_TEXT_BYTES, readThreadFile } from "./server/files";
 import { createWeb, WEB_SETTING, webMethods } from "./server/web";
 import { projectMethods, readChanges, readCommits, readEnvironments, readPatch, readPullRequest } from "./server/project";
@@ -29,6 +32,20 @@ export const rpcContract = defineRpcContract({
   ...webMethods,
   // Changes, Commits, PullRequest, Environments (server/project.ts): the reply thread's live git state.
   ...projectMethods,
+  // Define saves a reply's built component; Use reads it back in a later reply (server/defines.ts).
+  define_save: {
+    input: z.object({
+      threadId: z.string().min(1).max(64),
+      messageId: z.string().min(1).max(128),
+      name: z.string().regex(DEFINE_NAME),
+      program: z.string().min(1).max(MAX_DEFINE_CHARS),
+    }),
+    output: z.discriminatedUnion("ok", [z.object({ ok: z.literal(true) }), z.object({ ok: z.literal(false), error: z.string() })]),
+  },
+  define_get: {
+    input: z.object({ threadId: z.string().min(1).max(64), name: z.string().regex(DEFINE_NAME) }),
+    output: z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), program: z.string() }), z.object({ ok: z.literal(false), error: z.string() })]),
+  },
 });
 
 /** Parse a program the way the renderer will once its stream ends; "" when it renders cleanly. */
@@ -42,7 +59,20 @@ export function checkProgram(spec: string): string {
   }
   if (result.meta.unresolved.length > 0) problems.push(`Undefined names: ${result.meta.unresolved.join(", ")}`);
   if (result.meta.orphaned.length > 0) problems.push(`Not reachable from root (won't render): ${result.meta.orphaned.join(", ")}`);
+  if (spec.length > MAX_DEFINE_CHARS && definedNames(spec).length > 0) {
+    problems.push(`Define won't save: the block is ${spec.length} characters, over the ${MAX_DEFINE_CHARS}-character limit for a defining block`);
+  }
+  for (const css of callArgs(spec, "Style")) {
+    const refused = cssProblems(css);
+    if (refused.length > 0) problems.push(`Style refused (it would not apply): ${refused.join("; ")}`);
+  }
   return problems.join("\n");
+}
+
+/** Use names that neither this block nor an earlier reply in the thread Defines. */
+export function missingUses(spec: string, stored: string[]): string[] {
+  const known = new Set([...definedNames(spec), ...stored]);
+  return [...new Set(callArgs(spec, "Use"))].filter((name) => !known.has(name));
 }
 
 /** Signatures, group notes and an example for the named on-demand components. */
@@ -62,6 +92,9 @@ export function componentDocs(names: string[]): { text: string; ok: boolean } {
 }
 
 export default (bb: BbPluginApi) => {
+  const defines = createDefines(bb.storage.kv);
+  bb.events.on("thread.deleted", ({ thread }) => void defines.forget(thread.id).catch(() => {}));
+
   bb.agents.registerTool({
     name: "openui_components",
     description:
@@ -84,15 +117,20 @@ export default (bb: BbPluginApi) => {
       spec: z.string().min(1).max(MAX_SPEC_CHARS).describe("The block's content, without the ``` fence lines"),
     }),
     presentation: { label: { pending: "Checking OpenUI", completed: "Checked OpenUI" }, suppress: true },
-    async execute({ spec }) {
-      const problems = checkProgram(spec);
-      return { content: [{ type: "text", text: problems || "OK: the block parses and renders." }], isError: problems !== "" };
+    async execute({ spec }, context) {
+      const problems = [checkProgram(spec)];
+      if (spec.includes("Use(")) {
+        const missing = missingUses(spec, await defines.names(context.threadId).catch(() => []));
+        if (missing.length > 0) problems.push(`No Define in this thread for Use: ${missing.join(", ")}`);
+      }
+      const text = problems.filter(Boolean).join("\n");
+      return { content: [{ type: "text", text: text || "OK: the block parses and renders." }], isError: text !== "" };
     },
   });
 
   bb.agents.registerTool({
     name: "openui_examples",
-    description: "Returns working OpenUI Lang example programs from OpenUI's built-in library. Optional.",
+    description: "Returns five designed example replies (a data answer, KPI tiles, a choice, a calculator, a plan with a Look). Optional.",
     parameters: z.object({}),
     presentation: { label: { pending: "Reading OpenUI examples", completed: "Read OpenUI examples" }, suppress: true },
     async execute() {
@@ -112,6 +150,8 @@ export default (bb: BbPluginApi) => {
     project_commits: ({ threadId, limit }) => readCommits(bb.sdk, threadId, limit ?? 20),
     project_pull_request: ({ threadId }) => readPullRequest(bb.sdk, threadId),
     project_environments: ({ threadId }) => readEnvironments(bb.sdk, threadId),
+    define_save: (input) => defines.save(input),
+    define_get: (input) => defines.get(input),
   });
 
   bb.agents.configure((context) => {

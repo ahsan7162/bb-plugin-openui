@@ -1,0 +1,60 @@
+/* Hallmark · shape: app screen · scope: OpenUI's own parts · genre: modern-minimal · theme: BB (kit tokens) · v1.0.0 */
+/* OpenUI's stock Table, Callout, Steps and MetricIndicator, restyled over react-ui's class names (stock.tsx draws TagBlock, KPI figures
+   with the kit's .bbui-figure, and Callout tones). Scoped to the fence. shortcut: these selectors follow @openuidev/react-ui 0.18's DOM; re-check on upgrade. */
+
+/* Table: figures line up, and the row under the pointer lifts. */
+.openui-fence .openui-table-cell { font-variant-numeric: tabular-nums; }
+.openui-fence tbody .openui-table-row { transition: background-color var(--bbui-micro) var(--bbui-ease-out); }
+@media (hover: hover) {
+  .openui-fence tbody .openui-table-row:hover { background-color: color-mix(in oklch, var(--bbui-accent) 8%, var(--bbui-surface)); }
+}
+
+/* Callout: a tinted panel with a leading icon instead of OpenUI's side stripe; the tone and the icon both carry the meaning. */
+.openui-fence .openui-callout {
+  --bbui-callout: var(--bbui-muted);
+  position: relative;
+  border: 1px solid color-mix(in oklch, var(--bbui-callout) 32%, var(--bbui-rule));
+  border-radius: var(--bbui-r-well);
+  background: color-mix(in oklch, var(--bbui-callout) 7%, var(--bbui-surface));
+  padding: 12px 12px 12px 40px;
+  gap: 2px;
+}
+.openui-fence .openui-callout::before {
+  content: "";
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  width: 16px;
+  height: 16px;
+  background: var(--bbui-callout);
+  mask: var(--bbui-callout-icon) center / contain no-repeat;
+  --bbui-callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4M12 8h.01'/%3E%3C/svg%3E");
+}
+.openui-fence .openui-callout-info { --bbui-callout: var(--bbui-accent); }
+.openui-fence .openui-callout-success { --bbui-callout: var(--bbui-success); }
+.openui-fence .openui-callout-success::before {
+  --bbui-callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E");
+}
+.openui-fence .openui-callout-warning { --bbui-callout: var(--bbui-warning); }
+.openui-fence .openui-callout-warning::before {
+  --bbui-callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3'/%3E%3Cpath d='M12 9v4M12 17h.01'/%3E%3C/svg%3E");
+}
+.openui-fence .openui-callout-danger { --bbui-callout: var(--bbui-danger); }
+.openui-fence .openui-callout-danger::before {
+  --bbui-callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m15 9-6 6M9 9l6 6'/%3E%3C/svg%3E");
+}
+.openui-fence .openui-callout-danger .openui-callout-title { color: var(--bbui-danger-text); }
+
+/* Steps: numbered circles in the accent, joined by a line you can see; the title leads, the details follow. */
+.openui-fence .openui-step-number-inner {
+  border-color: color-mix(in oklch, var(--bbui-accent) 55%, var(--bbui-rule));
+  background: color-mix(in oklch, var(--bbui-accent) 14%, var(--bbui-surface));
+  color: var(--bbui-ink);
+  font-variant-numeric: tabular-nums;
+}
+.openui-fence .openui-connector-line { width: 2px; background-color: color-mix(in oklch, var(--bbui-accent) 30%, var(--bbui-rule)); }
+.openui-fence .openui-step-title { color: var(--bbui-ink); font: var(--bbui-head); font-size: 14px; }
+.openui-fence .openui-step-details { color: var(--bbui-muted); }
+
+/* MetricIndicator (card blocks): the main figure in the display face, figures aligned. */
+.openui-fence .openui-metric-indicator__main-value { font-family: var(--bbui-display); letter-spacing: var(--bbui-tracking-figure); font-variant-numeric: tabular-nums; }

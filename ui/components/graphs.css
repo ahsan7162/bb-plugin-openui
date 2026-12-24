@@ -1,6 +1,7 @@
 /* Hallmark · shape: app screen · scope: component group · genre: modern-minimal · theme: BB (kit tokens) · states: 8 · v1.0.0 */
-/* Graphs and ranks (graphs.tsx). Tokens from kit.css only. Reuses numbers.css for the accent ramp (bbui-numbers-s0..s5),
-   the draw-in, ticks, gridlines, label halo, focus ring, readout and visually hidden lists. */
+/* Graphs and ranks (graphs.tsx). Tokens from kit.css only. Groups, branches and series wear the kit's categorical
+   colours (cat(i) from kit.tsx: --bbui-cat, c1..c8 in fixed order, grey from the 9th and for ungrouped nodes); text stays
+   ink. Reuses numbers.css for the draw-in, ticks, gridlines, label halo, focus ring, readout and visually hidden lists. */
 
 .bbui-graphs svg { display: block; overflow: visible; }
 
@@ -15,7 +16,7 @@
   stroke-width: 2px;
 }
 
-/* Sunburst: ring colour is the branch's ramp step, deeper rings lighter; 1px surface seams between arcs. */
+/* Sunburst: ring colour is the top-level branch's series colour, deeper rings lighter; 1px surface seams between arcs. */
 .bbui-graphs-sunburst svg, .bbui-graphs-chord svg { margin: 0 auto; }
 .bbui-graphs-arc { stroke: var(--bbui-surface); stroke-width: 1px; }
 .bbui-graphs-d2 { fill-opacity: 0.7; }
@@ -65,22 +66,72 @@
 .bbui-graphs-node .bbui-graphs-grip { fill: none; stroke: none; pointer-events: all; }
 .bbui-graphs-nodelabel { pointer-events: none; }
 
-/* Chord: group arcs on the ring, ribbons in the source's ramp step at low strength. */
+/* Chord: group arcs on the ring in each group's colour, ribbons in the source's colour at low strength. */
 .bbui-graphs-ribbon { opacity: 0.45; stroke: var(--bbui-surface); stroke-width: 0.5px; }
 .bbui-graphs-ribbon.bbui-graphs-hot { opacity: 0.85; }
 .bbui-graphs-name { font: var(--bbui-small); fill: var(--bbui-ink); }
 
-/* Bump: 2px lines that carry the ramp step as stroke only, a wide invisible stroke to hover. */
-.bbui-graphs .bbui-graphs-line { fill: none; stroke: var(--bbui-numbers-step); stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; }
+/* Bump: 2px lines in each series' colour as stroke only, a wide invisible stroke to hover. The line in play keeps its own
+   hue, is redrawn on top at 3px with its ranks, and the rest dim (.bbui-graphs-focus). */
+.bbui-graphs .bbui-graphs-line { fill: none; stroke: var(--bbui-cat); stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; }
 .bbui-graphs-hitline { fill: none; stroke: var(--bbui-ink); stroke-opacity: 0; stroke-width: 12px; pointer-events: stroke; }
 .bbui-graphs-point { stroke: var(--bbui-surface); stroke-width: 1.5px; }
 .bbui-graphs-top { pointer-events: none; }
-.bbui-graphs-bump :is(.bbui-graphs-hot .bbui-graphs-line, .bbui-graphs-hot .bbui-graphs-point, .bbui-graphs-top) { --bbui-numbers-step: var(--bbui-accent); }
+.bbui-graphs .bbui-graphs-top .bbui-graphs-line { stroke-width: 3px; }
 
-/* Beeswarm: accent dots, a muted median tick per row, the dot in focus ringed in ink. */
-.bbui-graphs-dot { fill: var(--bbui-accent); }
+/* Beeswarm: dots in their row's category colour (one row is the accent), a muted median tick, the dot in focus ringed in ink. */
+.bbui-graphs-dot { fill: var(--bbui-cat, var(--bbui-accent)); }
 .bbui-graphs-dot.bbui-graphs-hot { stroke: var(--bbui-ink); stroke-width: 1.5px; }
 .bbui-graphs-median { stroke: var(--bbui-muted); stroke-width: 2px; }
+
+
+/* Ridgeline: ridges painted top row first, each over a surface underlay so it hides the bottom of the ridge behind it; a
+   light tint of the group's colour, a solid 1.5px outline and a median tick in ink. Focus thickens the outline in the ring colour. */
+.bbui-graphs-ridge { cursor: default; }
+.bbui-graphs-ridge-under { fill: var(--bbui-surface); }
+.bbui-graphs-ridge-fill { fill: var(--bbui-cat); fill-opacity: 0.22; }
+.bbui-graphs-ridge-line { fill: none; stroke: var(--bbui-cat); stroke-width: 1.5px; stroke-linejoin: round; }
+.bbui-graphs-ridge-median { stroke: var(--bbui-ink); stroke-width: 1.5px; stroke-opacity: 0.75; }
+.bbui-graphs-ridge.bbui-graphs-hot .bbui-graphs-ridge-fill { fill-opacity: 0.36; }
+.bbui-graphs .bbui-graphs-ridge:focus-visible { outline: none; }
+.bbui-graphs-ridge:focus-visible .bbui-graphs-ridge-line { stroke: var(--bbui-ring); stroke-width: 2.5px; }
+
+/* Streamgraph: solid layers with 1px surface seams, direct names in ink over a surface halo, a column rule while one is in play. */
+.bbui-graphs-layer { stroke: var(--bbui-surface); stroke-width: 1px; stroke-linejoin: round; }
+.bbui-graphs-tag { pointer-events: none; }
+.bbui-graphs-rule { stroke: var(--bbui-ink); stroke-width: 1px; stroke-opacity: 0.6; pointer-events: none; shape-rendering: crispEdges; }
+.bbui-graphs-strip { fill: transparent; }
+.bbui-graphs .bbui-graphs-strip:focus-visible { outline: none; fill: color-mix(in oklch, var(--bbui-ink) 6%, transparent); stroke: var(--bbui-ring); stroke-width: 2px; }
+.bbui-graphs-stream .bbui-graphs-legend li { cursor: default; }
+/* Two lines kept for the column readout, so moving between columns does not push the page. */
+.bbui-graphs-column { min-height: calc(2 * 1.45em); text-wrap: pretty; }
+
+/* CirclePack: the level in view on the well, groups as a faint tint of their colour with a hairline edge, leaves
+   stronger and lighter the deeper they sit (mixed with the surface, so overlaps never compound). */
+.bbui-graphs-pack svg { margin: 0 auto; }
+.bbui-graphs-pack-area { outline: none; border-radius: var(--bbui-r-well); }
+.bbui-graphs-pack-area:focus-visible { outline: 2px solid var(--bbui-ring); outline-offset: 2px; }
+.bbui-graphs-bubble-root { fill: var(--bbui-well); }
+.bbui-graphs-bubble-group { fill: color-mix(in oklch, var(--bbui-cat) 12%, var(--bbui-surface)); stroke: color-mix(in oklch, var(--bbui-cat) 45%, var(--bbui-surface)); stroke-width: 1px; }
+.bbui-graphs-bubble-leaf { fill: color-mix(in oklch, var(--bbui-cat) var(--bbui-graphs-mix, 60%), var(--bbui-surface)); }
+.bbui-graphs-bubble.bbui-graphs-hot { stroke: var(--bbui-ink); stroke-width: 1.5px; }
+.bbui-graphs .bbui-graphs-bubble:focus-visible { outline: none; stroke: var(--bbui-ring); stroke-width: 2px; }
+.bbui-graphs-packlabels { pointer-events: none; }
+.bbui-graphs-packgroup { font: var(--bbui-head); font-size: 11px; }
+
+/* WordCloud: one weight of the kit font, ink for the heaviest words and muted for the rest. A group tint is the group's
+   colour mixed with ink so every hue keeps 4.5:1 on the surface in light and dark. Clickable words underline on hover. */
+.bbui-graphs-word rect { fill: transparent; }
+/* Set as the canvas measured them: proportional figures (the chart inherits tabular ones), no tracking. */
+.bbui-graphs-word text { font-family: var(--bbui-font); font-weight: 560; font-variant-numeric: normal; }
+.bbui-graphs-word-ink text { fill: var(--bbui-ink); }
+.bbui-graphs-word-muted text { fill: var(--bbui-muted); }
+.bbui-graphs-word-tint text { fill: color-mix(in oklch, var(--bbui-cat) 60%, var(--bbui-ink)); }
+.bbui-graphs-ask { cursor: pointer; }
+@media (hover: hover) {
+  .bbui-graphs-ask:hover text { text-decoration: underline; text-underline-offset: 0.12em; }
+}
+.bbui-graphs-ask:focus-visible { outline: 2px solid var(--bbui-ring); outline-offset: 1px; }
 
 @media (prefers-reduced-motion: reduce) {
   :is(.bbui-graphs-mark, .bbui-graphs-crumb) { transition: none; }

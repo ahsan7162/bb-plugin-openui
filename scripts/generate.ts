@@ -3,14 +3,15 @@
 //   other one in an index (BB caps instructions at 32,768 chars; every char is paid per thread),
 // - DOCS: signature, notes and example for every other component, served by openui_components,
 // - SCHEMA / ROOT: the full library, for check_openui's parser,
-// - EXAMPLES: OpenUI's stock examples that still parse.
+// - EXAMPLES: the designed example replies in scripts/examples.ts, each checked to parse.
 // Run after upgrading @openuidev/* or changing a component: `npm run generate`.
 // The server imports only that file, so it never loads React.
 import { writeFileSync, mkdirSync } from "node:fs";
 import { createLibrary, createParser } from "@openuidev/react-lang";
 import { openuiPromptOptions } from "@openuidev/react-ui";
 import { EXTRA_GROUPS } from "../ui/components";
-import { buildLibrary, CORE, DROPPED } from "../ui/library";
+import { buildLibrary, CORE } from "../ui/library";
+import { DESIGNED_EXAMPLES } from "./examples";
 
 const LIMIT = 32_768;
 
@@ -35,14 +36,18 @@ const index = [
 ];
 
 // OpenUI's stock rules: drop the ones that fight this plugin (no Query/Mutation; never invented
-// data), and move rules about on-demand components into those components' docs.
-const named = (rule: string) => Object.keys(full.components).filter((n) => new RegExp(`\\b${n}\\b`).test(rule));
+// data), and move any rule that names an on-demand component into that component's docs (Form, Accordion, the card
+// blocks, EditableTable): the always-on prompt keeps only rules about core components.
+// Component names that are also words count only as calls: "Use @Reset(...)" is about forms, not the Use component.
+const WORDS = new Set(["Use"]);
+const named = (rule: string) => Object.keys(full.components).filter((n) => new RegExp(WORDS.has(n) ? `\\b${n}\\(` : `\\b${n}\\b`).test(rule));
 const movedNotes = new Map<string, string[]>();
 const stockRules = (openuiPromptOptions.additionalRules ?? []).filter((rule) => {
   if (/Query|Mutation|@Run|plausible/.test(rule)) return false;
   const names = named(rule);
-  if (names.length > 0 && names.every((n) => onDemand.has(n))) {
-    for (const n of names) movedNotes.set(n, [...(movedNotes.get(n) ?? []), rule]);
+  const moved = names.filter((n) => onDemand.has(n));
+  if (moved.length > 0) {
+    for (const n of moved) movedNotes.set(n, [...(movedNotes.get(n) ?? []), rule]);
     return false;
   }
   return true;
@@ -53,6 +58,7 @@ const preamble = [
   "Reply in normal markdown. Where part of a reply is better seen or used than read (numbers, comparisons, options, steps, a flow, a choice, a form), write that part as an OpenUI Lang program in a ```openui-lang fenced block, not as a markdown table, a numbered list of steps or an ASCII diagram; the rest stays prose.",
   "This holds when the user asks a question too. Skip the block only when the whole reply is a few sentences with nothing to see, or the user asks for brevity. In doubt, add the block.",
   "Each block is its own program with its own `root = Stack(...)`. Only the message that ends your turn may hold a block.",
+  "Design it: lead with the finding or headline figure, then one main visual; mark what matters (Focus); add a Look only when the subject has a mood; at most one Expressive component.",
 ].join(" ");
 
 const additionalRules = [
@@ -69,7 +75,18 @@ const additionalRules = [
 
 // No inlineMode: its stock section is written for editing one dashboard ("a question gets text
 // only, NO code"; "output ONLY the changed statements"), which stops agents adding UI to answers.
-const prompt = core.prompt({ preamble, additionalRules, examples: [] });
+// bb messages have no hidden part: a step's context reaches the agent as a line under the message (app.tsx toModelMessage).
+// Edits to OpenUI's stock text: a wording fix, and two passages that only explain or repeat a rule the list above them
+// already gives ("root = Stack(...)" first is stated three times). They pay for the plugin's index. Each must match.
+const STOCK_EDITS: [string, string][] = [
+  ["passed to the assistant as hidden data", "sent along with the message"],
+  ["During streaming, the output is re-parsed on every chunk. Undefined references are temporarily unresolved and appear once their definitions stream in. This creates a progressive top-down reveal — structure first, then data fills in.\n\n", ""],
+  ["Always write the root = Stack(...) statement first so the UI shell appears immediately, even before child data has streamed in.\n", ""],
+];
+const prompt = STOCK_EDITS.reduce((text, [from, to]) => {
+  if (!text.includes(from)) throw new Error(`OpenUI's prompt changed; update STOCK_EDITS: ${from.slice(0, 60)}`);
+  return text.replace(from, to);
+}, core.prompt({ preamble, additionalRules, examples: [] }));
 if (prompt.length > LIMIT) throw new Error(`OpenUI prompt is ${prompt.length} chars, over ${LIMIT}`);
 
 // Signature lines come from the full library's prompt, so they match what the parser accepts.
@@ -100,10 +117,8 @@ const parses = (program: string) => {
 for (const [name, doc] of Object.entries(docs)) {
   if (doc.example !== null && !parses(doc.example)) throw new Error(`Example for ${name} does not parse:\n${doc.example}`);
 }
-// Keep only stock examples that still parse without the dropped components.
-const examples = (openuiPromptOptions.examples ?? []).filter(
-  (example) => ![...DROPPED].some((name) => example.includes(`${name}(`)) && parses(example),
-);
+for (const example of DESIGNED_EXAMPLES) if (!parses(example)) throw new Error(`A designed example does not parse:\n${example}`);
+const examples = DESIGNED_EXAMPLES;
 
 mkdirSync(new URL("../generated/", import.meta.url), { recursive: true });
 writeFileSync(
@@ -116,5 +131,5 @@ writeFileSync(
     `export const DOCS: Record<string, { group: string; signature: string; notes: string[]; example: string | null }> = ${JSON.stringify(docs)};\n`,
 );
 console.log(
-  `prompt ${prompt.length}/${LIMIT} chars, ${Object.keys(core.components).length} core + ${onDemand.size} on-demand components, ${examples.length} stock examples`,
+  `prompt ${prompt.length}/${LIMIT} chars, ${Object.keys(core.components).length} core + ${onDemand.size} on-demand components, ${examples.length} examples (${examples.join("").length} chars)`,
 );

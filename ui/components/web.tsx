@@ -4,13 +4,15 @@
 // style GLSL fragment shader on WebGL 2). Map and ImageSearch fetch through
 // the server (server/web.ts), behind the webLookups setting; nothing here
 // contacts another host. Pure helpers are exported for web.test.ts.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRpc } from "@get-bb/plugin-sdk/app";
-import { defineComponent } from "@openuidev/react-lang";
+import { defineComponent, isReactiveAssign, reactive, useStateField } from "@openuidev/react-lang";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { z } from "zod/v4";
 import type { rpcContract } from "../../server";
-import { Button, EmptyState, ErrorState, Skeleton, cx, useAsk, useStreaming } from "./kit";
+import { ScopeContext } from "../data";
+import { fontFace, fontsIn } from "../fonts";
+import { Button, EmptyState, ErrorState, Skeleton, cat, cx, useAsk, useStreaming } from "./kit";
 import type { ExtraGroup } from "./types";
 
 type Rpc = ReturnType<typeof useRpc<typeof rpcContract>>;
@@ -239,7 +241,7 @@ function MapView({ places: items, route, tour }: { places: unknown; route: boole
           <svg className="bbui-web-route" viewBox={`0 0 ${VIEW.w} ${VIEW.h}`} preserveAspectRatio="none" aria-hidden="true">
             {groups.map((g, gi) => {
               const line = g.indexes.flatMap((i) => (points[i] ? [at(points[i]!)] : []));
-              return line.length > 1 ? <polyline key={gi} className={`bbui-web-line bbui-web-series-${gi % 4}`} points={line.map((p) => `${p.x},${p.y}`).join(" ")} /> : null;
+              return line.length > 1 ? <polyline key={gi} className={cx("bbui-web-line", cat(gi))} points={line.map((p) => `${p.x},${p.y}`).join(" ")} /> : null;
             })}
           </svg>
         ) : null}
@@ -277,7 +279,7 @@ function MapView({ places: items, route, tour }: { places: unknown; route: boole
               <li key={i}>
                 {header ? (
                   <span className="bbui-web-day">
-                    <span className={`bbui-web-swatch bbui-web-series-${(dayIndex.get(place.day) ?? 0) % 4}`} aria-hidden="true" />
+                    <span className={cx("bbui-web-swatch", cat(dayIndex.get(place.day) ?? 0))} aria-hidden="true" />
                     {header}
                   </span>
                 ) : null}
@@ -368,7 +370,8 @@ const ImageSearchDef = defineComponent({
   component: ({ props }) => <ImageSearchView query={props.query ?? ""} alt={props.alt ?? ""} aspect={props.aspect ?? "wide"} />,
 });
 
-function ImageSearchView({ query, alt, aspect }: { query: string; alt: string; aspect: Aspect }) {
+/** `quiet`: a photo that only decorates (Recipe's), so lookups off or no match show nothing instead of a notice. */
+export function ImageSearchView({ query, alt, aspect, quiet = false }: { query: string; alt: string; aspect: Aspect; quiet?: boolean }) {
   const streaming = useStreaming();
   const rpc = useRpc<typeof rpcContract>();
   const wanted = query.trim().slice(0, 200);
@@ -386,6 +389,7 @@ function ImageSearchView({ query, alt, aspect }: { query: string; alt: string; a
     };
   }, [streaming, wanted, rpc]);
 
+  if (quiet && (wanted === "" || (state && "error" in state))) return null;
   let body;
   if (wanted === "" && !streaming) body = <EmptyState title="No photo to search for" hint="Give ImageSearch a short description of the photo." />;
   else if (state && "off" in state && state.off) body = <EmptyState title="The photo is not shown" hint={`ImageSearch needs web lookups to find "${wanted}". ${OFF_HINT}`} />;
@@ -442,45 +446,63 @@ export function findNetworkUse(html: string): { line: number; what: string }[] {
   return found.sort((a, b) => a.at - b.at).map(({ line, what }) => ({ line, what }));
 }
 
-/** The page's height to the host, uncaught errors, CSP blocks and bbui.send(text). */
+/** The page's height to the host, uncaught errors, CSP blocks, bbui.send(text) and bbui.set(name, value). */
 const BRIDGE = `(function(){
 var post=function(m){m.bbui=1;parent.postMessage(m,"*");};
 var last=-1;
-function size(){var h=Math.ceil(document.documentElement.scrollHeight);if(h!==last){last=h;post({type:"height",height:h});}}
+function size(){var b=document.body,h=Math.ceil(Math.max(document.documentElement.getBoundingClientRect().height,b?b.scrollHeight:0));if(h!==last){last=h;post({type:"height",height:h});}}
 new ResizeObserver(size).observe(document.documentElement);
 addEventListener("load",size);
 addEventListener("error",function(e){post({type:"error",message:String(e.message||"a script failed")});});
 addEventListener("securitypolicyviolation",function(e){post({type:"error",message:"blocked "+(e.blockedURI||e.effectiveDirective)+": the page has no network"});});
-window.bbui={send:function(text){post({type:"send",text:String(text)});}};
+window.bbui={send:function(text){post({type:"send",text:String(text)});},set:function(name,value){post({type:"set",name:String(name),value:JSON.parse(JSON.stringify(value===undefined?null:value))});}};
 })();`;
 
-const THEME_VARS = ["--foreground", "--muted-foreground", "--border", "--primary", "--primary-foreground", "--card", "--muted", "--font-sans", "--font-mono"];
+/** The frame's variables, each read from a host variable where the block sits, so a reply's Look reaches the page too. */
+const THEME_VARS: [frame: string, host: string][] = [
+  ...["--foreground", "--muted-foreground", "--border", "--primary", "--primary-foreground", "--background", "--card", "--muted", "--radius", "--font-sans", "--font-mono"].map(
+    (name) => [name, name] as [string, string],
+  ),
+  ["--display", "--bbui-display"],
+  ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => [`--c${n}`, `--bbui-c${n}`] as [string, string]),
+  ["--good", "--bbui-success"],
+  ["--warning", "--bbui-warning"],
+  ["--bad", "--bbui-danger"],
+  ["--well", "--bbui-well"],
+  ["--shadow", "--bbui-depth"],
+];
 
 /** The frame's document: our CSP, BB's theme variables and the bridge first, then the page as written (its doctype dropped so ours keeps standards mode). */
-export function appDocument(html: string, theme: Record<string, string>, colorScheme = "light dark"): string {
+export function appDocument(html: string, theme: Record<string, string>, colorScheme = "light dark", fonts = ""): string {
   const clean = (value: string) => value.replace(/[<>;{}]/g, "");
   const vars = Object.entries(theme)
-    .filter(([name, value]) => /^--[a-z-]+$/.test(name) && value.trim() !== "")
+    .filter(([name, value]) => /^--[a-z0-9-]+$/.test(name) && value.trim() !== "")
     .map(([name, value]) => `${name}:${clean(value)};`)
     .join("");
   const base = `:root{${vars}color-scheme:${clean(colorScheme)}}html,body{margin:0;background:transparent;color:var(--foreground);font-family:var(--font-sans,system-ui,sans-serif);font-size:13px;line-height:1.55}`;
-  return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${APP_CSP}"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${base}</style><script>${BRIDGE}</script>\n${html.replace(/^\s*<!doctype[^>]*>/i, "")}`;
+  // fonts: the bundled @font-face rules the look names (ui/fonts.ts builds them: fixed families, data: URLs only).
+  const faces = fonts.replace(/<\//g, "");
+  return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${APP_CSP}"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${faces}${base}</style><script>${BRIDGE}</script>\n${html.replace(/^\s*<!doctype[^>]*>/i, "")}`;
 }
 
 const MAX_APP_HEIGHT = 1200; // a 100vh layout would otherwise grow the frame without end
 const MAX_SEND_CHARS = 2000;
+const MAX_SET_CHARS = 4000;
+const SET_NAME = /^[A-Za-z][\w-]{0,39}$/;
 
 const AppDef = defineComponent({
   name: "App",
-  description: "A small self-contained HTML, CSS and JS page run in a sandboxed frame with no network. Inline everything; see the notes for theme variables and bbui.send(text).",
+  description:
+    "A small self-contained HTML, CSS and JS page run in a sandboxed frame with no network. Inline everything; see the notes for theme variables, bbui.send(text) and bbui.set(name, value), which writes into state ($app = {}).",
   props: z.object({
     html: z.string(),
     title: z.string().nullish(),
+    state: reactive(z.record(z.string(), z.any()).nullable().optional()),
   }),
-  component: ({ props }) => <AppView html={props.html ?? ""} title={props.title ?? ""} />,
+  component: ({ props, statementId }) => <AppView html={props.html ?? ""} title={props.title ?? ""} state={props.state} name={statementId ?? "app"} />,
 });
 
-function AppView({ html, title }: { html: string; title: string }) {
+function AppView({ html, title, state, name }: { html: string; title: string; state: unknown; name: string }) {
   const streaming = useStreaming();
   const problems = useMemo(() => (streaming ? [] : findNetworkUse(html)), [html, streaming]);
   const caption = title ? <figcaption className="bbui-head">{title}</figcaption> : null;
@@ -514,34 +536,62 @@ function AppView({ html, title }: { html: string; title: string }) {
       </figure>
     );
   }
-  return <AppFrame html={html} title={title} caption={caption} />;
+  return <AppFrame html={html} title={title} caption={caption} state={state} name={name} />;
 }
 
-function AppFrame({ html, title, caption }: { html: string; title: string; caption: ReactNode }) {
+function AppFrame({ html, title, caption, state, name }: { html: string; title: string; caption: ReactNode; state: unknown; name: string }) {
   const ask = useAsk();
   const holder = useRef<HTMLElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
-  const [theme, setTheme] = useState<{ vars: Record<string, string>; scheme: string } | null>(null);
+  const field = useStateField(isReactiveAssign(state) ? state.target : `app:${name}`, state);
+  const current = useRef(field);
+  current.current = field;
+  const pending = useRef<Record<string, unknown> | null>(null);
+  const look = useContext(ScopeContext).theme;
+  const [theme, setTheme] = useState<{ vars: Record<string, string>; scheme: string; fonts: string } | null>(null);
   const [height, setHeight] = useState(160);
   const [note, setNote] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const lastSend = useRef(0);
 
-  // Read BB's theme where the block sits, before the frame exists.
+  // Read the theme where the block sits (BB's, or the reply's Look) before the frame exists, and again when the look
+  // or BB's mode changes; the bundled fonts it names are embedded, since the frame can't see the page's @font-face.
   useLayoutEffect(() => {
     const style = getComputedStyle(holder.current ?? document.documentElement);
-    setTheme({ vars: Object.fromEntries(THEME_VARS.map((name) => [name, style.getPropertyValue(name).trim()])), scheme: style.colorScheme || "light dark" });
-  }, []);
-  const srcDoc = useMemo(() => (theme ? appDocument(html, theme.vars, theme.scheme) : null), [html, theme]);
+    const vars = Object.fromEntries(THEME_VARS.map(([frameName, hostName]) => [frameName, style.getPropertyValue(hostName).trim()]));
+    const scheme = style.colorScheme || "light dark";
+    const named = [...new Set([...fontsIn(vars["--font-sans"] ?? ""), ...fontsIn(vars["--display"] ?? "")])];
+    if (named.length === 0) return setTheme({ vars, scheme, fonts: "" });
+    let live = true;
+    void Promise.all(named.map((font) => fontFace(font).catch(() => null))).then((faces) => live && setTheme({ vars, scheme, fonts: faces.filter(Boolean).join("") }));
+    return () => {
+      live = false;
+    };
+  }, [look]);
+  const srcDoc = useMemo(() => (theme ? appDocument(html, theme.vars, theme.scheme, theme.fonts) : null), [html, theme]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       // The frame's origin is opaque ("null"), so the sender is checked by window, not origin.
       if (!frame.current || event.source !== frame.current.contentWindow) return;
-      const data = event.data as { bbui?: number; type?: string; height?: unknown; message?: unknown; text?: unknown } | null;
+      const data = event.data as { bbui?: number; type?: string; height?: unknown; message?: unknown; text?: unknown; name?: unknown; value?: unknown } | null;
       if (data?.bbui !== 1) return;
       if (data.type === "height" && typeof data.height === "number" && Number.isFinite(data.height)) {
         setHeight(Math.min(MAX_APP_HEIGHT, Math.max(24, Math.ceil(data.height))));
+      } else if (data.type === "set" && typeof data.name === "string" && SET_NAME.test(data.name)) {
+        // The page writes one key of its bound state; small JSON values only (a page can't flood the program's state).
+        const value = JSON.stringify(data.value ?? null);
+        if (value.length > MAX_SET_CHARS) return setNote(`The page's value for ${data.name} was over ${MAX_SET_CHARS} characters, so it was not kept.`);
+        // Writes are batched per animation frame, so a page calling set in a loop re-renders the block once a frame.
+        const queued = pending.current;
+        pending.current = { ...queued, [data.name]: JSON.parse(value) };
+        if (queued === null)
+          requestAnimationFrame(() => {
+            const next = pending.current;
+            pending.current = null;
+            const was = current.current.value;
+            current.current.setValue({ ...(typeof was === "object" && was !== null ? was : {}), ...next });
+          });
       } else if (data.type === "error" && typeof data.message === "string") {
         setNote(`The page reported: ${data.message.slice(0, 300)}`);
       } else if (data.type === "send" && typeof data.text === "string" && data.text.trim() !== "") {
@@ -848,7 +898,7 @@ export const webGroup: ExtraGroup = {
   notes: [
     "Map and ImageSearch fetch through the BB server (OpenStreetMap, Photon, Wikimedia Commons). The user can turn web lookups off; then they say so instead.",
     "Map: give lat and lng when you know them; names alone are looked up and can miss. Pass null to skip an optional argument, e.g. MapPlace(\"Alfama, Lisbon\", null, null, \"Walk\").",
-    "App: the page has no network (no CDN scripts, fonts, fetch or remote images), forms do not submit, alert and confirm do nothing, and storage does not persist. Style with var(--foreground), var(--muted-foreground), var(--border), var(--primary), var(--card) and var(--font-sans). In a click handler, bbui.send(text) sends text as the user's message. Use ' inside the HTML and \\n for line breaks.",
+    "App: the page has no network (no CDN scripts, fonts, fetch or remote images), forms do not submit, alert and confirm do nothing, and storage does not persist. Style with the reply's theme, Look included: var(--foreground), --muted-foreground, --background, --card, --muted, --border, --primary, --radius, --font-sans, --display (title font), --c1 to --c8 (series colours), --good, --warning, --bad, --well and --shadow. In a click handler, bbui.send(text) sends text as the user's message. bbui.set(name, value) writes value under name in the App's state, so the rest of the block can show it: App(html, \"Picker\", $app) with $app = {} and TextContent($app.team). Use ' inside the HTML and \\n for line breaks.",
     "Shader: one pass, no textures. Size by iResolution; the user can pause it.",
   ],
   components: [MapDef, MapPlaceDef, ImageSearchDef, AppDef, ShaderDef],

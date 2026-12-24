@@ -16,6 +16,9 @@
   font: var(--bbui-head);
 }
 .bbui-reports-lede .bbui-label { font: var(--bbui-small); }
+/* Tests: the pass-rate ring beside the lede. */
+.bbui-reports-head { display: flex; align-items: center; gap: var(--bbui-s3); min-width: 0; }
+.bbui-reports-head .bbui-ring-mid { font: var(--bbui-tiny); font-weight: 560; color: var(--bbui-ink); }
 
 /* Icons: shape tells the state, colour repeats it. */
 .bbui-reports-icon { flex: none; color: var(--bbui-muted); }
@@ -179,6 +182,48 @@
 
 /* Pipeline: steps sit under their job, a step smaller. */
 .bbui-reports-steps .bbui-reports-row { padding: var(--bbui-s1) 0; border-top: 0; font: var(--bbui-small); }
+/* Pipeline strip: one cell per job, widths by time (flex-grow from stageWidths), a slim bar in the job's state. */
+.bbui-reports-stages { list-style: none; margin: 0; padding: 0; display: flex; gap: var(--bbui-s1); min-width: 0; }
+.bbui-reports-stage { flex: 1 1 0; display: grid; gap: var(--bbui-s1); align-content: start; min-width: 0; }
+.bbui-reports-stage-bar { display: block; height: 6px; border-radius: 2px; background: var(--bbui-muted); transform-origin: left center; }
+.bbui-reports-stage-bar[data-tone="good"] { background: var(--bbui-success); }
+.bbui-reports-stage-bar[data-tone="bad"] { background: var(--bbui-danger); }
+.bbui-reports-stage-bar[data-tone="accent"] { background: var(--bbui-accent); }
+.bbui-reports-stage-bar[data-tone="neutral"] { background: color-mix(in oklch, var(--bbui-muted) 45%, transparent); }
+.bbui-reports-stage-bar.bbui-enter { animation: bbui-reports-grow var(--bbui-long) var(--bbui-ease-out) both; }
+.bbui-reports-stage-name { display: flex; align-items: center; gap: var(--bbui-s1); min-width: 0; font: var(--bbui-small); }
+.bbui-reports-stage-name .bbui-reports-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bbui-reports-stage .bbui-reports-num { text-align: start; overflow: hidden; text-overflow: ellipsis; }
+
+/* Benchmark: the change as an arrow in the verdict's colour, the signed percent in ink, the word after. */
+.bbui-reports-delta { display: inline-flex; align-items: center; gap: var(--bbui-s1); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bbui-reports-delta .bbui-reports-icon { align-self: center; }
+
+/* Coverage treemap: tiles sized by lines, tinted by band (the legend names it), text always in ink. */
+.bbui-reports-map-area { position: relative; overflow: hidden; border-radius: var(--bbui-r-control); }
+.bbui-reports-tile {
+  position: absolute;
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: var(--bbui-s1) var(--bbui-s2);
+  border: 1px solid var(--bbui-surface);
+  overflow: hidden;
+  background: var(--bbui-well);
+  font: var(--bbui-small);
+  color: var(--bbui-ink);
+}
+.bbui-reports-tile-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bbui-reports-tile .bbui-reports-num { text-align: start; font-weight: 560; }
+:is(.bbui-reports-tile, .bbui-reports-swatch)[data-band="low"] { background: color-mix(in oklch, var(--bbui-danger) 34%, var(--bbui-surface)); }
+:is(.bbui-reports-tile, .bbui-reports-swatch)[data-band="mid"] { background: color-mix(in oklch, var(--bbui-warning) 34%, var(--bbui-surface)); }
+:is(.bbui-reports-tile, .bbui-reports-swatch)[data-band="high"] { background: color-mix(in oklch, var(--bbui-success) 30%, var(--bbui-surface)); }
+.bbui-reports-tile.bbui-enter { animation: bbui-reports-fade var(--bbui-long) var(--bbui-ease-out) both; }
+.bbui-reports-key { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--bbui-s1) var(--bbui-s4); font: var(--bbui-small); color: var(--bbui-muted); }
+.bbui-reports-key li { display: inline-flex; align-items: center; gap: var(--bbui-s1); }
+.bbui-reports-swatch { width: 10px; height: 10px; border-radius: 2px; }
+@keyframes bbui-reports-grow { from { transform: scaleX(0); } }
+@keyframes bbui-reports-fade { from { opacity: 0; } }
 
 /* Waterfall: name, track, duration on one shared axis. */
 .bbui-reports-figure-block { display: grid; gap: var(--bbui-s2); margin: 0; min-width: 0; }

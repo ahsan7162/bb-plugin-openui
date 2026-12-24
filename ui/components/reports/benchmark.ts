@@ -43,9 +43,20 @@ export function changeWords(row: Comparison, unit?: string): string {
   if (row.change === undefined || row.verdict === "same") return "no change";
   const pct = Math.abs(row.change) * 100;
   const amount = pct >= 10 ? Math.round(pct).toString() : pct.toFixed(1);
-  const up = row.change > 0;
-  const word = row.better === "lower" && isTimeUnit(unit) ? (up ? "slower" : "faster") : up ? "higher" : "lower";
-  return `${amount}% ${word}`;
+  return `${amount}% ${changeWord(row, unit)}`;
+}
+
+/** The direction in a word: lower time is faster, otherwise higher or lower. */
+export function changeWord(row: Comparison, unit?: string): string {
+  const up = (row.change ?? 0) > 0;
+  return row.better === "lower" && isTimeUnit(unit) ? (up ? "slower" : "faster") : up ? "higher" : "lower";
+}
+
+/** The change as signed text: "+6.8%", "-27%"; undefined for new or unchanged rows. */
+export function signedChange(row: Comparison): string | undefined {
+  if (row.change === undefined || row.verdict === "same" || row.verdict === "new") return undefined;
+  const pct = Math.abs(row.change) * 100;
+  return `${row.change > 0 ? "+" : "-"}${pct >= 10 ? Math.round(pct) : pct.toFixed(1)}%`;
 }
 
 export function parseBenchmark(input: string | unknown[]): BenchmarkReport {

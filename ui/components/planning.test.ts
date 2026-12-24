@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dayOf, humanize, monthGrid, monthOf, ordered, pert, rank, shiftMonth, totals, weightedScore, Z90 } from "./planning/logic";
+import {
+  dayOf, elbow, humanize, monthGrid, monthOf, moved, normalCdf, normalShape, ordered, personHue, pert, pertShape, rank, shiftMonth, sparkPath, stoneState,
+  totals, weightedScore, Z90,
+} from "./planning/logic";
 
 test("dates parse as UTC day numbers", () => {
   assert.equal(dayOf("1970-01-02"), 1);
@@ -48,4 +51,66 @@ test("weighted scores and ranking follow the weights", () => {
 test("helpers", () => {
   assert.deepEqual(ordered(["b", "a", "b"]), ["b", "a"]);
   assert.equal(humanize("in_progress"), "In progress");
+});
+
+test("re-rank moves only the rows whose place changed", () => {
+  assert.deepEqual(moved(["a", "b", "c"], ["b", "a", "c"]), ["b", "a"]);
+  assert.deepEqual(moved(["a", "b"], ["a", "b"]), []);
+  assert.deepEqual(moved(["a"], ["b", "a"]), ["a"]); // a new row is not a move; a pushed-down one is
+});
+
+test("dependency arrows route forward, or around when the target starts first", () => {
+  const forward = elbow({ x: 100, y: 10 }, { x: 200, y: 60 });
+  assert.equal(forward.line, "M100 10H108V60H200");
+  assert.equal(forward.head, "M195 56.5L200 60L195 63.5Z");
+  // Target starts before the source ends: drop below the source row, run back, come in from the left.
+  assert.equal(elbow({ x: 100, y: 10 }, { x: 90, y: 60 }).line, "M100 10H108V23H82V60H90");
+  // Upward dependencies turn the other way.
+  assert.equal(elbow({ x: 100, y: 60 }, { x: 90, y: 10 }).line, "M100 60H108V47H82V10H90");
+});
+
+test("PERT shape peaks at the likely value and is zero at the ends", () => {
+  const pts = pertShape(1, 5, 2, 40);
+  assert.equal(pts.length, 41);
+  assert.equal(pts[0]![1], 0);
+  assert.equal(pts[40]![1], 0);
+  const peak = pts.reduce((best, p) => (p[1] > best[1] ? p : best));
+  assert.equal(peak[0], 2);
+  assert.ok(Math.abs(peak[1] - 1) < 1e-9);
+  // No likely value: symmetric about the midpoint.
+  const sym = pertShape(0, 10, undefined, 10);
+  assert.ok(sym.every(([, y], i) => Math.abs(y - sym[10 - i]![1]) < 1e-9));
+  assert.deepEqual(pertShape(3, 3, 3), []);
+});
+
+test("normal CDF matches the P90 z and the total curve peaks at the mean", () => {
+  assert.ok(Math.abs(normalCdf(0) - 0.5) < 1e-7);
+  assert.ok(Math.abs(normalCdf(Z90) - 0.9) < 1e-6);
+  assert.ok(Math.abs(normalCdf(-Z90) - 0.1) < 1e-6);
+  const curve = normalShape(10, 2, 4, 16, 12);
+  assert.deepEqual(curve[6], [10, 1]);
+  assert.ok(curve[0]![1] < 0.02);
+  assert.deepEqual(normalShape(10, 0, 4, 16), []);
+});
+
+test("sparkline path spans the box and flat series sit in the middle", () => {
+  assert.equal(sparkPath([0, 10], 20, 10), "M2.0 8.0L18.0 2.0");
+  assert.equal(sparkPath([5, 5, 5], 20, 10), "M2.0 5.0L10.0 5.0L18.0 5.0");
+  assert.equal(sparkPath([1], 20, 10), "");
+});
+
+test("stoneState: before the current index done, at it current, after it next", () => {
+  assert.deepEqual([0, 1, 2, 3, 4].map((i) => stoneState(i, 2)), ["done", "done", "current", "next", "next"]);
+  assert.deepEqual([0, 1, 2].map((i) => stoneState(i, 3)), ["done", "done", "done"], "past the end: all done");
+  assert.deepEqual([0, 1].map((i) => stoneState(i, -1)), ["next", "next"], "before the start: none begun");
+});
+
+test("personHue is a stable 0-7 per name, ignoring case and spacing, and spreads evenly", () => {
+  assert.equal(personHue("Marta Rossi"), 4);
+  assert.equal(personHue("Ana Lima"), 2);
+  assert.equal(personHue("Yuki Tanaka"), 7);
+  assert.equal(personHue("  marta   ROSSI "), personHue("Marta Rossi"));
+  const hues = Array.from({ length: 200 }, (_, i) => personHue(`Person ${i}`));
+  assert.ok(hues.every((h) => Number.isInteger(h) && h >= 0 && h < 8));
+  for (let h = 0; h < 8; h++) assert.ok(hues.filter((x) => x === h).length > 15, `hue ${h} is used`);
 });

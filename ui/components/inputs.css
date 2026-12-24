@@ -55,7 +55,7 @@
 .bbui-inputs-number::-webkit-inner-spin-button,
 .bbui-inputs-number::-webkit-outer-spin-button { appearance: none; margin: 0; }
 
-/* Rating: native radios, visually hidden; the star is the label. */
+/* Rating: two native radios per star (its halves), visually hidden; a filled star clipped to the value sits on an outline. */
 .bbui-inputs-rating { border: 0; margin: 0; padding: 0; display: grid; gap: var(--bbui-s1); }
 .bbui-inputs-rating legend { padding: 0; margin-bottom: var(--bbui-s1); }
 .bbui-inputs-stars { display: flex; align-items: center; gap: 0; }
@@ -68,20 +68,24 @@
   height: 32px;
   border-radius: var(--bbui-r-control);
   color: var(--bbui-muted);
-  cursor: pointer;
   outline: 2px solid transparent;
   transition: color var(--bbui-micro) var(--bbui-ease-out), transform var(--bbui-micro) var(--bbui-ease-out);
 }
-.bbui-inputs-star::before { content: ""; position: absolute; inset: -6px 0; }
-.bbui-inputs-star svg { fill: transparent; transition: fill var(--bbui-micro) var(--bbui-ease-out); }
-.bbui-inputs-star.is-on { color: var(--bbui-accent); }
-.bbui-inputs-star.is-on svg { fill: var(--bbui-accent); }
+.bbui-inputs-star > svg { grid-area: 1 / 1; }
+.bbui-inputs-star-off { fill: transparent; }
+.bbui-inputs-star-on { color: var(--bbui-accent); fill: var(--bbui-accent); clip-path: inset(0 100% 0 0); transition: clip-path var(--bbui-micro) var(--bbui-ease-out); }
+.bbui-inputs-star[data-fill="half"] .bbui-inputs-star-on { clip-path: inset(0 50% 0 0); }
+.bbui-inputs-star[data-fill="full"] .bbui-inputs-star-on { clip-path: inset(0 0 0 0); }
+/* Each half is a label over its side of the star, 44px tall. */
+.bbui-inputs-half { position: absolute; top: -6px; bottom: -6px; left: 0; width: 50%; cursor: pointer; }
+.bbui-inputs-half + .bbui-inputs-half { left: 50%; }
 @media (hover: hover) {
   .bbui-inputs-rating:not(:disabled) .bbui-inputs-star:hover { color: var(--bbui-ink); }
 }
 .bbui-inputs-star:has(input:focus-visible) { outline-color: var(--bbui-ring); }
 .bbui-inputs-star:active { transform: translateY(1px); }
 .bbui-inputs-rating:disabled .bbui-inputs-star { opacity: 0.55; cursor: not-allowed; }
+.bbui-inputs-rating:disabled .bbui-inputs-half { cursor: not-allowed; }
 
 /* ListEditor */
 .bbui-inputs-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--bbui-s1); }
@@ -144,7 +148,9 @@
   transform-origin: left center;
   transition: transform var(--bbui-long) var(--bbui-ease-out);
 }
-.bbui-inputs-bar-live { transition: none; } /* follows the Timer's tick directly */
+/* The Timer's ring moves linearly over each 250ms tick, so it empties smoothly instead of easing in steps. */
+.bbui-inputs-timer-ring { justify-self: start; }
+.bbui-inputs-timer-ring .bbui-ring-bar { transition: stroke-dashoffset 250ms linear, stroke var(--bbui-short) var(--bbui-ease-out); }
 
 /* Quiz */
 .bbui-inputs-options { border: 0; margin: 0; padding: 0; display: grid; gap: var(--bbui-s1); min-width: 0; }
@@ -176,21 +182,22 @@
 .bbui-inputs-option.is-wrong .bbui-inputs-mark svg { color: var(--bbui-danger-text); }
 .bbui-inputs-feedback { margin: 0; }
 
-/* Flashcards: both faces share one cell and crossfade; the kit's reduced-motion rule makes it a swap. */
+/* Flashcards: the card turns over on Y (the button holds the perspective, the inner span turns, each face hides its
+   back). Nothing on the turning span may set opacity, overflow or filter: they flatten the 3D. Reduced motion crossfades. */
+.bbui-inputs-tally { text-align: right; }
+.bbui-inputs-streak { color: var(--bbui-ink); }
 .bbui-inputs-card {
   appearance: none;
   display: grid;
-  grid-template-areas: "face" "hint";
-  gap: var(--bbui-s2);
-  min-height: 132px;
-  padding: var(--bbui-s4);
+  padding: 0;
   border: 0;
   border-radius: var(--bbui-r-well);
-  background: var(--bbui-well);
+  background: transparent;
   color: var(--bbui-ink);
   font: var(--bbui-text);
   text-align: center;
   cursor: pointer;
+  perspective: 2000px; /* about three card widths: a gentle turn, no swing past the row */
   outline: 2px solid transparent;
   outline-offset: 2px;
   transition: transform var(--bbui-micro) var(--bbui-ease-out);
@@ -198,20 +205,46 @@
 .bbui-inputs-card:focus-visible { outline-color: var(--bbui-ring); }
 .bbui-inputs-card:active { transform: translateY(1px); }
 .bbui-inputs-card:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.bbui-inputs-flip { display: grid; transform-style: preserve-3d; transition: transform var(--bbui-long) var(--bbui-ease-in-out); }
+.bbui-inputs-card[data-flipped="true"] .bbui-inputs-flip { transform: rotateY(180deg); }
 .bbui-inputs-face {
-  grid-area: face;
-  align-self: center;
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: var(--bbui-s2);
+  min-height: 132px;
+  padding: var(--bbui-s4);
+  border-radius: var(--bbui-r-well);
+  background: var(--bbui-well);
   overflow-wrap: anywhere;
-  opacity: 0;
-  transition: opacity var(--bbui-short) var(--bbui-ease-in-out);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
-.bbui-inputs-face[data-shown="true"] { opacity: 1; }
-.bbui-inputs-hint { grid-area: hint; }
+.bbui-inputs-face > :first-child { align-self: center; }
+.bbui-inputs-face[data-side="back"] { transform: rotateY(180deg); background: color-mix(in oklch, var(--bbui-accent) 12%, var(--bbui-well)); }
 
 /* Walkthrough */
 .bbui-inputs-title { margin: 0; }
 .bbui-inputs-md { min-width: 0; overflow-wrap: anywhere; }
 
 @media (prefers-reduced-motion: reduce) {
-  .bbui-inputs-face, .bbui-inputs-bar-fill, .bbui-inputs-star, .bbui-inputs-card, .bbui-inputs-copy { transition: none; }
+  .bbui-inputs-bar-fill, .bbui-inputs-star, .bbui-inputs-star-on, .bbui-inputs-card, .bbui-inputs-copy { transition: none; }
+  /* No turn: the faces stay flat and crossfade. The kit stops every transition under reduced motion; a crossfade is
+     the reduced form of the flip, so the faces keep a short one. */
+  .bbui-inputs-flip, .bbui-inputs-face[data-side="back"] { transform: none !important; }
+  .bbui .bbui-inputs-face { transition: opacity var(--bbui-short) var(--bbui-ease-in-out); transition-duration: var(--bbui-short) !important; }
+  .bbui-inputs-card[data-flipped="true"] .bbui-inputs-face[data-side="front"],
+  .bbui-inputs-card[data-flipped="false"] .bbui-inputs-face[data-side="back"] { opacity: 0; }
 }
+
+/* WhatIf: inputs beside the outputs they drive (stacked when narrow); outputs are display figures with their change. */
+.bbui-inputs-whatif { display: grid; gap: var(--bbui-s3); container-type: inline-size; }
+.bbui-inputs-whatif-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--bbui-s4); align-items: start; }
+.bbui-inputs-whatif-inputs { display: grid; gap: var(--bbui-s3); }
+.bbui-inputs-whatif-outputs { display: grid; gap: var(--bbui-s3); margin: 0; }
+.bbui-inputs-whatif-output { display: grid; gap: var(--bbui-s1); padding: var(--bbui-s3); border-radius: var(--bbui-r-well); background: var(--bbui-well); }
+.bbui-inputs-whatif-output dd { margin: 0; }
+.bbui-inputs-whatif-unit { font: var(--bbui-small); color: var(--bbui-muted); }
+.bbui-inputs-whatif-delta[data-tone="good"] { color: var(--bbui-success-text); }
+.bbui-inputs-whatif-delta[data-tone="bad"] { color: var(--bbui-danger-text); }
+@container (max-width: 480px) { .bbui-inputs-whatif-body { grid-template-columns: minmax(0, 1fr); } }

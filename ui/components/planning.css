@@ -19,8 +19,11 @@
 .bbui-planning-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bbui-s1) var(--bbui-s3); }
 .bbui-planning-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bbui-s2); padding-top: var(--bbui-s1); }
 
-/* Timeline: a hairline rail, a hollow mark per event, an icon when the event carries a state. */
+/* Timeline: a hairline rail, a hollow mark per event, an icon for a state or a kind. An era is a tinted band over its
+   run of events, named at its top; --era moves the mark and rail below that name. */
+.bbui-planning-timeline { container-type: inline-size; }
 .bbui-planning-event {
+  --era: 0px;
   position: relative;
   display: grid;
   gap: 2px;
@@ -31,16 +34,22 @@
   content: "";
   position: absolute;
   left: 7px;
-  top: 14px;
+  top: calc(14px + var(--era));
   bottom: -2px;
   border-left: 1px solid var(--bbui-rule);
 }
+.bbui-planning-event[data-era] { padding-right: var(--bbui-s2); background: color-mix(in oklch, var(--bbui-well) 65%, transparent); }
+.bbui-planning-event[data-era-start] { --era: 30px; padding-top: var(--bbui-s2); border-radius: var(--bbui-r-control) var(--bbui-r-control) 0 0; }
+.bbui-planning-event[data-era-end] { padding-bottom: var(--bbui-s3); margin-bottom: var(--bbui-s3); border-bottom-left-radius: var(--bbui-r-control); border-bottom-right-radius: var(--bbui-r-control); }
+.bbui-planning-event[data-era-start][data-era-end] { border-radius: var(--bbui-r-control); }
+.bbui-planning-era { display: block; height: 22px; color: var(--bbui-ink); font-weight: 560; }
+.bbui-planning-event[data-era] .bbui-planning-mark:not(.bbui-planning-mark-icon) { background: var(--bbui-surface); }
 .bbui-planning-event:last-child { padding-bottom: 0; }
 .bbui-planning-event:last-child::before { display: none; }
 .bbui-planning-mark {
   position: absolute;
   left: 3px;
-  top: 4px;
+  top: calc(4px + var(--era));
   width: 9px;
   height: 9px;
   border: 1px solid var(--bbui-muted);
@@ -48,8 +57,18 @@
   background: var(--bbui-surface);
 }
 .bbui-planning-mark-accent { border-color: var(--bbui-accent); background: var(--bbui-accent); }
-.bbui-planning-mark-icon { left: 0; top: 1px; width: 15px; height: 15px; border: 0; display: grid; place-items: center; color: var(--bbui-planning-tone); }
+.bbui-planning-mark-icon { left: 0; top: calc(1px + var(--era)); width: 15px; height: 15px; border: 0; display: grid; place-items: center; color: var(--bbui-planning-tone); background: none; }
 .bbui-planning-detail { overflow-wrap: anywhere; }
+/* Wide: the rail runs down the middle and events alternate sides (data-side), text facing the rail. */
+@container (min-width: 560px) {
+  .bbui-planning-event { grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr); padding-inline: var(--bbui-s2); }
+  .bbui-planning-event > :not(.bbui-planning-mark, .bbui-planning-era) { grid-column: 3; }
+  .bbui-planning-event[data-side="left"] > :not(.bbui-planning-mark, .bbui-planning-era) { grid-column: 1; text-align: right; }
+  .bbui-planning-era { grid-column: 1 / -1; }
+  .bbui-planning-event::before { left: calc(50% - 0.5px); }
+  .bbui-planning-mark { left: calc(50% - 4.5px); }
+  .bbui-planning-mark-icon { left: calc(50% - 7.5px); }
+}
 
 /* Calendar: month grid, or the agenda when the block is narrow. */
 .bbui-planning-calendar { container-type: inline-size; }
@@ -114,10 +133,15 @@
   color: var(--bbui-muted);
   white-space: nowrap;
 }
-.bbui-planning-lane { padding: var(--bbui-s3) 0 var(--bbui-s1); }
+/* A lane's colour (cat(i) on its group) is read by its swatch and marks; the group itself stays unpainted. */
+.bbui-planning-lanes { background: none; fill: none; }
+.bbui-planning-lane { display: flex; align-items: center; gap: var(--bbui-s2); padding: var(--bbui-s3) 0 var(--bbui-s1); }
+.bbui-planning-swatch { flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--bbui-cat); }
 .bbui-planning-row { padding: var(--bbui-s1) 0; border-bottom: 1px solid var(--bbui-rule); align-items: center; }
 .bbui-planning-what { display: grid; padding-right: var(--bbui-s3); min-width: 0; overflow-wrap: anywhere; }
 .bbui-planning-row .bbui-planning-track { height: 20px; }
+/* Bars wear the lane colour; status is worded in the label, done recedes, planned is an outline, and at-risk or
+   blocked add a flag icon past the bar's end. With progress, a soft track holds a solid fill. */
 .bbui-planning-span {
   position: absolute;
   top: 3px;
@@ -126,21 +150,34 @@
   min-width: 4px;
   height: 14px;
   border-radius: 2px;
-  background: var(--bbui-accent);
+  overflow: hidden;
+  background: var(--bbui-cat);
+  transform-origin: left center;
 }
-.bbui-planning-span[data-status="done"] { background: color-mix(in oklch, var(--bbui-accent) 56%, var(--bbui-surface)); }
-.bbui-planning-span[data-status="planned"] { background: transparent; box-shadow: inset 0 0 0 1px var(--bbui-accent); }
-.bbui-planning-span[data-status="at-risk"] { background: var(--bbui-warning); }
-.bbui-planning-span[data-status="blocked"] { background: var(--bbui-danger); }
+.bbui-planning-span[data-status="done"] { background: color-mix(in oklch, var(--bbui-cat) 50%, var(--bbui-surface)); }
+.bbui-planning-span[data-status="planned"] { background: transparent; box-shadow: inset 0 0 0 1px var(--bbui-cat); }
+.bbui-planning-span[data-progress] { background: color-mix(in oklch, var(--bbui-cat) 28%, var(--bbui-surface)); box-shadow: none; }
+.bbui-planning-fill { position: absolute; inset: 0; background: var(--bbui-cat); transform: scaleX(var(--p)); transform-origin: left center; }
+.bbui-planning-flag { position: absolute; top: 4px; left: calc(var(--at) * 100% + 3px); display: grid; color: var(--bbui-planning-tone); }
+.bbui-planning-span.bbui-enter { animation: bbui-planning-grow var(--bbui-long) var(--bbui-ease-out) both; }
 .bbui-planning-diamond {
   position: absolute;
   top: 5px;
   left: calc(var(--at) * 100% - 5px);
   width: 10px;
   height: 10px;
-  background: var(--bbui-ink);
+  background: var(--bbui-cat);
+  box-shadow: 0 0 0 1.5px var(--bbui-surface);
   transform: rotate(45deg);
 }
+.bbui-planning-diamond.bbui-enter { animation: bbui-planning-fade var(--bbui-long) var(--bbui-ease-out) both; }
+/* Dependency arrows: measured over the whole figure, drawn after the bars. */
+.bbui-planning-links { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.bbui-planning-links.bbui-enter { animation: bbui-planning-fade var(--bbui-long) var(--bbui-ease-out) 280ms both; }
+.bbui-planning-link { fill: none; stroke: var(--bbui-muted); stroke-width: 1.25; stroke-linejoin: round; }
+.bbui-planning-link-head { fill: var(--bbui-muted); }
+@keyframes bbui-planning-grow { from { transform: scaleX(0); } }
+@keyframes bbui-planning-fade { from { opacity: 0; } }
 .bbui-planning-today {
   position: absolute;
   top: 0;
@@ -162,17 +199,40 @@
   padding-bottom: var(--bbui-s1);
 }
 .bbui-planning-column { display: grid; align-content: start; gap: var(--bbui-s2); min-width: 0; }
+/* Each column's identity colour (cat(i)) is a top edge on its head; an over-limit count says so with a warning icon. */
 .bbui-planning-colhead {
   display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
   justify-content: space-between;
-  gap: var(--bbui-s2);
+  gap: var(--bbui-s1) var(--bbui-s2);
   margin: 0;
-  padding-bottom: var(--bbui-s1);
+  padding: var(--bbui-s2) 0 var(--bbui-s1);
+  border-top: 2px solid var(--bbui-cat);
   border-bottom: 1px solid var(--bbui-rule);
+  background: none;
 }
+.bbui-planning-colhead .bbui-planning-state { align-self: center; }
 .bbui-planning-none { margin: 0; }
 .bbui-planning-cards { display: grid; gap: var(--bbui-s2); }
 .bbui-planning-card { display: grid; gap: var(--bbui-s1); padding: var(--bbui-s2) var(--bbui-s3); overflow-wrap: anywhere; }
+.bbui-planning-person { display: inline-flex; align-items: center; gap: var(--bbui-s1); min-width: 0; }
+/* The one avatar (Board, Status, People): ink initials on a 40% tint of the person's stable cat(personHue(name)) colour,
+   the TierList tint, light enough for AA on both surfaces. */
+.bbui-planning-avatar {
+  --d: 20px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--d);
+  height: var(--d);
+  border-radius: 50%;
+  background: color-mix(in oklch, var(--bbui-cat) 40%, var(--bbui-surface));
+  font: 560 9px/1 var(--bbui-font);
+  color: var(--bbui-ink);
+}
+.bbui-planning-avatar[data-size="m"] { --d: 32px; font-size: 12px; }
+.bbui-planning-avatar[data-size="l"] { --d: 44px; font-size: 15px; }
 .bbui-planning-tag {
   padding: 0 var(--bbui-s1);
   border: 1px solid var(--bbui-rule);
@@ -181,16 +241,23 @@
   color: var(--bbui-muted);
 }
 
-/* Status rows and the shared meter. */
-.bbui-planning-rows > li + li { border-top: 1px solid var(--bbui-rule); }
+/* Status rows: health is the row's top edge in its tone (the word and icon say it too), and the shared meter. */
+.bbui-planning-rows { display: grid; gap: var(--bbui-s3); }
 .bbui-planning-stream {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   gap: var(--bbui-s1) var(--bbui-s3);
   align-items: center;
-  padding: var(--bbui-s3) 0;
+  padding: var(--bbui-s2) 0 0;
+  border-top: 2px solid var(--bbui-planning-tone);
 }
+.bbui-planning-stream > .bbui-planning-state { grid-column: 3; }
+.bbui-planning-spark { display: block; overflow: visible; }
+.bbui-planning-spark path { fill: none; stroke: var(--bbui-planning-tone); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }
+.bbui-planning-spark .bbui-enter { animation: bbui-planning-draw 700ms var(--bbui-ease-out) both; }
+@keyframes bbui-planning-draw { from { stroke-dashoffset: 1; } }
 .bbui-planning-progress, .bbui-planning-who, .bbui-planning-note { grid-column: 1 / -1; }
+.bbui-planning-who { display: flex; align-items: center; gap: var(--bbui-s1); min-width: 0; }
 .bbui-planning-progress { display: grid; grid-template-columns: minmax(0, 1fr) 4ch; gap: var(--bbui-s2); align-items: center; }
 .bbui-planning-progress .bbui-label { text-align: right; }
 .bbui-planning-note { overflow-wrap: anywhere; }
@@ -248,6 +315,27 @@
 .bbui-planning-table thead .bbui-planning-numcol span { color: var(--bbui-ink); }
 .bbui-planning-lead > * { background: var(--bbui-accent-soft); }
 .bbui-planning-lead > th { font-weight: 560; }
+/* The winner: a badge that pops in once when a row takes the lead (it remounts with the leader). */
+.bbui-planning-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bbui-s1);
+  margin-left: var(--bbui-s2);
+  padding: 0 var(--bbui-s2) 0 var(--bbui-s1);
+  border-radius: 999px;
+  background: var(--bbui-accent-soft);
+  font: var(--bbui-tiny);
+  font-weight: 560;
+  color: var(--bbui-ink);
+  white-space: nowrap;
+  vertical-align: 1px;
+}
+.bbui-planning-badge > svg { color: var(--bbui-accent); }
+.bbui-planning-badge[data-tone="good"] { margin-left: 0; background: color-mix(in oklch, var(--bbui-success) 18%, transparent); }
+.bbui-planning-badge[data-tone="good"] > svg { color: var(--bbui-success-text); }
+/* bbui-enter: with the block's draw-in; bbui-planning-pop: after a click, so it plays in a block from history too (kit.css cuts it for reduced motion). */
+.bbui-planning-badge:is(.bbui-enter, .bbui-planning-pop) { animation: bbui-planning-pop 300ms var(--bbui-ease-out) both; }
+@keyframes bbui-planning-pop { from { opacity: 0; transform: scale(0.6); } }
 .bbui-planning-score { display: inline-grid; grid-template-columns: 48px auto; gap: var(--bbui-s2); align-items: center; justify-content: end; }
 .bbui-planning-procon { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--bbui-s3) var(--bbui-s4); margin: 0; }
 .bbui-planning-procon > div { display: grid; gap: var(--bbui-s1); align-content: start; }
@@ -267,8 +355,21 @@
 }
 .bbui-planning-task > span:first-child { overflow-wrap: anywhere; }
 .bbui-planning-range { grid-column: 1 / -1; display: block; overflow: visible; }
-.bbui-planning-range-band { fill: color-mix(in oklch, var(--bbui-accent) 38%, var(--bbui-surface)); }
-.bbui-planning-range-mark { fill: var(--bbui-accent); }
+.bbui-planning-range-band { fill: color-mix(in oklch, var(--bbui-accent) 30%, var(--bbui-surface)); }
+.bbui-planning-range-band.bbui-enter { animation: bbui-planning-fade var(--bbui-long) var(--bbui-ease-out) both; }
+.bbui-planning-range-ridge { fill: none; stroke: var(--bbui-accent); stroke-width: 1.25; }
+.bbui-planning-range-mark { stroke: var(--bbui-ink); stroke-width: 2; }
+/* The total's curve: shaded to P90, both marks in ink with their labels facing away from each other. */
+.bbui-planning-curve svg { display: block; overflow: visible; }
+.bbui-planning-curve-base { stroke: var(--bbui-rule); }
+.bbui-planning-curve-shade { fill: var(--bbui-accent-soft); }
+.bbui-planning-curve-shade.bbui-enter { animation: bbui-planning-fade var(--bbui-long) var(--bbui-ease-out) 200ms both; }
+.bbui-planning-curve-line { fill: none; stroke: var(--bbui-accent); stroke-width: 2; stroke-linejoin: round; stroke-dasharray: 1; }
+.bbui-planning-curve-line.bbui-enter { animation: bbui-planning-draw 700ms var(--bbui-ease-out) both; }
+.bbui-planning-curve-mark { stroke: var(--bbui-ink); stroke-width: 1; }
+.bbui-planning-curve-label { font: var(--bbui-tiny); font-weight: 560; fill: var(--bbui-ink); }
+.bbui-planning-curve-tick { font: var(--bbui-tiny); fill: var(--bbui-muted); }
+.bbui-planning-curve-hit { fill: transparent; }
 
 /* Acceptance. */
 .bbui-planning-verdict { display: grid; gap: var(--bbui-s1); }
@@ -340,9 +441,92 @@ div.bbui-planning-choice-img { display: grid; place-items: center; aspect-ratio:
   border-radius: 999px;
   background: var(--bbui-rule);
   cursor: pointer;
-  transition: width var(--bbui-short) var(--bbui-ease-out), background-color var(--bbui-micro);
+  transition: background-color var(--bbui-micro);
 }
 .bbui-planning-choice-dots > button[aria-current] { width: 20px; background: var(--bbui-accent); }
 .bbui-planning-choice-dots > button:focus-visible { outline: 2px solid var(--bbui-ring); outline-offset: 2px; }
 .bbui-planning-choice-other { flex: 1; min-width: 180px; }
 @media (prefers-reduced-motion: reduce) { .bbui-planning-choice-card, .bbui-planning-choice-dots > button { transition: none; } }
+
+/* Milestones: stepping stones on two alternating levels joined by S-curves, one stretched SVG per stone (to the next).
+   Down a column by default and for more than six stones; across a row from 560px. Done stones are filled and checked,
+   the current one is larger with a solid accent ring, upcoming ones are outlined and the path to them dashed. */
+.bbui-planning-milestones { container-type: inline-size; }
+.bbui-planning-journey { display: grid; list-style: none; margin: 0; padding: 0; }
+.bbui-planning-stone {
+  --rail: 56px;
+  --cy: 13px;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+  column-gap: var(--bbui-s2);
+  padding-bottom: var(--bbui-s4);
+}
+.bbui-planning-stone:last-child { padding-bottom: 0; }
+.bbui-planning-stone[data-side="a"] { --lv: 18px; }
+.bbui-planning-stone[data-side="b"] { --lv: 38px; }
+.bbui-planning-rail { position: relative; min-height: 30px; }
+.bbui-planning-path { position: absolute; display: block; overflow: visible; fill: none; pointer-events: none; }
+.bbui-planning-path path { stroke: color-mix(in oklch, var(--bbui-muted) 55%, transparent); stroke-width: 2; stroke-dasharray: 3 5; stroke-linecap: round; }
+.bbui-planning-path[data-done] path { stroke: var(--bbui-accent); stroke-dasharray: none; }
+.bbui-planning-path-h { display: none; }
+.bbui-planning-path-v { left: 0; top: var(--cy); width: var(--rail); height: calc(100% + var(--bbui-s4)); transform-origin: top; }
+.bbui-planning-dot {
+  --d: 22px;
+  position: absolute;
+  left: calc(var(--lv) - var(--d) / 2);
+  top: calc(var(--cy) - var(--d) / 2);
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--d);
+  height: var(--d);
+  border: 2px solid var(--bbui-muted);
+  border-radius: 50%;
+  background: var(--bbui-surface);
+  font: 560 11px/1 var(--bbui-font);
+  font-variant-numeric: tabular-nums;
+  color: var(--bbui-muted);
+}
+.bbui-planning-stone[data-state="done"] .bbui-planning-dot { border-color: var(--bbui-accent); background: var(--bbui-accent); color: var(--bbui-surface); }
+.bbui-planning-stone[data-state="current"] .bbui-planning-dot {
+  --d: 30px;
+  border-color: var(--bbui-accent);
+  box-shadow: 0 0 0 4px var(--bbui-accent-soft);
+  font: var(--bbui-head);
+  color: var(--bbui-ink);
+}
+.bbui-planning-stone-text { display: grid; justify-items: start; align-content: start; gap: 2px; min-width: 0; padding-top: var(--bbui-s1); overflow-wrap: anywhere; }
+.bbui-planning-stone[data-state="next"] .bbui-planning-stone-text > .bbui-head { color: var(--bbui-muted); }
+.bbui-planning-here { padding: 1px var(--bbui-s2); border-radius: var(--bbui-r-control); background: var(--bbui-accent-soft); font: var(--bbui-tiny); font-weight: 560; color: var(--bbui-ink); }
+@container (min-width: 560px) {
+  .bbui-planning-journey:not([data-many]) { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .bbui-planning-journey:not([data-many]) .bbui-planning-stone { --cy: var(--lv); grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--rail) auto; row-gap: var(--bbui-s1); padding: 0 var(--bbui-s1); }
+  .bbui-planning-journey:not([data-many]) .bbui-planning-dot { left: calc(50% - var(--d) / 2); }
+  .bbui-planning-journey:not([data-many]) .bbui-planning-path-h { display: block; left: 50%; top: 0; width: calc(100% + 2 * var(--bbui-s1)); height: 100%; transform-origin: left; }
+  .bbui-planning-journey:not([data-many]) .bbui-planning-path-v { display: none; }
+  .bbui-planning-journey:not([data-many]) .bbui-planning-stone-text { justify-items: center; padding-top: 0; text-align: center; }
+}
+/* Draw-in: stones pop in one after another and each path grows toward the next stone; 700ms at most (6 x 40ms + 40 + 420). */
+.bbui-planning-dot.bbui-enter { animation: bbui-planning-stone var(--bbui-long) var(--bbui-ease-out) both; animation-delay: calc(var(--i) * 40ms); }
+.bbui-planning-path-h.bbui-enter { animation: bbui-planning-across var(--bbui-long) var(--bbui-ease-out) both; animation-delay: calc(var(--i) * 40ms + 40ms); }
+.bbui-planning-path-v.bbui-enter { animation: bbui-planning-down var(--bbui-long) var(--bbui-ease-out) both; animation-delay: calc(var(--i) * 40ms + 40ms); }
+@keyframes bbui-planning-stone { from { opacity: 0; transform: scale(0.6); } }
+@keyframes bbui-planning-across { from { transform: scaleX(0); } }
+@keyframes bbui-planning-down { from { transform: scaleY(0); } }
+
+/* People: a compact list (hairlines between rows) or a wrapped grid; the state is an icon and a word, free text a label. */
+.bbui-planning-people { display: grid; list-style: none; margin: 0; padding: 0; }
+.bbui-planning-member { display: grid; grid-template-columns: auto minmax(0, 1fr) fit-content(45%); align-items: center; gap: var(--bbui-s3); padding: var(--bbui-s2) 0; min-width: 0; }
+.bbui-planning-member + .bbui-planning-member { border-top: 1px solid var(--bbui-rule); }
+.bbui-planning-member-text { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.bbui-planning-member-state { text-align: right; overflow-wrap: anywhere; }
+.bbui-planning-member[data-presence="online"] .bbui-planning-state > svg { fill: currentColor; }
+.bbui-planning-people[data-layout="grid"] { grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: var(--bbui-s4) var(--bbui-s3); }
+.bbui-planning-people[data-layout="grid"] .bbui-planning-member { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: var(--bbui-s1); padding: 0; border: 0; text-align: center; }
+.bbui-planning-people[data-layout="grid"] .bbui-planning-avatar { margin-bottom: var(--bbui-s1); }
+.bbui-planning-people[data-layout="grid"] .bbui-planning-member-state { text-align: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bbui-planning-dot.bbui-enter, .bbui-planning-path-h.bbui-enter, .bbui-planning-path-v.bbui-enter { animation: none; }
+}

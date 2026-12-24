@@ -14,6 +14,8 @@ export type Metrics = Partial<Record<MetricName, Metric>>;
 export interface FileCoverage {
   file: string;
   metrics: Metrics;
+  /** Line count given inline (`size`), for treemap tiles. */
+  size?: number;
 }
 export interface CoverageReport {
   totals: Metrics;
@@ -69,9 +71,16 @@ function fromInline(rows: unknown[]): FileCoverage[] {
       const pct = num(row[name]);
       if (pct !== undefined) metrics[name] = { pct: Math.max(0, Math.min(100, pct)) };
     }
-    return [{ file, metrics }];
+    const size = num(row.size);
+    return [size !== undefined && size > 0 ? { file, metrics, size } : { file, metrics }];
   });
 }
+
+/** A file's treemap weight: its line count (given, or the report's line or statement total), else 1. */
+export const tileSize = (f: FileCoverage) => f.size ?? f.metrics.lines?.total ?? f.metrics.statements?.total ?? 1;
+
+/** Coverage threshold band: under 50% low, under 80% mid, else high. */
+export const band = (pct: number): "low" | "mid" | "high" => (pct < 50 ? "low" : pct < 80 ? "mid" : "high");
 
 function fromSummary(json: Record<string, unknown>): [FileCoverage[], Metrics | undefined] {
   const read = (entry: unknown): Metrics => {

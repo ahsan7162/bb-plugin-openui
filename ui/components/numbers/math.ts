@@ -198,7 +198,7 @@ export interface Tile extends Rect {
 }
 
 /** Nested squarified layout: every folder's children laid out inside it, under a header strip when there is room. */
-export function layoutTreemap(root: TreeNode, w: number, h: number, { header = 18, pad = 2 } = {}): Tile[] {
+export function layoutTreemap(root: TreeNode, w: number, h: number, { header = 18, pad = 2, branch }: { header?: number; pad?: number; branch?: number } = {}): Tile[] {
   const tiles: Tile[] = [];
   const walk = (node: TreeNode, rect: Rect, depth: number, branch: number | null) => {
     // A folder that is also a file of its own size keeps that share as a leaf.
@@ -216,9 +216,20 @@ export function layoutTreemap(root: TreeNode, w: number, h: number, { header = 1
       }
     });
   };
-  walk(root, { x: 0, y: 0, w, h }, 0, null);
+  // `branch` pins every tile to one colour index: a zoomed-in group keeps the hue it had at the top.
+  walk(root, { x: 0, y: 0, w, h }, 0, branch ?? null);
   return tiles;
 }
+
+/** The path of `parent`'s child on the way down to `path` ("" is the root); null when `path` is not below `parent`. */
+export function childOf(parent: string, path: string): string | null {
+  if (parent && !path.startsWith(`${parent}/`)) return null;
+  const head = (parent ? path.slice(parent.length + 1) : path).split("/")[0];
+  return head ? (parent ? `${parent}/${head}` : head) : null;
+}
+
+/** Treemap label size for a w x h tile, by area: "l" name over value, "m" one line, "s" the name in tiny type, null no room. */
+export const tileLabel = (w: number, h: number) => (w * h >= 12_000 && w >= 110 && h >= 52 ? "l" : w >= 64 && h >= 34 ? "m" : w >= 36 && h >= 18 ? "s" : null);
 
 /** Daily values from `{"yyyy-mm-dd": n}` or `[{date, value}]`, malformed entries dropped. */
 export function parseDays(days: unknown): Map<string, number> {
@@ -275,6 +286,50 @@ export const level = (value: number, max: number) => (value <= 0 || max <= 0 ? 0
 
 /** One of five levels across [min, max], for matrices where the lowest value still counts. */
 export const band = (value: number, min: number, max: number) => (max <= min ? 2 : Math.min(4, Math.floor(((value - min) / (max - min)) * 5)));
+
+/**
+ * Sequential palette for matrices: each step's place on the path well (0) to accent (1) to ink (2). One hue, and since
+ * the path runs from the background through the accent away from it, lightness moves one way in light and dark themes.
+ */
+export const SEQUENCE = [0.18, 0.4, 0.64, 0.88, 1.2];
+
+/** Diverging step for `v` on a scale symmetric about 0 out to `reach`: -k..k, 0 within half a step of zero. */
+export const diverge = (v: number, reach: number, k = 3) => (reach > 0 ? Math.sign(v) * Math.min(k, Math.round((Math.abs(v) / reach) * k)) || 0 : 0);
+
+export type Zone = "good" | "warn" | "bad";
+/**
+ * Gauge zones from bands [warnAt, badAt]: warnAt below badAt means higher is worse, above it means lower is worse. Zones are
+ * fractions of [min, max]; `at` is the zone holding `value` (an edge belongs to the worse side). Null without two distinct edges.
+ */
+export function gaugeZones(bands: number[], min: number, max: number, value: number): { zones: { zone: Zone; from: number; to: number }[]; at: Zone } | null {
+  const [warn, bad] = bands;
+  if (!isNum(warn) || !isNum(bad) || warn === bad || !(max > min)) return null;
+  const f = (v: number) => Math.min(1, Math.max(0, (v - min) / (max - min)));
+  const up = warn < bad;
+  const zones: { zone: Zone; from: number; to: number }[] = up
+    ? [{ zone: "good", from: 0, to: f(warn) }, { zone: "warn", from: f(warn), to: f(bad) }, { zone: "bad", from: f(bad), to: 1 }]
+    : [{ zone: "bad", from: 0, to: f(bad) }, { zone: "warn", from: f(bad), to: f(warn) }, { zone: "good", from: f(warn), to: 1 }];
+  const past = (edge: number) => (up ? value >= edge : value <= edge);
+  return { zones: zones.filter((z) => z.to > z.from), at: past(bad) ? "bad" : past(warn) ? "warn" : "good" };
+}
+
+/** Funnel trapezoids as [top, bottom] widths (shares of the largest stage): the bottom is the next stage's top, the last stays level; never under `min`. */
+export function taper(values: number[], min = 0.02): [number, number][] {
+  const top = Math.max(0, ...values);
+  const w = values.map((v) => Math.max(min, top > 0 ? v / top : 0));
+  return w.map((a, i) => [a, w[i + 1] ?? a]);
+}
+
+/** Up to `max` values for a dot overlay, evenly sampled, each with a stable jitter in [0, 1) hashed from its index (no Math.random: renders stay still). */
+export function jittered(values: number[], max = 400): { value: number; jitter: number }[] {
+  const n = Math.min(values.length, Math.max(2, max));
+  const step = n > 1 ? (values.length - 1) / (n - 1) : 0;
+  return Array.from({ length: n }, (_, i) => {
+    const at = Math.round(i * step);
+    const h = Math.sin((at + 1) * 12.9898) * 43758.5453;
+    return { value: values[at]!, jitter: h - Math.floor(h) };
+  });
+}
 
 /** SVG path of a circular arc over the top, from `from` to `to` as fractions of a half turn starting at the left. */
 export function arc(cx: number, cy: number, r: number, from: number, to: number): string {
@@ -453,4 +508,126 @@ export function nudge(boxes: { x: number; y: number; w: number }[], h: number): 
     placed.push(i);
   }
   return ys;
+}
+
+/**
+ * Funnel: the stage after the biggest relative loss from the stage before (skipping a zero stage before it), the
+ * first on a tie; null under three stages or when nothing is lost.
+ */
+export function biggestDrop(values: number[]): number | null {
+  if (values.length < 3) return null;
+  let best: number | null = null;
+  let worst = 0;
+  for (let i = 1; i < values.length; i++) {
+    const before = values[i - 1]!;
+    if (!(before > 0)) continue;
+    const loss = 1 - values[i]! / before;
+    if (loss > worst + 1e-12) {
+      worst = loss;
+      best = i;
+    }
+  }
+  return best;
+}
+
+// SparkCard, Insight, Waffle, Rings, Candlestick and Versus ------------------------------------
+
+/** Points of a spark in a w x h box: 2px in on the left, 4px on the right for the last dot, 3px top and bottom; a flat run sits in the middle. */
+export function sparkPoints(values: number[], w: number, h: number): Point[] {
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  return values.map((v, i) => ({ x: 2 + (i / Math.max(1, values.length - 1)) * (w - 6), y: hi === lo ? h / 2 : 3 + (1 - (v - lo) / (hi - lo)) * (h - 6) }));
+}
+
+/**
+ * Direction of a change as written: a number by its sign; text that starts with a figure ("+12%", "-$40", "3 pts") by
+ * its leading sign, unsigned reads as up, 0 when the figure is zero; null for words ("down 3%", "flat"), shown as written.
+ */
+export function direction(change: number | string): -1 | 0 | 1 | null {
+  if (typeof change === "number") return Number.isFinite(change) ? (Math.sign(change) as -1 | 0 | 1) : null;
+  const text = change.trim();
+  const m = /^([+\-\u2212\u2013]?)\s*[$\u20AC\u00A3\u00A5\u20B9]?\s*(\d[\d,]*(?:\.\d+)?)/.exec(text);
+  if (!m) return null;
+  if (!(Number(m[2]!.replace(/,/g, "")) > 0)) return 0;
+  return m[1] && m[1] !== "+" ? -1 : 1;
+}
+
+/** Decimal places the given numbers are written with, at most `cap`, so prices keep their precision (1.0832, not 1.08). */
+export const decimalsOf = (values: number[], cap = 6) => Math.min(cap, Math.max(0, ...values.map((v) => (String(tidy(v)).split(".")[1] ?? "").length)));
+
+/** Largest remainder: whole cells per value that add up to exactly `cells`; ties go to the earlier value. Negative values count as 0. */
+export function apportion(values: number[], cells = 100): number[] {
+  const total = values.reduce((s, v) => s + Math.max(0, v), 0);
+  if (!(total > 0)) return values.map(() => 0);
+  const exact = values.map((v) => (Math.max(0, v) / total) * cells);
+  const out = exact.map(Math.floor);
+  let left = cells - out.reduce((s, v) => s + v, 0);
+  const order = exact.map((e, i) => [e - Math.floor(e), i] as const).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  for (const [, i] of order) {
+    if (left <= 0) break;
+    out[i]! += 1;
+    left -= 1;
+  }
+  return out;
+}
+
+/** Waffle cells per part out of 100; the whole is `total` or the parts' sum if larger, and what the parts leave is `rest`. */
+export function waffleCells(values: number[], total = 100): { counts: number[]; rest: number; whole: number } {
+  const sum = values.reduce((s, v) => s + Math.max(0, v), 0);
+  const whole = Math.max(total > 0 ? total : 0, sum);
+  if (!(whole > 0)) return { counts: values.map(() => 0), rest: 100, whole: 0 };
+  const cells = apportion([...values, whole - sum]);
+  return { counts: cells.slice(0, -1), rest: cells[cells.length - 1]!, whole };
+}
+
+/** A ring toward its target: the first lap, a second lap for the part past the target (capped at twice it), and the share. */
+export function laps(value: number, target: number): { first: number; second: number; share: number } {
+  const share = target > 0 ? Math.max(0, value) / target : 0;
+  return { first: Math.min(1, share), second: Math.min(1, Math.max(0, share - 1)), share };
+}
+
+export interface Candle {
+  label: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+}
+
+/** Rows of [label, open, high, low, close]; rows without four numbers are skipped and only the latest `cap` kept. */
+export function parseCandles(rows: unknown, cap = 120): { candles: Candle[]; total: number } {
+  const all = (Array.isArray(rows) ? rows : []).flatMap((r): Candle[] => {
+    if (!Array.isArray(r)) return [];
+    const [label, open, high, low, close] = r as unknown[];
+    return isNum(open) && isNum(high) && isNum(low) && isNum(close) ? [{ label: label == null ? "" : String(label), open, high, low, close }] : [];
+  });
+  return { candles: all.slice(-cap), total: all.length };
+}
+
+/** A candle in pixels from a value-to-y map: up when it closed at or above its open; a doji keeps a 1px body; the wick covers the body. */
+export function candleMarks(c: Candle, y: (v: number) => number): { up: boolean; top: number; height: number; wickTop: number; wickBottom: number } {
+  const top = y(Math.max(c.open, c.close));
+  return {
+    up: c.close >= c.open,
+    top,
+    height: Math.max(1, y(Math.min(c.open, c.close)) - top),
+    wickTop: y(Math.max(c.high, c.open, c.close)),
+    wickBottom: y(Math.min(c.low, c.open, c.close)),
+  };
+}
+
+export type Side = "a" | "b" | null;
+
+/**
+ * Versus: who wins each row (higher wins unless better is "down"; a tie wins for neither), each side's bar as a share of
+ * the row's larger value (negatives draw no bar), and the tally.
+ */
+export function versus(rows: { a: number; b: number; better?: string }[]): { rows: { winner: Side; a: number; b: number }[]; a: number; b: number; ties: number } {
+  const out = rows.map((r) => {
+    const top = Math.max(r.a, r.b);
+    const winner: Side = r.a === r.b ? null : r.a > r.b === (r.better !== "down") ? "a" : "b";
+    return { winner, a: top > 0 ? Math.max(0, r.a) / top : 0, b: top > 0 ? Math.max(0, r.b) / top : 0 };
+  });
+  const count = (s: Side) => out.filter((r) => r.winner === s).length;
+  return { rows: out, a: count("a"), b: count("b"), ties: count(null) };
 }

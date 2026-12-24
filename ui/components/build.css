@@ -1,0 +1,6 @@
+/* Hallmark · shape: app screen · scope: Build your own group · genre: modern-minimal · theme: BB (kit tokens) · states: 4 · v1.0.0 */
+/* Build your own: the agent's own classes (bbu-*) are styled by its Style; these are the plugin's defaults around them. */
+.bbui-build-act { cursor: pointer; }
+.bbui-build-act:focus-visible { outline: 2px solid var(--bbui-ring); outline-offset: 2px; }
+.bbui-build-shape { display: block; overflow: visible; fill: currentColor; }
+.bbui-build-use { display: block; min-width: 0; }

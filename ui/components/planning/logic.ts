@@ -103,3 +103,82 @@ export const humanize = (text: string) => {
   const t = text.replace(/[_-]+/g, " ").trim();
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
+
+/** Keys whose position differs between two orders (present in both): the rows a re-rank moves. */
+export function moved(before: readonly string[], after: readonly string[]): string[] {
+  return after.filter((k, i) => before.includes(k) && before.indexOf(k) !== i);
+}
+
+type At = { x: number; y: number };
+/**
+ * A dependency arrow from the end of one bar to the start of another, as SVG paths. Forward: right, down, right.
+ * When the target starts before there is room (overlap), it drops just below the source row (`half`), runs back
+ * left past the target's start and comes in from the left.
+ */
+export function elbow(from: At, to: At, gap = 8, half = 13): { line: string; head: string } {
+  const r = (n: number) => Math.round(n * 10) / 10;
+  const { x: x1, y: y1 } = from;
+  const { x: x2, y: y2 } = to;
+  const line =
+    x2 >= x1 + gap * 2
+      ? `M${r(x1)} ${r(y1)}H${r(x1 + gap)}V${r(y2)}H${r(x2)}`
+      : `M${r(x1)} ${r(y1)}H${r(x1 + gap)}V${r(y1 + Math.sign(y2 - y1 || 1) * half)}H${r(x2 - gap)}V${r(y2)}H${r(x2)}`;
+  return { line, head: `M${r(x2 - 5)} ${r(y2 - 3.5)}L${r(x2)} ${r(y2)}L${r(x2 - 5)} ${r(y2 + 3.5)}Z` };
+}
+
+/** PERT (beta) shape of a three-point estimate as [x, y] points, y scaled so the peak is 1; [] when low equals high. */
+export function pertShape(low: number, high: number, likely?: number, n = 32): [number, number][] {
+  const a = Math.min(low, high);
+  const b = Math.max(low, high);
+  if (!(b > a)) return [];
+  const m = likely === undefined || !Number.isFinite(likely) ? (a + b) / 2 : Math.min(b, Math.max(a, likely));
+  const alpha = 1 + (4 * (m - a)) / (b - a);
+  const beta = 1 + (4 * (b - m)) / (b - a);
+  // Log density up to a constant; the mode (m) gives the peak, so y = exp(log f(x) - log f(m)).
+  const log = (x: number) => (alpha - 1) * Math.log(Math.max(1e-12, x - a)) + (beta - 1) * Math.log(Math.max(1e-12, b - x));
+  const peak = log(m);
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const x = a + ((b - a) * i) / n;
+    return [x, i === 0 || i === n ? 0 : Math.exp(log(x) - peak)];
+  });
+}
+
+/** Standard normal CDF (Abramowitz and Stegun 7.1.26, error under 1e-7). */
+export function normalCdf(z: number): number {
+  const t = 1 / (1 + 0.3275911 * Math.abs(z) / Math.SQRT2);
+  const erf = 1 - t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-(z * z) / 2);
+  return z >= 0 ? (1 + erf) / 2 : (1 - erf) / 2;
+}
+
+/** Normal density of the total as [x, y] points over [from, to], peak scaled to 1. */
+export function normalShape(mean: number, sd: number, from: number, to: number, n = 64): [number, number][] {
+  if (!(sd > 0) || !(to > from)) return [];
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const x = from + ((to - from) * i) / n;
+    return [x, Math.exp(-(((x - mean) / sd) ** 2) / 2)];
+  });
+}
+
+/** A sparkline path through `values` in a w x h box (pad keeps the stroke inside); "" for fewer than two. */
+export function sparkPath(values: readonly number[], w: number, h: number, pad = 2): string {
+  if (values.length < 2) return "";
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  return values
+    .map((v, i) => {
+      const x = pad + (i / (values.length - 1)) * (w - pad * 2);
+      const y = hi === lo ? h / 2 : pad + (1 - (v - lo) / (hi - lo)) * (h - pad * 2);
+      return `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`;
+    })
+    .join("");
+}
+
+/** A milestone's state from the current index: before it done, at it current, after it next. Past the end, all are done. */
+export const stoneState = (i: number, current: number): "done" | "current" | "next" => (i < current ? "done" : i === current ? "current" : "next");
+
+/** A stable identity colour (0-7, for cat()) per person: FNV-1a of the name, ignoring case and spacing. */
+export function personHue(name: string): number {
+  let hash = 0x811c9dc5;
+  for (const ch of name.trim().toLowerCase().replace(/\s+/g, " ")) hash = Math.imul(hash ^ ch.codePointAt(0)!, 0x01000193);
+  return (hash >>> 0) % 8;
+}

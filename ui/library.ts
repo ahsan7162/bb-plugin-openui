@@ -2,11 +2,16 @@
 // built-in openuiLibrary without the components the user doesn't need, plus a
 // Mermaid Diagram. Shared by scripts/generate.ts (prompt + schema, with a stub
 // renderer) and app.tsx (the real one), so both always agree.
+import { createElement } from "react";
 import { createLibrary, defineComponent, type ComponentRenderer } from "@openuidev/react-lang";
 // The main entry, not "/genui-lib": that one bundles its own ThemeContext.
 import { openuiComponentGroups, openuiLibrary } from "@openuidev/react-ui";
 import { z } from "zod/v4";
 import { EXTRA_GROUPS } from "./components";
+import { withCardLooks } from "./components/looks";
+import { CHART_KINDS, ChartView } from "./components/numbers/charts";
+import { CalloutView, TagBlockView, withFigures } from "./components/stock";
+import { CARD_LOOKS } from "./look";
 import type { ExtraGroup } from "./components/types";
 
 export const DROPPED = new Set(["ImageGallery", "Carousel"]);
@@ -60,6 +65,8 @@ export function buildLibrary(diagramView: DiagramRenderer, groups: ExtraGroup[] 
   const refMap = new Map<AnySchema, AnySchema>();
   const current = new Map(Object.values(base).filter((c) => !DROPPED.has(c.name)).map((c) => [c.name, c]));
   const extras = groups.flatMap((group) => group.components);
+  // Content lists (Card, TabItem, ...) take Diagram, and Box, Define and Use (Build your own) so built components sit in cards.
+  const contentRefs = [diagramRef, ...extras.filter((c) => ["Box", "Define", "Use"].includes(c.name)).map((c) => c.ref as AnySchema)];
 
   // The plugin's own form inputs join FormControl's input choices; Form follows through refMap below.
   const formInputs = extras.filter((c) => FORM_INPUTS.has(c.name)).map((c) => c.ref as AnySchema);
@@ -77,7 +84,54 @@ export function buildLibrary(diagramView: DiagramRenderer, groups: ExtraGroup[] 
     current.set("FormControl", rebuilt);
   }
 
-  /** A child-list prop with dropped children removed, rebuilt refs followed and Diagram added to content lists; null if unchanged. */
+  // Card learns the card looks (glass, gradient, tint, edge, glow) as variants; parents follow through refMap below.
+  const card = current.get("Card");
+  const variant = card?.props.shape.variant as AnySchema | undefined;
+  if (card && variant) {
+    const [inner] = unwrapOptional(variant);
+    if (inner instanceof z.ZodEnum) {
+      const rebuilt = defineComponent({
+        name: "Card",
+        description: card.description,
+        component: withCardLooks(card.component),
+        props: card.props.extend({ variant: z.enum(["card", ...(inner.options as string[]).filter((o) => o !== "card"), ...CARD_LOOKS]).optional() }),
+      });
+      refMap.set(card.ref as AnySchema, rebuilt.ref as AnySchema);
+      current.set("Card", rebuilt);
+    }
+  }
+
+  // OpenUI's Bar, Line and Area charts keep their props and descriptions (so the prompt is unchanged) and draw through
+  // ChartView: a skeleton while a watched reply streams, then one draw-in. Parents follow through refMap below.
+  for (const name of CHART_KINDS) {
+    const chart = current.get(name);
+    if (!chart) continue;
+    const rebuilt = defineComponent({
+      name,
+      description: chart.description,
+      props: chart.props,
+      component: ({ props }) => createElement(ChartView, { kind: name, chart: props }),
+    });
+    refMap.set(chart.ref as AnySchema, rebuilt.ref as AnySchema);
+    current.set(name, rebuilt);
+  }
+
+  // TagBlock (status words get their tone), TextContent (KPI figures) and Callout (error reads as error) keep their
+  // stock props and descriptions, so the prompt is unchanged; only the drawing differs (ui/components/stock.tsx).
+  const draws: Record<string, (stock: never) => unknown> = {
+    TagBlock: () => TagBlockView,
+    TextContent: withFigures,
+    Callout: () => CalloutView,
+  };
+  for (const [name, draw] of Object.entries(draws)) {
+    const stock = current.get(name);
+    if (!stock) continue;
+    const rebuilt = defineComponent({ name, description: stock.description, props: stock.props, component: draw(stock.component as never) as typeof stock.component });
+    refMap.set(stock.ref as AnySchema, rebuilt.ref as AnySchema);
+    current.set(name, rebuilt);
+  }
+
+  /** A child-list prop with dropped children removed, rebuilt refs followed and Diagram, Box, Define and Use added to content lists; null if unchanged. */
   const rewire = (prop: AnySchema): AnySchema | null => {
     const [inner, rewrap] = unwrapOptional(prop);
     if (!(inner instanceof z.ZodArray)) return null;
@@ -88,7 +142,7 @@ export function buildLibrary(diagramView: DiagramRenderer, groups: ExtraGroup[] 
     }
     const options = element.options as AnySchema[];
     const kept = options.filter((o) => !droppedRefs.has(o)).map((o) => refMap.get(o) ?? o);
-    if (options.includes(textRef) && !kept.includes(diagramRef)) kept.push(diagramRef);
+    if (options.includes(textRef) || options.includes(refMap.get(textRef)!)) kept.push(...contentRefs.filter((ref) => !kept.includes(ref)));
     const unchanged = kept.length === options.length && kept.every((o, i) => o === options[i]);
     return unchanged ? null : rewrap(z.array(z.union([kept[0]!, ...kept.slice(1)])));
   };

@@ -73,10 +73,11 @@
   .bbui-everyday-check:has(.bbui-everyday-box:enabled):hover { background: var(--bbui-well); }
 }
 
-/* Checklist */
-.bbui-everyday-progress { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: var(--bbui-s1) var(--bbui-s3); }
-.bbui-everyday-progress > .bbui-label { grid-column: -2; }
-.bbui-everyday-progress > .bbui-everyday-bar { grid-column: 1 / -1; }
+/* Checklist: a ring that fills with the ticks and turns success at 100%, where a check pops in (420ms). */
+.bbui-everyday-progress { display: flex; align-items: center; gap: var(--bbui-s3); }
+.bbui-everyday-progress-text { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.bbui-ring-mid .bbui-everyday-tick { color: var(--bbui-success-text); animation: bbui-everyday-tick var(--bbui-long) var(--bbui-ease-out) both; }
+@keyframes bbui-everyday-tick { from { opacity: 0; transform: scale(0.5); } }
 .bbui-everyday-group-head { display: flex; align-items: center; gap: var(--bbui-s2); }
 .bbui-everyday-group-head h4 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
@@ -150,7 +151,8 @@
 .bbui-everyday-range:active { cursor: grabbing; }
 .bbui-everyday-range:disabled { opacity: 0.55; cursor: not-allowed; }
 
-/* TierList: the tier cell steps down an accent lightness ramp (--bbui-everyday-p, set per tier); ink text on every step. */
+/* TierList: each tier badge is tinted with its own fixed series hue (cat(tierHue(row)), an order neighbouring tiers tell apart); the letter
+   stays ink, and the tint is light enough for AA on both surfaces. */
 .bbui-everyday-tier-rows { display: grid; gap: 0; }
 .bbui-everyday-tier { display: grid; grid-template-columns: 3rem minmax(0, 1fr); gap: var(--bbui-s3); align-items: stretch; padding-block: var(--bbui-s1); }
 .bbui-everyday-tier + .bbui-everyday-tier { border-top: 1px solid var(--bbui-rule); }
@@ -159,7 +161,7 @@
   place-items: center;
   min-height: 40px;
   border-radius: var(--bbui-r-control);
-  background: color-mix(in oklch, var(--bbui-accent) calc(var(--bbui-everyday-p) * 1%), var(--bbui-surface));
+  background: color-mix(in oklch, var(--bbui-cat) 40%, var(--bbui-surface));
   color: var(--bbui-ink);
   overflow-wrap: anywhere;
   text-align: center;
@@ -274,7 +276,84 @@
 .bbui-everyday-md p, .bbui-everyday-md ul, .bbui-everyday-md ol { margin: 0; }
 .bbui-everyday-md > * + * { margin-top: var(--bbui-s1); }
 
+/* Quote: the words in the display face, a step smaller as the quote gets longer, hung beside a large opening mark. */
+.bbui-everyday-quote { position: relative; display: grid; gap: var(--bbui-s3); min-width: 0; margin: 0; padding-left: calc(var(--bbui-s6) + var(--bbui-s2)); }
+.bbui-everyday-mark { position: absolute; left: -2px; top: -6px; font: 620 56px/1 var(--bbui-display); color: var(--bbui-accent); user-select: none; }
+.bbui-everyday-quote blockquote, .bbui-everyday-quote p { margin: 0; }
+.bbui-everyday-quote p {
+  font: 500 26px/1.25 var(--bbui-display);
+  letter-spacing: var(--bbui-tracking-figure);
+  color: var(--bbui-ink);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.bbui-everyday-quote[data-size="m"] p { font-size: 20px; line-height: 1.35; }
+.bbui-everyday-quote[data-size="s"] p { font-size: 16px; line-height: 1.5; letter-spacing: normal; }
+.bbui-everyday-by { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.bbui-everyday-by cite { font-style: normal; }
+.bbui-everyday-link {
+  border-radius: 2px;
+  color: inherit;
+  text-decoration: underline 1px;
+  text-decoration-color: var(--bbui-muted);
+  text-underline-offset: 3px;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: text-decoration-color var(--bbui-micro) var(--bbui-ease-out);
+}
+@media (hover: hover) {
+  .bbui-everyday-link:hover { text-decoration-color: var(--bbui-ink); }
+}
+.bbui-everyday-link:focus-visible { outline-color: var(--bbui-ring); transition: none; }
+
+/* Countdown: the figures are the block; the absolute local time under them. Nothing moves but the tick. */
+.bbui-everyday-countdown { display: grid; gap: var(--bbui-s2); min-width: 0; }
+.bbui-everyday-units, .bbui-everyday-passed, .bbui-everyday-when { margin: 0; }
+.bbui-everyday-units { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--bbui-s1) var(--bbui-s4); }
+.bbui-everyday-unit { display: inline-flex; align-items: baseline; gap: var(--bbui-s1); white-space: nowrap; }
+.bbui-everyday-unit .bbui-figure { font-size: 36px; font-variant-numeric: tabular-nums; }
+.bbui-everyday-passed { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bbui-s1) var(--bbui-s2); }
+.bbui-everyday-passed svg { color: var(--bbui-muted); }
+
+/* Podium: three steps on a baseline, 2nd, 1st, 3rd, heights by rank; the 1st step tinted with the accent and a trophy.
+   Steps grow from the baseline (scaleY of a fill behind the text), 3rd first, then 2nd, then 1st: 700ms at most. */
+.bbui-everyday-podium { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--bbui-s4); min-width: 0; }
+.bbui-everyday-stand, .bbui-everyday-ranks { list-style: none; margin: 0; padding: 0; }
+.bbui-everyday-stand { display: flex; justify-content: center; align-items: flex-end; gap: var(--bbui-s2); border-bottom: 1px solid var(--bbui-rule); }
+.bbui-everyday-place { --h: 56px; --delay: 0ms; flex: 0 1 11rem; display: grid; justify-items: center; gap: 2px; min-width: 0; text-align: center; }
+.bbui-everyday-place[data-rank="2"] { --h: 80px; --delay: 90ms; }
+.bbui-everyday-place[data-rank="1"] { --h: 112px; --delay: 180ms; }
+.bbui-everyday-place-name { max-width: 100%; overflow-wrap: anywhere; }
+.bbui-everyday-step { position: relative; display: grid; justify-items: center; align-content: start; width: 100%; height: var(--h); margin-top: var(--bbui-s2); padding-top: var(--bbui-s2); }
+.bbui-everyday-step-fill {
+  position: absolute;
+  inset: 0;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: var(--bbui-r-well) var(--bbui-r-well) 0 0;
+  background: var(--bbui-well);
+  transform-origin: bottom;
+}
+.bbui-everyday-place[data-rank="1"] .bbui-everyday-step-fill { border-color: color-mix(in oklch, var(--bbui-accent) 45%, transparent); background: var(--bbui-accent-soft); }
+.bbui-everyday-step-rank { position: relative; display: inline-flex; align-items: center; gap: var(--bbui-s1); font: var(--bbui-figure); font-size: 20px; color: var(--bbui-ink); font-variant-numeric: tabular-nums; }
+.bbui-everyday-step-rank svg { color: var(--bbui-accent); }
+.bbui-everyday-step-fill.bbui-enter { animation: bbui-everyday-grow var(--bbui-long) var(--bbui-ease-out) both; animation-delay: var(--delay); }
+@keyframes bbui-everyday-grow { from { transform: scaleY(0); } }
+.bbui-everyday-step-rank.bbui-enter { animation: bbui-everyday-fade var(--bbui-short) var(--bbui-ease-out) both; animation-delay: calc(var(--delay) + 200ms); }
+@keyframes bbui-everyday-fade { from { opacity: 0; } }
+@container (max-width: 440px) {
+  .bbui-everyday-place-value { font-size: 18px; }
+  .bbui-everyday-step-rank { font-size: 16px; }
+}
+.bbui-everyday-ranks { display: grid; }
+.bbui-everyday-rank-row { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; align-items: baseline; gap: var(--bbui-s3); padding: var(--bbui-s2) 0; }
+.bbui-everyday-rank-row + .bbui-everyday-rank-row { border-top: 1px solid var(--bbui-rule); }
+.bbui-everyday-rank { color: var(--bbui-muted); font-variant-numeric: tabular-nums; text-align: right; }
+.bbui-everyday-rank-name { min-width: 0; overflow-wrap: anywhere; }
+.bbui-everyday-rank-value { text-align: right; }
+
 @media (prefers-reduced-motion: reduce) {
   .bbui-everyday-bar > span, .bbui-everyday-box, .bbui-everyday-check, .bbui-everyday-select, .bbui-everyday-change,
-  .bbui-everyday-range::-webkit-slider-thumb, .bbui-everyday-range::-moz-range-thumb { transition: none; }
+  .bbui-everyday-range::-webkit-slider-thumb, .bbui-everyday-range::-moz-range-thumb, .bbui-everyday-link { transition: none; }
+  .bbui-everyday-step-fill.bbui-enter, .bbui-everyday-step-rank.bbui-enter { animation: none; }
 }

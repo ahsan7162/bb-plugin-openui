@@ -1,0 +1,206 @@
+// The block's frame (div.openui-fence) and its look: a Look(...) in the program calls setLook through FenceContext,
+// and the frame takes the look's CSS variables and attributes, loads its fonts and nests an OpenUI theme scoped to
+// the block. A block without a Look renders exactly as before. Shared by app.tsx and the preview harness.
+import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { ThemeProvider, useTheme, type Theme } from "@openuidev/react-ui";
+import { Image as ImageIcon, Maximize2, Minimize2 } from "lucide-react";
+import { blockImage } from "./capture";
+import { SCOPE_ROOT, ScopeContext, useScopeId } from "./data";
+import { loadFont } from "./fonts";
+import { resolveLook, type LookInput, type ResolvedLook } from "./look";
+import { MotionContext, useFenceMotion } from "./motion";
+import { lookTheme } from "./theme";
+
+const isCssColor = (css: string) => typeof CSS !== "undefined" && CSS.supports("color", css);
+
+export function useLook(dark: boolean) {
+  const [input, setInput] = useState<LookInput | null>(null);
+  // Equal looks keep the same state, so a re-render of the Look never re-renders the whole block.
+  const setLook = useCallback((next: LookInput | null) => setInput((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next)), []);
+  const look = useMemo(() => (input ? resolveLook(input, dark, isCssColor) : null), [input, dark]);
+  const fonts = look?.fonts.join(",") ?? "";
+  useEffect(() => {
+    for (const font of fonts.split(",")) void loadFont(font).catch(() => {});
+  }, [fonts]);
+  return { look, setLook };
+}
+
+/**
+ * Popups (chart tooltips, Select, date pickers) portal to the page body, outside the block, so the look's variables
+ * are declared on the provider's portal class too; the theme's var() references then resolve to the look there.
+ * The values are the resolved look's: fixed names, checked colours and fixed font stacks.
+ */
+function PortalLook({ vars }: { vars: Record<string, string> }) {
+  const { portalThemeClassName } = useTheme();
+  const css = useMemo(
+    () => `.${portalThemeClassName}{${Object.entries(vars).map(([name, value]) => `${name}:${value}`).join(";")}}`,
+    [portalThemeClassName, vars],
+  );
+  useInsertionEffect(() => {
+    const style = document.createElement("style");
+    style.dataset.bbuiLookPortal = portalThemeClassName;
+    style.textContent = css;
+    document.head.appendChild(style);
+    return () => style.remove();
+  }, [css, portalThemeClassName]);
+  return null;
+}
+
+/**
+ * One OpenUI theme provider per block, so the tree never changes shape when a look arrives (the program is not
+ * parsed again and keeps its state). Without a look it themes the page body, as before: unscoped on purpose, Radix
+ * popups such as Select and Tooltip portal to the body and need the variables there. With a look it themes this
+ * block only, plus its popups through PortalLook.
+ */
+export function LookFence({
+  look,
+  dark,
+  theme,
+  motionKey = "",
+  streaming = false,
+  onSave,
+  children,
+}: {
+  look: ResolvedLook | null;
+  dark: boolean;
+  theme: Theme;
+  /** Message and fence, so a block's draw-in survives bb remounting it (see ui/motion.ts). */
+  motionKey?: string;
+  streaming?: boolean;
+  /** Saves the block's image when the clipboard refuses it; with it, the block gets Open wide and Copy as image. */
+  onSave?: (png: Blob) => Promise<unknown>;
+  children: ReactNode;
+}) {
+  const fenceId = useScopeId("f");
+  const frame = useRef<HTMLDivElement>(null);
+  const motion = useFenceMotion(motionKey || fenceId, streaming, frame);
+  const own = useMemo(() => (look ? lookTheme(look, dark) : null), [look, dark]);
+  const active = own ?? theme;
+  const scope = useMemo(() => ({ id: fenceId, depth: 0, theme: `${look?.key ?? ""}|${dark}` }), [fenceId, look, dark]);
+
+  // The block renders into a div of its own, so Open wide can move that div to <body>, out of any transformed or
+  // contained chat ancestor that would trap position: fixed, without React mounting the block again (its $vars,
+  // answers and step stay). shortcut: an App frame inside reloads when moved; keep it in place if that matters.
+  const [host] = useState(() => document.createElement("div"));
+  const slot = useRef<HTMLDivElement | null>(null);
+  const attach = useCallback((el: HTMLDivElement | null) => {
+    slot.current = el;
+    if (el && !host.isConnected) el.appendChild(host); // before the block's own layout effects measure it
+  }, [host]);
+  const [wide, setWide] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const place = slot.current;
+    if (wide) document.body.appendChild(host);
+    else if (place && host.parentNode !== place) place.appendChild(host);
+    if (!wide && place) place.removeAttribute("style");
+  }, [wide, host]);
+  useEffect(() => () => host.remove(), [host]);
+  useEffect(() => {
+    if (!wide) return;
+    frame.current?.focus();
+    const back = opener.current;
+    return () => back?.focus();
+  }, [wide]);
+  const open = () => {
+    const fence = frame.current;
+    const place = slot.current;
+    if (fence && place) {
+      // Hold the block's place in the reply, margins included, so the thread doesn't jump.
+      place.style.height = `${fence.offsetHeight}px`;
+      place.style.margin = getComputedStyle(fence).margin;
+    }
+    setWide(true);
+  };
+
+  const [said, setSaid] = useState("");
+  const copy = () => {
+    const fence = frame.current;
+    if (!fence || !onSave) return;
+    const png = blockImage(fence);
+    const done = (text: string) => {
+      setSaid(text);
+      setTimeout(() => setSaid(""), 2400);
+    };
+    let write: Promise<void>;
+    try {
+      write = navigator.clipboard.write([new ClipboardItem({ "image/png": png })]); // in the click, as browsers require
+    } catch (error) {
+      write = Promise.reject(error);
+    }
+    write.then(
+      () => done("Copied"),
+      () => png.then(onSave).then(() => done("Saved as image"), () => done("Could not copy")),
+    );
+  };
+
+  const tools = onSave && !streaming ? (
+    <div className="bbui-tools" data-bbui-toolbar="">
+      {said ? <span className="bbui-tools-said">{said}</span> : null}
+      <span className="bbui-sr" role="status">{said}</span>
+      <button ref={opener} type="button" aria-label={wide ? "Close wide view" : "Open wide"} title={wide ? "Close wide view (Esc)" : "Open wide"} onClick={() => (wide ? setWide(false) : open())}>
+        {wide ? <Minimize2 size={15} strokeWidth={1.75} aria-hidden={true} /> : <Maximize2 size={15} strokeWidth={1.75} aria-hidden={true} />}
+      </button>
+      <button type="button" aria-label="Copy as image" title="Copy as image" onClick={copy}>
+        <ImageIcon size={15} strokeWidth={1.75} aria-hidden={true} />
+      </button>
+    </div>
+  ) : null;
+
+  const block = (
+    <div
+      ref={frame}
+      className="openui-fence"
+      data-wide={wide ? "" : undefined}
+      role={wide ? "dialog" : undefined}
+      aria-modal={wide ? true : undefined}
+      aria-label={wide ? "Wide view" : undefined}
+      tabIndex={wide ? -1 : undefined}
+      onKeyDown={wide ? (e) => {
+        if (e.key === "Escape" && !e.defaultPrevented) {
+          e.stopPropagation();
+          setWide(false);
+        }
+      } : undefined}
+      data-bbui-motion={motion}
+      data-openui-fence={fenceId}
+      data-bbui-box={fenceId}
+      data-theme={look ? (look.preset ?? "custom") : undefined}
+      data-mode={look?.mode}
+      data-frame={look?.frame}
+      data-card={look?.card ?? undefined}
+      data-density={look?.density}
+      style={look?.vars}
+    >
+      {tools}
+      <ThemeProvider
+        mode={look?.mode ?? (dark ? "dark" : "light")}
+        lightTheme={active}
+        darkTheme={active}
+        cssSelector={look ? `[data-openui-fence="${fenceId}"]` : "body"}
+      >
+        {look ? <PortalLook vars={look.vars} /> : null}
+        <ScopeContext.Provider value={scope}>
+          <MotionContext.Provider value={motion}>
+            <div data-bbui-css={fenceId} style={SCOPE_ROOT}>
+              {children}
+            </div>
+          </MotionContext.Provider>
+        </ScopeContext.Provider>
+      </ThemeProvider>
+    </div>
+  );
+  return (
+    <>
+      <div ref={attach} />
+      {createPortal(
+        <>
+          {wide ? <div className="bbui-wide-backdrop" aria-hidden="true" onClick={() => setWide(false)} /> : null}
+          {block}
+        </>,
+        host,
+      )}
+    </>
+  );
+}

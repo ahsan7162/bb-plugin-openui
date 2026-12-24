@@ -1,13 +1,83 @@
 /* OpenUI's chat app draws the reply bubble around its UI; BB doesn't, so the fence draws a card like BB's own. */
 .openui-fence {
   margin: 0.75rem 0;
-  padding: 14px 16px;
+  padding: 16px 20px;
   border: 1px solid var(--border);
   border-radius: calc(var(--radius) + 4px);
-  background: var(--card);
+  /* One level of depth: a faint lift at the top edge (dark mode; white on a white card changes nothing) and a soft shadow. */
+  background: linear-gradient(180deg, color-mix(in oklab, var(--card) 96.5%, white), var(--card) 120px);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, white 5%, transparent), var(--bbui-depth);
   color: var(--card-foreground);
   font-family: var(--font-sans);
+  position: relative;
 }
+
+/* Open wide and Copy as image: on hover or focus, always on touch, never while streaming (LookFence.tsx). */
+.bbui-tools { position: absolute; top: 8px; right: 8px; z-index: 3; display: flex; align-items: center; gap: 4px; opacity: 0; transition: opacity var(--bbui-micro) var(--bbui-ease-out); }
+.openui-fence:is(:hover, :focus-within) > .bbui-tools, .openui-fence[data-wide] > .bbui-tools { opacity: 1; }
+@media (hover: none) { .bbui-tools { opacity: 1; } }
+.bbui-tools button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--border); border-radius: 8px; background: color-mix(in oklab, var(--card) 88%, transparent); color: var(--muted-foreground); cursor: pointer; }
+@media (hover: hover) { .bbui-tools button:hover { color: var(--card-foreground); background: var(--card); } }
+.bbui-tools button:active { transform: translateY(1px); }
+.bbui-tools button:focus-visible { outline: 2px solid var(--bbui-ring, var(--ring)); outline-offset: 1px; }
+.bbui-tools-said { padding: 4px 8px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); font: 500 12px/1.4 var(--font-sans); color: var(--card-foreground); white-space: nowrap; }
+/* Wide: the same block, moved to <body>, centred over a scrim; OpenUI's popups (z-index 1000 and up) stay above it. */
+.openui-fence[data-wide] { box-sizing: border-box; position: fixed; inset: 24px; z-index: 901; max-width: 1400px; height: fit-content; max-height: calc(100% - 48px); margin: auto; overflow: auto; overscroll-behavior: contain; padding-top: 44px; }
+.openui-fence[data-wide]:focus { outline: none; }
+.bbui-wide-backdrop { position: fixed; inset: 0; z-index: 900; background: var(--bbui-scrim); }
+
+/* A reply with a Look (ui/look.ts): its frame, density and mode. The look's colours arrive as BB's own variables on
+   the block, so everything above and every component inside follows them. */
+.openui-fence[data-mode="dark"] { color-scheme: dark; }
+.openui-fence[data-mode="light"] { color-scheme: light; }
+/* :where keeps this below every frame rule. */
+.openui-fence:where([data-theme]) { background: var(--card); }
+.openui-fence[data-density="compact"] { padding: 12px 16px; }
+.openui-fence[data-density="spacious"] { padding: 24px 28px; }
+.openui-fence[data-frame="bare"] { padding: 0; border: 0; background: none; box-shadow: none; }
+.openui-fence[data-frame="hero"] {
+  padding: 28px;
+  border-color: color-mix(in oklab, var(--bbui-accent) 30%, var(--border));
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in oklab, var(--bbui-accent) 30%, transparent), transparent 60%),
+    radial-gradient(90% 120% at 100% 100%, color-mix(in oklab, var(--bbui-c3) 20%, transparent), transparent 55%),
+    var(--card);
+}
+.openui-fence[data-frame="glass"] {
+  border-color: color-mix(in oklab, var(--foreground) 12%, transparent);
+  background: color-mix(in oklab, var(--card) 60%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, white 12%, transparent), var(--bbui-depth);
+  backdrop-filter: blur(16px) saturate(150%);
+}
+.openui-fence[data-frame="gradient"] {
+  border-color: color-mix(in oklab, var(--bbui-accent) 30%, var(--border));
+  background: linear-gradient(140deg, color-mix(in oklab, var(--bbui-accent) 20%, var(--card)), color-mix(in oklab, var(--bbui-c2) 9%, var(--card)) 75%);
+}
+.openui-fence[data-frame="tint"] {
+  border-color: color-mix(in oklab, var(--bbui-accent) 18%, var(--border));
+  background: color-mix(in oklab, var(--bbui-accent) 7%, var(--card));
+}
+.openui-fence[data-frame="edge"] { border-left: 3px solid var(--bbui-accent); }
+.openui-fence[data-frame="glow"] {
+  border-color: color-mix(in oklab, var(--bbui-accent) 55%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--bbui-accent) 22%, transparent), 0 0 32px -8px color-mix(in oklab, var(--bbui-accent) 45%, transparent);
+}
+
+/* Draw-in (ui/motion.ts): entrances wait while a watched block streams or sits off screen, run once when it is seen,
+   and never play for a block that was already in the thread. Any one-shot entrance opts in with .bbui-enter. Only entrance classes: loops, the skeleton pulse and
+   Timer keep running. Reduced motion makes every block "off". */
+.openui-fence:is([data-bbui-motion="stream"], [data-bbui-motion="wait"]) :is(.bbui-enter, .bbui-ring-bar, .bbui-numbers-gx, .bbui-numbers-gy, .bbui-numbers-fade, .openui-bar-chart-bar--animated, .openui-line-chart-line--animated, .openui-area-chart-area-line--animated, .openui-area-chart-area-path--animated) {
+  animation-play-state: paused;
+}
+.openui-fence[data-bbui-motion="off"] :is(.bbui-enter, .bbui-ring-bar, .bbui-numbers-gx, .bbui-numbers-gy, .bbui-numbers-fade) { animation: none; }
+/* OpenUI's chart entrances, fitted to the 700ms budget (bars also stagger 30ms each; ui/components/numbers/charts.tsx caps the count). */
+.openui-fence .openui-bar-chart-bar--animated { animation-duration: 420ms; }
+.openui-fence :is(.openui-line-chart-line--animated, .openui-area-chart-area-line--animated) { animation-duration: 700ms; }
+.openui-fence .openui-area-chart-area-path--animated { animation-duration: 400ms; animation-delay: 300ms; }
+/* A watched block builds in: each top-level part fades in as it arrives. Opacity only, 180ms, never after streaming.
+   The path is OpenUI's Renderer (a busy wrapper, its fade wrapper, then the root Stack); if that changes, parts just appear. */
+.openui-fence[data-bbui-motion="stream"] [data-bbui-css] > [aria-busy] > * > * > * { animation: bbui-arrive 180ms ease-out both; }
+@keyframes bbui-arrive { from { opacity: 0; } }
 
 /* Placeholder while a Diagram's Mermaid source is still streaming. */
 .openui-diagram-pending {

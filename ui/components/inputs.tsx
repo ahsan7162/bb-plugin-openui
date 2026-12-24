@@ -6,9 +6,9 @@ import { defineComponent, reactive, useStateField } from "@openuidev/react-lang"
 import { Markdown } from "@get-bb/plugin-sdk/app";
 import { z } from "zod/v4";
 import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, Copy, CornerDownRight, Minus, Pause, Play, Plus, RotateCcw, Star, X } from "lucide-react";
-import { Button, cx, useAsk, useStreaming } from "./kit";
+import { Button, Ring, cx, fmt, useAsk, useStreaming } from "./kit";
 import type { ExtraGroup } from "./types";
-import { clock, codeFence, moveItem, quizScore, removeAt, replaceAt, stepTo } from "./inputs/logic";
+import { clock, codeFence, halfStep, moveItem, nextStreak, quizScore, removeAt, replaceAt, starFill, stepTo, whatIfDelta } from "./inputs/logic";
 import { burst } from "./expressive/confetti";
 
 const ICON = { size: 16, strokeWidth: 1.75, "aria-hidden": true } as const;
@@ -93,7 +93,7 @@ const Stepper = defineComponent({
 
 const Rating = defineComponent({
   name: "Rating",
-  description: "1 to max stars (default 5) picked by click or arrow keys. Bind value to a $var to read the rating.",
+  description: "1 to max stars (default 5) in half steps, picked by click (left half for .5) or arrow keys; shows half values. Bind value to a $var to read the rating.",
   props: z.object({
     name: z.string(),
     value: reactive(z.number().optional()),
@@ -106,26 +106,33 @@ const Rating = defineComponent({
     const group = useId();
     const count = Math.min(10, Math.max(1, Math.round(num(props.max) ?? 5)));
     const value = num(field.value) ?? 0;
+    const shown = halfStep(value, count);
     return (
       <fieldset className="bbui bbui-inputs-rating" disabled={streaming}>
         <legend className="bbui-label">{props.label ?? "Rating"}</legend>
         <div className="bbui-inputs-stars">
           {Array.from({ length: count }, (_, i) => i + 1).map((n) => (
-            <label key={n} className={cx("bbui-inputs-star", n <= value && "is-on")}>
-              <input
-                className="bbui-inputs-sr"
-                type="radio"
-                name={group}
-                value={n}
-                checked={value === n}
-                onChange={() => field.setValue(n)}
-                aria-label={`${n} of ${count}`}
-              />
-              <Star {...ICON} />
-            </label>
+            <span key={n} className="bbui-inputs-star" data-fill={starFill(shown, n)}>
+              <Star {...ICON} className="bbui-inputs-star-off" />
+              <Star {...ICON} className="bbui-inputs-star-on" />
+              {/* Two radios per star, its left and right half: arrow keys step by 0.5 and the half clicked is the value. */}
+              {[n - 0.5, n].map((v) => (
+                <label key={v} className="bbui-inputs-half">
+                  <input
+                    className="bbui-inputs-sr"
+                    type="radio"
+                    name={group}
+                    value={v}
+                    checked={shown === v}
+                    onChange={() => field.setValue(v)}
+                    aria-label={`${v} of ${count}`}
+                  />
+                </label>
+              ))}
+            </span>
           ))}
           <span className="bbui-label" aria-hidden="true">
-            {value > 0 ? `${value} of ${count}` : "Not rated"}
+            {value > 0 ? `${Math.round(value * 10) / 10} of ${count}` : "Not rated"}
           </span>
         </div>
       </fieldset>
@@ -358,14 +365,18 @@ const Timer = defineComponent({
           <span className="bbui-head">{name}</span>
           <span className={cx("bbui-label", done && "bbui-inputs-good")}>{status}</span>
         </div>
-        <span className="bbui-figure bbui-inputs-clock" role="timer" aria-label={name}>
-          {total !== null ? clock(total - elapsed, true) : clock(elapsed)}
-        </span>
         {total !== null ? (
-          <span className="bbui-inputs-bar" aria-hidden="true">
-            <span className="bbui-inputs-bar-fill bbui-inputs-bar-live" style={{ transform: `scaleX(${left})` }} />
+          // The ring empties as time runs; its label carries the time, since a Ring hides its middle from screen readers.
+          <span className="bbui-inputs-timer-ring">
+            <Ring value={left} size={132} stroke={6} label={`${name}: ${clock(total - elapsed, true)} left`}>
+              <span className="bbui-figure bbui-inputs-clock">{clock(total - elapsed, true)}</span>
+            </Ring>
           </span>
-        ) : null}
+        ) : (
+          <span className="bbui-figure bbui-inputs-clock" role="timer" aria-label={name}>
+            {clock(elapsed)}
+          </span>
+        )}
         <div className="bbui-inputs-row">
           <Button variant="primary" disabled={streaming} onClick={toggle}>
             {running ? <Pause {...ICON} /> : <Play {...ICON} />}
@@ -395,7 +406,7 @@ const QuizQuestion = defineComponent({
 
 const Quiz = defineComponent({
   name: "Quiz",
-  description: "A self-check quiz, one question at a time, with the score at the end and a button to send it; celebrate adds confetti for a perfect score.",
+  description: "A self-check quiz, one question at a time, with the score at the end and a button to send it; a perfect score gets a short confetti burst (celebrate false turns it off).",
   props: z.object({ questions: z.array(QuizQuestion.ref), celebrate: z.boolean().optional() }),
   component: ({ props }) => {
     const streaming = useStreaming();
@@ -407,12 +418,19 @@ const Quiz = defineComponent({
     const [sent, setSent] = useState(false);
     const finish = useRef<HTMLDivElement>(null);
     const questions = childProps(props.questions).map((p) => ({ q: str(p.q) ?? "", options: strings(p.options), answer: num(p.answer), why: str(p.why) }));
-    // Confetti once per perfect finish (burst skips it under reduced motion); Try again re-arms it.
-    const perfect = props.celebrate === true && questions.length > 0 && at >= questions.length && quizScore(picks, questions.map((q) => q.answer)) === questions.length;
-    useEffect(() => (perfect && finish.current ? burst(finish.current) : undefined), [perfect]);
-    if (questions.length === 0) return null;
     const answers = questions.map((q) => q.answer);
     const score = quizScore(picks, answers);
+    const done = questions.length > 0 && at >= questions.length;
+    // A short burst once per perfect finish, unless celebrate is false (burst skips it under reduced motion); Try again re-arms it.
+    const perfect = props.celebrate !== false && done && score === questions.length;
+    useEffect(() => (perfect && finish.current ? burst(finish.current, { duration: 700, count: 80 }) : undefined), [perfect]);
+    if (questions.length === 0) return null;
+    // First child of both screens, so React keeps the node and the score is announced when it appears.
+    const said = (
+      <span className="bbui-inputs-sr" aria-live="polite">
+        {done ? `Your score: ${score} of ${questions.length}.${score === questions.length ? " A perfect score." : ""}` : ""}
+      </span>
+    );
     const restart = () => {
       setAt(0);
       setPicks([]);
@@ -425,6 +443,7 @@ const Quiz = defineComponent({
       const message = `My quiz score: ${score} of ${questions.length}.${missed.length ? ` I missed: ${missed.join(" | ")}` : ""}`;
       return (
         <div ref={finish} className="bbui bbui-inputs-stack">
+          {said}
           <span className="bbui-label">Your score</span>
           <span className="bbui-figure">
             {score} of {questions.length}
@@ -457,6 +476,7 @@ const Quiz = defineComponent({
     const right = checked && pick === question.answer;
     return (
       <div className="bbui bbui-inputs-stack">
+        {said}
         <span className="bbui-label">
           Question {at + 1} of {questions.length}
         </span>
@@ -541,6 +561,7 @@ const Flashcards = defineComponent({
     const [at, setAt] = useState(0);
     const [flipped, setFlipped] = useState(false);
     const [marks, setMarks] = useState<Record<number, "known" | "again">>({});
+    const [streak, setStreak] = useState(0);
     const cards = childProps(props.cards).map((p) => ({ front: str(p.front) ?? "", back: str(p.back) ?? "" }));
     if (cards.length === 0) return null;
     const i = Math.min(at, cards.length - 1);
@@ -550,6 +571,7 @@ const Flashcards = defineComponent({
       setFlipped(false);
     };
     const mark = (as: "known" | "again") => {
+      setStreak((s) => nextStreak(s, marks[i], as));
       setMarks((all) => ({ ...all, [i]: as }));
       if (i < cards.length - 1) go(i + 1);
     };
@@ -560,19 +582,23 @@ const Flashcards = defineComponent({
           <span className="bbui-label">
             Card {i + 1} of {cards.length}
           </span>
-          <span className="bbui-label">
+          <span className="bbui-label bbui-inputs-tally" aria-live="polite">
             Known {tally.filter((m) => m === "known").length}, again {tally.filter((m) => m === "again").length}
+            {streak >= 2 ? <span className="bbui-inputs-streak">, {streak} in a row</span> : null}
           </span>
         </div>
-        {/* Keyed by card so moving on never fades the next card's answer into view. */}
-        <button key={i} type="button" className="bbui-inputs-card" disabled={streaming} onClick={() => setFlipped(!flipped)}>
-          <span className="bbui-inputs-face bbui-head" data-shown={!flipped} aria-hidden={flipped}>
-            {card.front}
+        {/* Keyed by card so moving on never shows the next card turning back from its answer. */}
+        <button key={i} type="button" className="bbui-inputs-card" data-flipped={flipped} disabled={streaming} onClick={() => setFlipped(!flipped)}>
+          <span className="bbui-inputs-flip">
+            <span className="bbui-inputs-face" data-side="front" aria-hidden={flipped}>
+              <span className="bbui-head">{card.front}</span>
+              <span className="bbui-label">Click to show the answer.</span>
+            </span>
+            <span className="bbui-inputs-face" data-side="back" aria-hidden={!flipped}>
+              <span>{card.back}</span>
+              <span className="bbui-label">Answer. Click to see the question.</span>
+            </span>
           </span>
-          <span className="bbui-inputs-face" data-shown={flipped} aria-hidden={!flipped}>
-            {card.back}
-          </span>
-          <span className="bbui-label bbui-inputs-hint">{flipped ? "Answer. Click to see the question." : "Click to show the answer."}</span>
         </button>
         <span className="bbui-inputs-sr" aria-live="polite">
           {flipped ? card.back : ""}
@@ -667,14 +693,90 @@ s2 = WalkthroughStep("Revert it", "\`git revert\` adds a **new** commit with the
 s3 = WalkthroughStep("Resolve conflicts if any", "If later commits touched the same lines, fix the files, then continue:", "git add -A\\ngit revert --continue", "bash")
 s4 = WalkthroughStep("Push", "Push the revert like any other commit. No force push is needed.", "git push", "bash")`;
 
+// ---------------------------------------------------------------- WhatIf
+
+const whatIfOutput = z.object({
+  label: z.string(),
+  value: z.union([z.number(), z.string()]),
+  prefix: z.string().optional(),
+  unit: z.string().optional(),
+  better: z.enum(["up", "down"]).optional(),
+});
+
+const WhatIf = defineComponent({
+  name: "WhatIf",
+  description:
+    "A calculator with no code: inputs are Steppers (or Sliders) bound to $vars, outputs are expressions over them, e.g. {label: \"Monthly\", value: $seats * 12, prefix: \"$\"}. Outputs show their change from the start.",
+  props: z.object({
+    title: z.string().optional(),
+    inputs: z.array(z.any()),
+    outputs: z.array(whatIfOutput),
+    note: z.string().optional(),
+  }),
+  component: ({ props, renderNode }) => {
+    const streaming = useStreaming();
+    const outputs = Array.isArray(props.outputs) ? props.outputs.filter((o) => typeof o?.label === "string") : [];
+    // The baseline is taken two frames after streaming ends: inputs register their $var defaults in effects, so the very
+    // first render can still see them unset.
+    const latest = useRef(outputs);
+    latest.current = outputs;
+    const [start, setStart] = useState<Map<string, number> | null>(null);
+    useEffect(() => {
+      if (streaming || start) return;
+      let frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => setStart(new Map(latest.current.flatMap((o) => (typeof o.value === "number" ? [[o.label, o.value] as const] : [])))));
+      });
+      return () => cancelAnimationFrame(frame);
+    }, [streaming, start]);
+    return (
+      <section className="bbui bbui-inputs-whatif" aria-label={props.title ?? "What if"}>
+        {props.title ? <h3 className="bbui-head">{props.title}</h3> : null}
+        <div className="bbui-inputs-whatif-body">
+          <div className="bbui-inputs-whatif-inputs">{renderNode(props.inputs)}</div>
+          <dl className="bbui-inputs-whatif-outputs" aria-live="polite">
+            {outputs.map((o) => {
+              const delta = whatIfDelta(o.value, start?.get(o.label));
+              const shown = typeof o.value === "number" ? fmt(o.value) : String(o.value ?? "");
+              const tone = delta === null || !o.better ? undefined : (delta > 0) === (o.better === "up") ? "good" : "bad";
+              return (
+                <div key={o.label} className="bbui-inputs-whatif-output">
+                  <dt className="bbui-label">{o.label}</dt>
+                  <dd className="bbui-figure">
+                    {o.prefix ?? ""}
+                    {shown}
+                    {o.unit ? <span className="bbui-inputs-whatif-unit"> {o.unit}</span> : null}
+                  </dd>
+                  <dd className="bbui-label bbui-inputs-whatif-delta" data-tone={tone}>
+                    {delta === null ? "At the start" : `${delta > 0 ? "▲ +" : "▼ −"}${o.prefix ?? ""}${fmt(Math.abs(delta))} from the start`}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        </div>
+        {props.note ? <p className="bbui-label">{props.note}</p> : null}
+      </section>
+    );
+  },
+});
+
 export const inputsGroup: ExtraGroup = {
   name: "Inputs and learning",
   notes: [
     'Inputs keep their value in a $var: declare `$guests = 6`, pass it as value (Stepper("guests", $guests)), then use $guests in text, tables or a Button action.',
     "Quiz, Flashcards and Walkthrough take child items (QuizQuestion, Flashcard, WalkthroughStep), one per line.",
+    "Expressions recompute live as inputs change: + - * / on $vars and numbers, @Round(x, digits), and @Sum, @Avg, @Min, @Max over a list ([a, b]). WhatIf lays out inputs and outputs built that way.",
   ],
-  components: [Stepper, Rating, ListEditor, Swatches, FollowUps, Timer, Quiz, QuizQuestion, Flashcards, Flashcard, Walkthrough, WalkthroughStep],
+  components: [Stepper, Rating, ListEditor, Swatches, FollowUps, Timer, Quiz, QuizQuestion, Flashcards, Flashcard, Walkthrough, WalkthroughStep, WhatIf],
   examples: {
+    WhatIf: `root = Stack([calc])
+$seats = 25
+$price = 12
+calc = WhatIf("Team plan cost", [seats, price], [monthly, yearly], "Sample prices; yearly billing takes 15% off.")
+seats = Stepper("seats", $seats, 1, 500, 5, "Seats")
+price = Stepper("price", $price, 5, 40, 1, "Price per seat, USD")
+monthly = {label: "Monthly", value: $seats * $price, prefix: "$", better: "down"}
+yearly = {label: "Yearly", value: @Round($seats * $price * 12 * 0.85, 0), prefix: "$", better: "down"}`,
     Stepper: `root = Stack([header, guests, amounts])
 $guests = 6
 header = CardHeader("Paella for your group", "Amounts follow the number of guests")

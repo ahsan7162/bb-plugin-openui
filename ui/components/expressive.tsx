@@ -467,12 +467,13 @@ const Spotlight = defineComponent({
 
 const Hero = defineComponent({
   name: "Hero",
-  description: "A launch-style heading block with an animated gradient border, for a release or milestone; each action is a button that sends its prompt as the user's next message.",
+  description: 'A launch-style heading block with an animated gradient border, for a release or milestone; each action button sends its prompt as the next message; background "mesh" adds a soft colour wash.',
   props: z.object({
     title: z.string(),
     subtitle: z.string().optional(),
     badge: z.string().optional(),
     actions: z.array(z.object({ label: z.string(), prompt: z.string() })).optional(),
+    background: z.enum(["mesh", "plain"]).optional(),
   }),
   component: ({ props }) => {
     const [el, setEl] = useState<HTMLElement | null>(null);
@@ -491,7 +492,7 @@ const Hero = defineComponent({
           aria-hidden="true"
           onAnimationEnd={(event) => event.target === event.currentTarget && rest()}
         />
-        <div className="bbui-expressive-panel">
+        <div className="bbui-expressive-panel" data-background={props.background === "mesh" ? "mesh" : undefined}>
           {props.badge ? <span className="bbui-expressive-badge">{props.badge}</span> : null}
           <h2 className="bbui-expressive-title">
             {title}

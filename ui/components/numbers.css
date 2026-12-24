@@ -1,8 +1,9 @@
 /* Hallmark · shape: app screen · scope: component group · genre: modern-minimal · theme: BB (by request: BB's own tokens) · states: 8 · v2.0.0 */
 /* Numbers and charts. Tokens from kit.css only; marks mount when the reply stops streaming and draw in once. */
-/* waive 46a-gauge: Gauge is the honest form DESIGN.md allows, a half arc showing one level against its limit with the figure, no needle or dial ticks. */
+/* waive 46a-gauge: Gauge is a half arc showing one level against its limit with the figure; scale ticks, good/warn/bad zones only from given band edges, and a needle only on request. */
 
 .bbui-numbers {
+  position: relative;
   display: grid;
   gap: var(--bbui-s2);
   margin: 0;
@@ -24,21 +25,9 @@
 @keyframes bbui-numbers-grow-y { from { transform: scaleY(0); } }
 @keyframes bbui-numbers-fade { from { opacity: 0; } }
 
-/* Colour: one tone per mark through --bbui-numbers-fill; series and levels as accent lightness steps. */
+/* Colour: one tone per mark through --bbui-numbers-fill; categories through kit cat() (--bbui-cat).
+   Matrix palettes are computed per cell in numbers.tsx (seqColor, divColor). */
 .bbui-numbers-tone { background: var(--bbui-numbers-fill); }
-.bbui-numbers-s0 { --bbui-numbers-step: var(--bbui-accent); }
-.bbui-numbers-s1 { --bbui-numbers-step: color-mix(in oklch, var(--bbui-accent) 78%, var(--bbui-surface)); }
-.bbui-numbers-s2 { --bbui-numbers-step: color-mix(in oklch, var(--bbui-accent) 56%, var(--bbui-surface)); }
-.bbui-numbers-s3 { --bbui-numbers-step: color-mix(in oklch, var(--bbui-accent) 38%, var(--bbui-surface)); }
-.bbui-numbers-s4 { --bbui-numbers-step: color-mix(in oklch, var(--bbui-accent) 24%, var(--bbui-surface)); }
-.bbui-numbers-s5 { --bbui-numbers-step: var(--bbui-muted); }
-:is(.bbui-numbers-s0, .bbui-numbers-s1, .bbui-numbers-s2, .bbui-numbers-s3, .bbui-numbers-s4, .bbui-numbers-s5) { background: var(--bbui-numbers-step); fill: var(--bbui-numbers-step); }
-.bbui-numbers-l0 { --bbui-numbers-level: var(--bbui-well); }
-.bbui-numbers-l1 { --bbui-numbers-level: color-mix(in oklch, var(--bbui-accent) 28%, var(--bbui-well)); }
-.bbui-numbers-l2 { --bbui-numbers-level: color-mix(in oklch, var(--bbui-accent) 50%, var(--bbui-well)); }
-.bbui-numbers-l3 { --bbui-numbers-level: color-mix(in oklch, var(--bbui-accent) 75%, var(--bbui-well)); }
-.bbui-numbers-l4 { --bbui-numbers-level: var(--bbui-accent); }
-:is(.bbui-numbers-l0, .bbui-numbers-l1, .bbui-numbers-l2, .bbui-numbers-l3, .bbui-numbers-l4) { background: var(--bbui-numbers-level); fill: var(--bbui-numbers-level); }
 .bbui-numbers-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; flex: none; }
 
 /* Slim bars: Progress and Funnel. */
@@ -50,9 +39,22 @@
   min-width: 0;
 }
 .bbui-numbers-track, .bbui-numbers-lane { display: flex; border-radius: 2px; }
-.bbui-numbers-track { height: 6px; background: var(--bbui-well); }
+.bbui-numbers-track { position: relative; height: 6px; background: var(--bbui-well); }
 .bbui-numbers-lane { height: 16px; }
-.bbui-numbers-bar { display: block; height: 100%; border-radius: 0 2px 2px 0; background: var(--bbui-numbers-fill); min-width: 1px; }
+/* Slim bars (Progress, Funnel, Bullet): a subtle same-hue gradient, a lighter step at the base to the full colour at the value. */
+.bbui-numbers-bar {
+  display: block;
+  height: 100%;
+  border-radius: 0 2px 2px 0;
+  background: linear-gradient(90deg, color-mix(in oklch, var(--bbui-numbers-fill) 72%, var(--bbui-surface)), var(--bbui-numbers-fill));
+  min-width: 1px;
+}
+/* Progress milestones and, past the goal, the goal itself: ticks across the track. */
+.bbui-numbers-mile { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: color-mix(in oklch, var(--bbui-ink) 45%, transparent); }
+.bbui-numbers-mile::before { content: ""; position: absolute; inset: -4px -5px; }
+.bbui-numbers-goal { background: var(--bbui-ink); }
+.bbui-numbers-over { margin-left: var(--bbui-s2); font: var(--bbui-tiny); color: var(--bbui-ink); white-space: nowrap; }
+.bbui-numbers-chip { display: inline-block; margin-left: var(--bbui-s2); padding: 0 var(--bbui-s2); border-radius: 999px; background: var(--bbui-well); font: var(--bbui-tiny); color: var(--bbui-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Gauge: one level against its limit. */
 .bbui-numbers-gauge { justify-items: center; gap: var(--bbui-s1); }
@@ -60,7 +62,17 @@
 .bbui-numbers-gauge-dial svg { display: block; }
 .bbui-numbers-gauge-track, .bbui-numbers-gauge-arc { fill: none; stroke-width: 10px; }
 .bbui-numbers-gauge-track { stroke: var(--bbui-well); }
+.bbui-numbers-gauge-zone { fill: none; stroke: color-mix(in oklch, var(--bbui-numbers-fill) 80%, var(--bbui-surface)); stroke-width: 3px; }
 .bbui-numbers-gauge-arc { stroke: var(--bbui-numbers-fill); }
+.bbui-numbers-gauge-tick { stroke: var(--bbui-muted); stroke-width: 1.5px; stroke-linecap: round; }
+.bbui-numbers-gauge-cut { stroke: var(--bbui-surface); stroke-linecap: butt; } /* over the zone ring a tick reads as a cut */
+/* The needle sweeps from the minimum on Counting's curve (700ms, ease-out cubic), so it lands with the figure. */
+.bbui-numbers-needle { fill: var(--bbui-ink); transform-box: view-box; transform-origin: 80px 80px; animation: bbui-numbers-sweep 700ms cubic-bezier(0.33, 1, 0.68, 1) both; }
+@keyframes bbui-numbers-sweep { from { transform: rotate(var(--bbui-numbers-turn, 0deg)); } }
+.bbui-numbers-gauge-state { font: var(--bbui-tiny); }
+.bbui-numbers-gauge-state[data-tone="good"] { color: var(--bbui-success-text); }
+.bbui-numbers-gauge-state[data-tone="warn"] { color: var(--bbui-warning-text); }
+.bbui-numbers-gauge-state[data-tone="bad"] { color: var(--bbui-danger-text); }
 .bbui-numbers-gauge-figure { position: absolute; inset: auto 0 0; text-align: center; white-space: nowrap; }
 .bbui-numbers-gauge-ends { display: flex; justify-content: space-between; width: 160px; padding: 0 var(--bbui-s1); box-sizing: border-box; }
 .bbui-numbers-gauge-label { text-align: center; }
@@ -71,6 +83,12 @@
 .bbui-numbers-spark-stop { stop-color: var(--bbui-numbers-fill); stop-opacity: 0.22; }
 .bbui-numbers-line { fill: none; stroke: var(--bbui-numbers-fill); stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; }
 .bbui-numbers-dot { fill: var(--bbui-numbers-fill); stroke: var(--bbui-surface); stroke-width: 1.5px; }
+.bbui-numbers-spark-end { fill: var(--bbui-surface); stroke: var(--bbui-numbers-fill); stroke-width: 1.25px; }
+/* The last value: its direction as an arrow, and good or bad text colour only when better says which way is good. */
+.bbui-numbers-spark-last { display: inline-flex; align-items: center; gap: 2px; }
+.bbui-numbers-spark-last svg { color: var(--bbui-muted); }
+.bbui-numbers-spark-last[data-tone="good"], .bbui-numbers-spark-last[data-tone="good"] svg { color: var(--bbui-success-text); }
+.bbui-numbers-spark-last[data-tone="bad"], .bbui-numbers-spark-last[data-tone="bad"] svg { color: var(--bbui-danger-text); }
 
 /* SegmentedBar: one whole, a legend that names every share. */
 .bbui-numbers-segments { gap: var(--bbui-s3); }
@@ -96,21 +114,31 @@
 .bbui-numbers-key { display: flex; align-items: center; gap: var(--bbui-s1); justify-self: end; }
 .bbui-numbers-key > span:first-child { margin-right: var(--bbui-s1); }
 .bbui-numbers-key > span:last-child { margin-left: var(--bbui-s1); }
+.bbui-numbers-key .bbui-numbers-swatch { position: relative; }
+.bbui-numbers-key-zero { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); line-height: 1.2; }
+.bbui-numbers-key:has(.bbui-numbers-key-zero) { padding-bottom: 12px; }
 .bbui-numbers-calendar svg { display: block; }
 
-/* Treemap: absolute tiles in measured pixels, 1px surface seams. */
+/* Treemap: absolute tiles in measured pixels, 1px surface seams. Hue per top folder (cat), lighter toward the surface with depth;
+   ink labels whose size follows the tile's area. */
 .bbui-numbers-treemap-area { position: relative; overflow: hidden; border-radius: var(--bbui-r-well); }
-.bbui-numbers-tile { position: absolute; box-sizing: border-box; overflow: hidden; }
-.bbui-numbers-tile:not(.bbui-numbers-group) { border: 1px solid var(--bbui-surface); padding: var(--bbui-s1) var(--bbui-s2); }
-.bbui-numbers-group { padding: 2px var(--bbui-s1); pointer-events: none; }
-.bbui-numbers-group .bbui-numbers-tile-text { color: var(--bbui-muted); }
+.bbui-numbers-treemap-area:focus-visible { outline: 2px solid var(--bbui-ring); outline-offset: 2px; }
+.bbui-numbers-tile { position: absolute; box-sizing: border-box; overflow: hidden; background: color-mix(in oklch, var(--bbui-cat) var(--bbui-numbers-mix, 40%), var(--bbui-surface)); }
+.bbui-numbers-leaf { border: 1px solid var(--bbui-surface); padding: var(--bbui-s1) var(--bbui-s2); }
+.bbui-numbers-group { padding: 2px var(--bbui-s1); }
+.bbui-numbers-tile.bbui-numbers-zoom { cursor: pointer; }
+/* The focused folder rises above its tiles to show its ring, see-through and click-through so they stay visible and usable. */
+.bbui-numbers-zoom:focus-visible { outline: 2px solid var(--bbui-ring); outline-offset: -2px; z-index: 1; background: transparent; pointer-events: none; }
 .bbui-numbers-tile-text { display: block; font: var(--bbui-small); color: var(--bbui-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bbui-numbers-tile-text .bbui-numbers-tick { color: var(--bbui-ink); opacity: 0.8; }
-.bbui-numbers-group .bbui-numbers-tile-text .bbui-numbers-tick { color: var(--bbui-muted); }
-.bbui-numbers-t0 { background: color-mix(in oklch, var(--bbui-accent) 46%, var(--bbui-surface)); }
-.bbui-numbers-t1 { background: color-mix(in oklch, var(--bbui-accent) 34%, var(--bbui-surface)); }
-.bbui-numbers-t2 { background: color-mix(in oklch, var(--bbui-accent) 24%, var(--bbui-surface)); }
-.bbui-numbers-t3 { background: color-mix(in oklch, var(--bbui-accent) 15%, var(--bbui-surface)); }
+/* Large and medium tiles: the name over the value, each cut on its own line; large tiles set the name bigger. */
+:is(.bbui-numbers-tile-l, .bbui-numbers-tile-m) .bbui-numbers-tile-text > * { display: block; overflow: hidden; text-overflow: ellipsis; }
+.bbui-numbers-tile-l .bbui-numbers-name { font: 560 15px/1.3 var(--bbui-font); }
+.bbui-numbers-tile-l .bbui-numbers-tick { font: var(--bbui-small); }
+.bbui-numbers-tile-s { padding: 1px var(--bbui-s1); }
+.bbui-numbers-tile-s .bbui-numbers-tile-text { font: var(--bbui-tiny); }
+.bbui-numbers-zoombar { display: flex; align-items: center; gap: var(--bbui-s2); margin-bottom: var(--bbui-s2); min-width: 0; }
+.bbui-numbers-zoombar .bbui-numbers-name { font: var(--bbui-head); }
 
 /* Histogram and BoxPlot. */
 .bbui-numbers-histogram svg, .bbui-numbers-box svg { display: block; overflow: visible; }
@@ -121,6 +149,8 @@
 .bbui-numbers-box-body { fill: var(--bbui-accent-soft); stroke: var(--bbui-accent); stroke-width: 1.5px; }
 .bbui-numbers-median { stroke: var(--bbui-accent); stroke-width: 2px; }
 .bbui-numbers-outlier { fill: var(--bbui-surface); stroke: var(--bbui-accent); stroke-width: 1.5px; }
+/* Raw points over Histogram bars and behind BoxPlot boxes: small, faint ink, never in the way of the pointer. */
+.bbui-numbers-jit { fill: var(--bbui-ink); fill-opacity: 0.38; pointer-events: none; }
 
 /* Heatmap: a grid of shaded cells. */
 .bbui-numbers-matrix { display: grid; gap: 2px; align-items: center; min-width: min-content; }
@@ -128,21 +158,62 @@
 .bbui-numbers-rowname { padding-right: var(--bbui-s2); white-space: nowrap; }
 .bbui-numbers-cell { height: 22px; border-radius: 2px; }
 .bbui-numbers-none { box-shadow: inset 0 0 0 1px var(--bbui-rule); }
+/* Crosshair: the hovered cell's row and column get a faint ring and their labels step up to ink. */
+.bbui-numbers-cross { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--bbui-ink) 30%, transparent); }
+.bbui-numbers-cross-at { box-shadow: inset 0 0 0 2px var(--bbui-ink); }
+.bbui-numbers-cross-label { color: var(--bbui-ink); }
 
 /* Funnel. */
 .bbui-numbers-funnel ol { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--bbui-s3); }
 .bbui-numbers-funnel li { display: grid; gap: var(--bbui-s1); }
+/* Taper: trapezoids stacked into one funnel on the left, each stage's text beside its own. */
+.bbui-numbers-funnel .bbui-numbers-tapered { gap: 2px; }
+.bbui-numbers-tapered li { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 var(--bbui-s3); align-items: stretch; }
+.bbui-numbers-tapered svg { display: block; width: 100%; height: 100%; min-height: 40px; }
+.bbui-numbers-tapered .bbui-numbers-progress-head { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; padding: 2px 0; }
+.bbui-numbers-tapered .bbui-numbers-chip { margin-left: 0; margin-right: var(--bbui-s2); }
+.bbui-numbers-tapered .bbui-numbers-value { margin-right: var(--bbui-s2); }
+.bbui-numbers-trap { fill: var(--bbui-numbers-fill); }
 
 /* KeyValue: a definition list, hairlines between facts. */
 .bbui-numbers-facts { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); margin: 0; }
 .bbui-numbers-fact { display: contents; }
 .bbui-numbers-fact > * { margin: 0; padding: var(--bbui-s2) 0; border-top: 1px solid var(--bbui-rule); min-width: 0; overflow-wrap: anywhere; }
 .bbui-numbers-fact:first-child > * { border-top: 0; padding-top: 0; }
-.bbui-numbers-fact dt { padding-right: var(--bbui-s4); }
+.bbui-numbers-fact dt { padding-right: var(--bbui-s4); display: flex; align-items: center; gap: var(--bbui-s2); }
+.bbui-numbers-fact dd { display: flex; align-items: center; gap: var(--bbui-s1); }
+.bbui-numbers-fact-icon { display: inline-flex; flex: none; width: 14px; height: 14px; color: var(--bbui-muted); }
+.bbui-numbers-fact-icon svg { width: 14px; height: 14px; }
+.bbui-numbers-code { font-family: var(--bbui-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+/* Copy: shown while the row is hovered or focused, always on touch; a check for a moment after copying. */
+.bbui-numbers-copy {
+  appearance: none;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: -4px 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--bbui-r-control);
+  background: transparent;
+  color: var(--bbui-muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--bbui-micro) var(--bbui-ease-out);
+}
+.bbui-numbers-copy:focus-visible { outline: 2px solid var(--bbui-ring); outline-offset: 0; }
+.bbui-numbers-copy[data-done] { color: var(--bbui-ink); }
+.bbui-numbers-copy:active { transform: translateY(1px); }
+.bbui-numbers-copy:disabled { display: none; } /* no clipboard here (an insecure page): no button rather than one that fails */
+.bbui-numbers-fact:is(:hover, :focus-within) .bbui-numbers-copy, .bbui-numbers-copy[data-done] { opacity: 1; }
+@media (hover: hover) { .bbui-numbers-copy:hover { background: var(--bbui-well); color: var(--bbui-ink); } }
+@media (hover: none) { .bbui-numbers-copy { opacity: 1; } }
 
 /* Grid: equal tiles; one column when the block is narrow. */
-.bbui-numbers-grid { container-type: inline-size; }
-.bbui-numbers-tiles { display: grid; grid-template-columns: repeat(var(--bbui-numbers-cols, 2), minmax(0, 1fr)); gap: var(--bbui-s4); }
+.bbui-numbers-gridbox { container-type: inline-size; }
+.bbui-numbers-tiles { display: grid; grid-template-columns: var(--bbui-numbers-tracks, repeat(var(--bbui-numbers-cols, 2), minmax(0, 1fr))); gap: var(--bbui-s4); }
 .bbui-numbers-tilecell { min-width: 0; }
 @container (max-width: 480px) {
   .bbui-numbers-tiles { grid-template-columns: minmax(0, 1fr); }
@@ -155,8 +226,9 @@
 .bbui-numbers-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Sankey: ribbons rest faint and step up for the node or ribbon under the pointer or focus. */
-.bbui-numbers-flow { fill: var(--bbui-accent); opacity: 0.22; transition: opacity var(--bbui-short) var(--bbui-ease-out); }
-.bbui-numbers-flow.bbui-numbers-hot { opacity: 0.5; }
+.bbui-numbers-flow { fill: var(--bbui-accent); opacity: 0.3; transition: opacity var(--bbui-short) var(--bbui-ease-out); }
+.bbui-numbers-flow.bbui-numbers-hot { opacity: 0.6; }
+.bbui-numbers-flow-stop { stop-color: var(--bbui-cat); }
 
 /* Quadrant: a hairline frame and midlines, names in the corners, a list of every quadrant below. */
 .bbui-numbers-frame { fill: none; stroke: var(--bbui-rule); stroke-width: 1px; shape-rendering: crispEdges; }
@@ -174,10 +246,11 @@
 .bbui-numbers-b2 { background: var(--bbui-well); }
 .bbui-numbers-bands > .bbui-numbers-bar { top: var(--bbui-s1); bottom: var(--bbui-s1); left: 0; height: auto; }
 .bbui-numbers-bands > .bbui-numbers-target { width: 2px; margin-left: -1px; background: var(--bbui-ink); }
+.bbui-numbers-past::after { content: ""; position: absolute; top: 0; bottom: 0; left: var(--bbui-numbers-past); right: 0; border-radius: inherit; background: color-mix(in oklch, var(--bbui-surface) 45%, transparent); }
 
 /* Venn: tinted circles with hairline edges; the hovered or focused region steps up. */
 .bbui-numbers-venn { justify-items: center; }
-.bbui-numbers-venn-set { fill-opacity: 0.2; stroke: var(--bbui-numbers-step); stroke-width: 1px; }
+.bbui-numbers-venn-set { fill-opacity: 0.2; stroke: var(--bbui-cat); stroke-width: 1px; }
 .bbui-numbers-region { fill: var(--bbui-accent); opacity: 0; transition: opacity var(--bbui-short) var(--bbui-ease-out); }
 .bbui-numbers-region.bbui-numbers-hot { opacity: 0.3; }
 .bbui-numbers-venn-value { font: var(--bbui-head); fill: var(--bbui-ink); pointer-events: none; }
@@ -191,7 +264,180 @@
 .bbui-numbers-steps { display: grid; }
 .bbui-numbers-steps > span { padding: 0 var(--bbui-s1); text-align: center; overflow-wrap: anywhere; }
 
+/* Readout: the hovered mark's value (its data-tip) in a small surface above the pointer; one per chart. */
+.bbui-numbers-readout-tip {
+  position: absolute;
+  z-index: 2;
+  transform: translate(-50%, calc(-100% - 10px));
+  max-width: 100%;
+  padding: var(--bbui-s1) var(--bbui-s2);
+  border: 1px solid var(--bbui-rule);
+  border-radius: var(--bbui-r-control);
+  background: var(--bbui-surface);
+  box-shadow: var(--bbui-depth);
+  font: var(--bbui-small);
+  color: var(--bbui-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+[data-tip] { cursor: default; }
+
+/* Funnel: the biggest drop is named in words as well as drawn in the warning tone. */
+.bbui-numbers-drop { margin-left: var(--bbui-s2); font: var(--bbui-tiny); color: var(--bbui-warning-text); white-space: nowrap; }
+
+/* Focus: a story over OpenUI's Bar, Line and Area charts; the layer never takes the pointer. */
+.bbui-numbers-focus:focus-visible { outline: 2px solid var(--bbui-ring); outline-offset: 4px; border-radius: var(--bbui-r-well); }
+.bbui-numbers-focus-plot { position: relative; min-width: 0; }
+.bbui-numbers-focus-pickable .bbui-numbers-focus-plot svg { cursor: pointer; }
+/* Focus steps: the step's words on the left, Previous and Next on the right; they stack when narrow. */
+.bbui-numbers-story { display: grid; gap: var(--bbui-s3); }
+.bbui-numbers-story-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--bbui-s3); }
+.bbui-numbers-story-text { display: grid; gap: 2px; flex: 1 1 240px; min-width: 0; }
+.bbui-numbers-story-nav { display: flex; gap: var(--bbui-s2); flex: none; }
+.bbui-numbers-focus-layer { position: absolute; overflow: visible; pointer-events: none; }
+.bbui-numbers-focus-band { fill: var(--bbui-accent); fill-opacity: 0.12; }
+.bbui-numbers-focus-target line { stroke: var(--bbui-ink); stroke-opacity: 0.6; stroke-width: 1px; stroke-dasharray: 4 3; shape-rendering: crispEdges; }
+.bbui-numbers-focus-target text { font: var(--bbui-tiny); fill: var(--bbui-ink); paint-order: stroke; stroke: var(--bbui-surface); stroke-width: 3px; }
+.bbui-numbers-focus-note line { stroke: var(--bbui-muted); stroke-width: 1px; }
+.bbui-numbers-focus-note circle { fill: var(--bbui-surface); stroke: var(--bbui-ink); stroke-width: 1.5px; }
+.bbui-numbers-focus-note rect { fill: var(--bbui-surface); stroke: var(--bbui-rule); }
+.bbui-numbers-focus-note text { font: var(--bbui-tiny); fill: var(--bbui-ink); }
+.bbui-numbers-focus-change { margin: 0; font: var(--bbui-head); font-variant-numeric: tabular-nums; }
+.bbui-numbers-focus-change[data-tone="good"] { color: var(--bbui-success-text); }
+.bbui-numbers-focus-change[data-tone="bad"] { color: var(--bbui-danger-text); }
+.bbui-numbers-focus-notes { margin: 0; padding-left: var(--bbui-s4); font: var(--bbui-small); color: var(--bbui-ink); }
+.bbui-numbers-focus-ask { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bbui-s2); }
+[data-bbui-focus] :is(.openui-bar-chart-bars g, .openui-line-chart-lines > g, .openui-area-chart-areas > g) { transition: opacity var(--bbui-short) var(--bbui-ease-out); }
+
+/* SparkCard, Insight, LiquidGauge, Waffle, Rings, Candlestick and Versus (numbers/tiles.tsx, shares.tsx, candles.tsx). */
+/* A change as a badge: arrow and sign always; good or bad colour only when the component knows which way is good. */
+.bbui-numbers-badge {
+  display: inline-flex;
+  align-items: baseline;
+  padding: 0 var(--bbui-s2);
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--bbui-ink) 8%, transparent);
+  font: 560 12px/1.6 var(--bbui-font);
+  color: var(--bbui-ink);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.bbui-numbers-badge[data-tone="good"] { background: color-mix(in oklch, var(--bbui-success) 16%, transparent); color: var(--bbui-success-text); }
+.bbui-numbers-badge[data-tone="bad"] { background: color-mix(in oklch, var(--bbui-danger) 16%, transparent); color: var(--bbui-danger-text); }
+.bbui-numbers-arrow { display: inline-block; margin-right: var(--bbui-s1); font-size: 0.72em; transform: translateY(-0.08em); }
+.bbui-numbers-hits rect, .bbui-numbers-candle-hit { fill: transparent; }
+
+/* SparkCard: a KPI tile on a well. Text above the spark when narrow; from 300px the spark sits beside the figure. */
+/* In a Grid row the tiles share one height and every spark sits on the bottom edge. */
+.bbui-numbers-kpi { container-type: inline-size; box-sizing: border-box; height: 100%; padding: var(--bbui-s3); border-radius: var(--bbui-r-well); background: var(--bbui-well); }
+.bbui-numbers-kpi-body { display: grid; align-content: space-between; gap: var(--bbui-s2); height: 100%; min-width: 0; }
+.bbui-numbers-kpi-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--bbui-s2); min-width: 0; }
+.bbui-numbers-kpi-label { flex: 1 0 100%; overflow-wrap: anywhere; }
+.bbui-numbers-kpi-figure { min-width: 0; white-space: nowrap; }
+/* The figure shrinks with the tile (four across a 530px reply leaves about 86px), never below 17px. */
+.bbui-numbers-kpi-figure .bbui-figure { font-size: clamp(17px, 19cqi, 24px); }
+.bbui-numbers-kpi-change { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--bbui-s2); min-width: 0; }
+.bbui-numbers-kpi-spark { min-width: 0; }
+:is(.bbui-numbers-kpi-spark, .bbui-numbers-insight-chart) svg { display: block; overflow: visible; }
+@container (min-width: 300px) {
+  .bbui-numbers-kpi-body { grid-template-columns: minmax(0, 1fr) minmax(96px, 44%); align-items: end; column-gap: var(--bbui-s4); }
+  .bbui-numbers-kpi-figure .bbui-figure { font-size: 28px; font-variant-numeric: tabular-nums; }
+}
+
+/* Insight: the finding leads; its figure and mini chart under it, or beside it from 520px; the ask below. */
+.bbui-numbers-insight { container-type: inline-size; }
+.bbui-numbers-insight-body { display: grid; gap: var(--bbui-s3); grid-template-areas: "finding" "evidence" "actions"; min-width: 0; }
+.bbui-numbers-insight-finding { grid-area: finding; margin: 0; font: 560 15px/1.4 var(--bbui-display); color: var(--bbui-ink); text-wrap: pretty; overflow-wrap: anywhere; }
+.bbui-numbers-insight-evidence { grid-area: evidence; display: flex; align-items: flex-end; gap: var(--bbui-s4); min-width: 0; }
+.bbui-numbers-insight-figure { display: grid; flex: none; max-width: 55%; min-width: 0; }
+.bbui-numbers-insight-figure .bbui-label { overflow-wrap: anywhere; }
+.bbui-numbers-insight-chart { flex: 1 1 0; min-width: 64px; max-width: 240px; }
+.bbui-numbers-insight-actions { grid-area: actions; display: flex; }
+.bbui-numbers-insight-bar { fill: color-mix(in oklch, var(--bbui-accent) 48%, var(--bbui-surface)); }
+.bbui-numbers-insight-at { fill: var(--bbui-accent); }
+@container (min-width: 520px) {
+  .bbui-numbers-insight-body { grid-template-columns: minmax(0, 1fr) minmax(200px, 42%); grid-template-areas: "finding evidence" "actions evidence"; align-items: start; column-gap: var(--bbui-s6); }
+}
+
+/* LiquidGauge: a round tank; the fill rises once with a short wave and rests. The liquid is mixed toward the
+   surface so ink text reads over it and over the empty part alike. */
+.bbui-numbers-tank { justify-items: center; gap: var(--bbui-s1); }
+.bbui-numbers-tank-dial { position: relative; width: 144px; height: 144px; }
+.bbui-numbers-tank-dial svg { display: block; }
+.bbui-numbers-tank-rim { fill: none; stroke: color-mix(in oklch, var(--bbui-numbers-fill) 45%, var(--bbui-rule)); stroke-width: 2px; }
+.bbui-numbers-tank-well { fill: var(--bbui-well); }
+.bbui-numbers-tank-back { fill: color-mix(in oklch, var(--bbui-numbers-fill) 22%, var(--bbui-surface)); }
+.bbui-numbers-tank-front { fill: color-mix(in oklch, var(--bbui-numbers-fill) 40%, var(--bbui-surface)); stroke: var(--bbui-numbers-fill); stroke-width: 2px; }
+.bbui-numbers-tank-rise.bbui-enter { animation: bbui-numbers-rise 700ms var(--bbui-ease-out) both; }
+.bbui-numbers-tank-front.bbui-enter { animation: bbui-numbers-wave 700ms var(--bbui-ease-out) both; }
+.bbui-numbers-tank-back.bbui-enter { animation: bbui-numbers-wave-back 700ms var(--bbui-ease-out) both; }
+@keyframes bbui-numbers-rise { from { transform: translateY(var(--bbui-numbers-rise, 0px)); } }
+@keyframes bbui-numbers-wave { from { transform: translateX(-64px); } }
+@keyframes bbui-numbers-wave-back { from { transform: translateX(64px); } }
+.bbui-numbers-tank-of { font: var(--bbui-tiny); color: var(--bbui-ink); font-variant-numeric: tabular-nums; }
+.bbui-numbers-tank-figure { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; pointer-events: none; }
+
+/* Waffle: 100 square cells, parts in series colours, the rest as empty wells; the legend beside or below. */
+.bbui-numbers-waffle-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bbui-s4) var(--bbui-s6); }
+.bbui-numbers-waffle-grid { flex: none; width: 176px; aspect-ratio: 1; }
+.bbui-numbers-waffle-cells { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; }
+.bbui-numbers-waffle-cells > span { aspect-ratio: 1; border-radius: 2px; }
+.bbui-numbers-waffle-empty { background: var(--bbui-well); box-shadow: inset 0 0 0 1px var(--bbui-rule); }
+.bbui-numbers-waffle-side { flex: 1 1 200px; display: grid; gap: var(--bbui-s3); min-width: 0; max-width: 420px; }
+.bbui-numbers-waffle-lead { display: grid; }
+
+/* Rings: nested rings in series colours on tracks of their own hue; a second lap past the target in a deeper step. */
+.bbui-numbers-rings-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bbui-s4) var(--bbui-s6); }
+.bbui-numbers-rings-wrap > svg { display: block; flex: none; }
+.bbui-numbers-rings g { --bbui-ring-tone: var(--bbui-cat); }
+.bbui-numbers-rings-track { fill: none; stroke: color-mix(in oklch, var(--bbui-cat) 18%, var(--bbui-well)); }
+.bbui-ring-bar.bbui-numbers-lap2 { stroke: color-mix(in oklch, var(--bbui-cat) 70%, var(--bbui-ink)); animation-duration: 320ms; animation-delay: 380ms; }
+.bbui-numbers-rings-legend { flex: 1 1 240px; max-width: 440px; }
+.bbui-numbers-rings-past { margin-right: var(--bbui-s2); color: var(--bbui-ink); }
+
+/* Candlestick: up hollow, down filled (shape first, colour second); price axis on the right, the last close tagged. */
+.bbui-numbers-candles svg { display: block; }
+.bbui-numbers-candles-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--bbui-s1) var(--bbui-s2); }
+.bbui-numbers-candles-change { font: var(--bbui-head); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bbui-numbers-candles-change[data-tone="good"] { color: var(--bbui-success-text); }
+.bbui-numbers-candles-change[data-tone="bad"] { color: var(--bbui-danger-text); }
+.bbui-numbers-candles-scroll:focus-visible { outline: 2px solid var(--bbui-ring); outline-offset: 2px; border-radius: var(--bbui-r-control); }
+.bbui-numbers-candles g:hover > .bbui-numbers-candle-hit { fill: var(--bbui-well); }
+:is(.bbui-numbers-candle-up, .bbui-numbers-candle-down) > line { stroke-width: 1px; }
+.bbui-numbers-candle-up > line { stroke: var(--bbui-success); }
+.bbui-numbers-candle-down > line { stroke: var(--bbui-danger); }
+.bbui-numbers-candle-up > rect:last-child { fill: var(--bbui-surface); stroke: var(--bbui-success); stroke-width: 1.25px; }
+.bbui-numbers-candle-down > rect:last-child { fill: var(--bbui-danger); stroke: var(--bbui-danger); stroke-width: 1px; }
+.bbui-numbers-candles-last { pointer-events: none; }
+.bbui-numbers-candles-last line { stroke: var(--bbui-ink); stroke-opacity: 0.5; stroke-width: 1px; stroke-dasharray: 3 3; }
+.bbui-numbers-candles-last rect { fill: var(--bbui-ink); }
+.bbui-numbers-candles-last text { font: var(--bbui-tiny); fill: var(--bbui-surface); font-variant-numeric: tabular-nums; }
+
+/* Versus: two names, the tally, then one row per attribute: values at the ends, mirrored bars meeting at a centre line. */
+.bbui-numbers-vs { gap: var(--bbui-s3); }
+.bbui-numbers-vs-head { display: flex; justify-content: space-between; align-items: center; gap: var(--bbui-s4); font: var(--bbui-head); color: var(--bbui-ink); }
+.bbui-numbers-vs-name { display: inline-flex; align-items: center; gap: var(--bbui-s2); min-width: 0; overflow-wrap: anywhere; }
+.bbui-numbers-vs-name:last-child { flex-direction: row-reverse; text-align: right; }
+.bbui-numbers-vs-tally { margin: 0; text-align: center; font: var(--bbui-head); color: var(--bbui-ink); }
+.bbui-numbers-vs-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--bbui-s3); }
+.bbui-numbers-vs-rows li { display: grid; gap: var(--bbui-s1); }
+.bbui-numbers-vs-line { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--bbui-s2); }
+.bbui-numbers-vs-label { font: var(--bbui-small); color: var(--bbui-muted); text-align: center; overflow-wrap: anywhere; }
+.bbui-numbers-vs-value { display: inline-flex; align-items: center; gap: var(--bbui-s1); font: var(--bbui-small); color: var(--bbui-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bbui-numbers-vs-line > .bbui-numbers-vs-value:last-child { justify-self: end; flex-direction: row-reverse; }
+.bbui-numbers-vs-value[data-win] { font: 620 13px/1.35 var(--bbui-font); color: var(--bbui-ink); }
+.bbui-numbers-vs-bars { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; height: 10px; }
+.bbui-numbers-vs-bars::after { content: ""; position: absolute; top: -3px; bottom: -3px; left: 50%; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--bbui-muted); }
+.bbui-numbers-vs-half { display: flex; min-width: 0; }
+.bbui-numbers-vs-half:first-child { justify-content: flex-end; }
+.bbui-numbers-vs-bar { display: block; height: 100%; }
+.bbui-numbers-vs-half:first-child .bbui-numbers-vs-bar { border-radius: 2px 0 0 2px; transform-origin: right center; }
+.bbui-numbers-vs-half:last-child .bbui-numbers-vs-bar { border-radius: 0 2px 2px 0; }
+.bbui-numbers-vs-bar.bbui-numbers-vs-lose { background: color-mix(in oklch, var(--bbui-cat) 40%, var(--bbui-surface)); }
+
 @media (prefers-reduced-motion: reduce) {
-  :is(.bbui-numbers-gx, .bbui-numbers-gy, .bbui-numbers-fade) { animation: none; }
-  :is(.bbui-numbers-flow, .bbui-numbers-region) { transition: none; }
+  :is(.bbui-numbers-gx, .bbui-numbers-gy, .bbui-numbers-fade, .bbui-numbers-needle, .bbui-numbers-tank-rise, .bbui-numbers-tank-front, .bbui-numbers-tank-back, .bbui-numbers-lap2) { animation: none; }
+  [data-bbui-focus] :is(.openui-bar-chart-bars g, .openui-line-chart-lines > g, .openui-area-chart-areas > g) { transition: none; }
+  :is(.bbui-numbers-flow, .bbui-numbers-region, .bbui-numbers-copy) { transition: none; }
 }

@@ -1,16 +1,22 @@
 // Time and planning: timelines, calendars, roadmaps, boards, status, plans to
-// approve, weighted decisions, three-point estimates and acceptance grids.
+// approve, weighted decisions, three-point estimates, acceptance grids, milestones and people.
 // Styles: planning.css (bbui-planning-*). Pure logic: planning/logic.ts.
-import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { defineComponent } from "@openuidev/react-lang";
 import { z } from "zod/v4";
-import { ArrowRight, Ban, ChevronLeft, ChevronRight, CircleCheck, CircleDashed, CircleHelp, CircleX, Info, Minus, Plus, TriangleAlert, type LucideIcon } from "lucide-react";
-import { Button, EmptyState, TONES, cx, fmt, useAsk, useStreaming, type Tone } from "./kit";
+import {
+  ArrowRight, Ban, Bug, Check, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleDashed, CircleHelp, CircleMinus, CircleX, Flag, Gavel, Info, Minus, Moon,
+  Plus, Rocket, Siren, StickyNote, TriangleAlert, Trophy, Upload, Users, Wrench, type LucideIcon,
+} from "lucide-react";
+import { Button, EmptyState, TONES, cat, cx, fmt, useAsk, useStreaming, type Tone } from "./kit";
+import { Chart, useWidth } from "./numbers";
+import { ticks as axisTicks } from "./numbers/math";
+import { initials } from "./expressive/logic";
 import { useThreadFile } from "../data";
 import type { ExtraGroup } from "./types";
 import {
-  dayOf, humanize, monthGrid, monthKey, monthOf, monthShort, monthTitle, ordered, pert, rank, shiftMonth, shortDate, today, totals, weightedScore,
-  type Month,
+  dayOf, elbow, humanize, monthGrid, monthKey, monthOf, monthShort, monthTitle, moved, normalCdf, normalShape, ordered, personHue, pert, pertShape, rank,
+  shiftMonth, shortDate, sparkPath, stoneState, today, totals, weightedScore, Z90, type Month,
 } from "./planning/logic";
 
 const tone = z.enum(["neutral", "accent", "good", "warn", "bad", "info"]);
@@ -21,8 +27,14 @@ function rows<T>(value: unknown): Partial<T>[] {
     .map((node) => (node as { props?: unknown } | null)?.props)
     .filter((p): p is Partial<T> => p !== null && typeof p === "object");
 }
+/** Plain object entries that have arrived (for object-array props); while streaming the last may be partial or null. */
+const objects = (v: unknown): Record<string, unknown>[] =>
+  Array.isArray(v) ? v.filter((o): o is Record<string, unknown> => o !== null && typeof o === "object" && !Array.isArray(o)) : [];
+const str = (v: unknown): string | undefined => (typeof v === "string" && v.trim() ? v.trim() : undefined);
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((s): s is string => typeof s === "string") : []);
 const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+const numbers = (v: unknown): number[] => (Array.isArray(v) ? v.filter((n): n is number => num(n) !== undefined) : []);
+const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const toneVar = (t: Tone | undefined) => ({ "--bbui-planning-tone": TONES[t ?? "neutral"] ?? TONES.neutral }) as CSSProperties;
 /** A yyyy-mm-dd as "Oct 5"; anything else as written. */
 const dateText = (text: string | undefined) => {
@@ -40,9 +52,25 @@ function State({ icon: Icon, tone: t, children }: { icon: LucideIcon; tone: Tone
   );
 }
 
+/** Initials on a tint of the person's own colour, stable per name. Decorative: the name is always written beside it. */
+function Avatar({ name, size }: { name: string; size?: "m" | "l" }) {
+  return (
+    <span className={cx("bbui-planning-avatar", cat(personHue(name)))} data-size={size} aria-hidden="true">
+      {initials(name)}
+    </span>
+  );
+}
+
 // ---------------------------------------------------------------- Timeline
 
-const timelineItem = z.object({ time: z.string(), title: z.string(), detail: z.string().optional(), tone: tone.optional() });
+const timelineItem = z.object({
+  time: z.string(),
+  title: z.string(),
+  detail: z.string().optional(),
+  tone: tone.optional(),
+  kind: z.string().optional(),
+  era: z.string().optional(),
+});
 const TONE_ICON: Partial<Record<Tone, [LucideIcon, string]>> = {
   good: [CircleCheck, "Good"],
   warn: [TriangleAlert, "Warning"],
@@ -50,22 +78,54 @@ const TONE_ICON: Partial<Record<Tone, [LucideIcon, string]>> = {
   info: [Info, "Note"],
 };
 
-const TimelineItem = defineComponent({ name: "TimelineItem", props: timelineItem, description: "One event: time as written (date or clock), title, optional detail.", component: () => null });
+/** An icon per kind of event; a tone's state icon wins over it, and an unknown kind keeps the plain mark. */
+const KIND_ICON: Record<string, [LucideIcon, string]> = {
+  release: [Rocket, "Release"],
+  launch: [Rocket, "Launch"],
+  deploy: [Upload, "Deploy"],
+  incident: [Siren, "Incident"],
+  outage: [Siren, "Outage"],
+  meeting: [Users, "Meeting"],
+  decision: [Gavel, "Decision"],
+  milestone: [Flag, "Milestone"],
+  bug: [Bug, "Bug"],
+  fix: [Wrench, "Fix"],
+  note: [StickyNote, "Note"],
+};
+
+const TimelineItem = defineComponent({
+  name: "TimelineItem",
+  props: timelineItem,
+  description: "One event: time as written (date or clock), title, detail. kind (release, deploy, incident, meeting, decision, milestone, bug, fix) adds an icon; era groups a run of events.",
+  component: () => null,
+});
 
 const Timeline = defineComponent({
   name: "Timeline",
   props: z.object({ items: z.array(TimelineItem.ref) }),
-  description: "Dated events in order down a rail: incidents, histories, changelogs. tone only for real state (good, warn, bad).",
+  description: "Dated events in order down a rail, on both sides when wide: incidents, histories, changelogs. tone only for real state (good, warn, bad).",
   component: ({ props }) => {
     const items = rows<z.infer<typeof timelineItem>>(props.items);
     if (items.length === 0) return <EmptyState title="No events yet" hint="Add TimelineItem(time, title) entries." />;
+    const eraOf = (i: number) => items[i]?.era?.trim() || undefined;
     return (
       <ol className="bbui bbui-planning-timeline">
         {items.map((it, i) => {
-          const mark = it.tone ? TONE_ICON[it.tone] : undefined;
+          const mark = (it.tone ? TONE_ICON[it.tone] : undefined) ?? (it.kind ? KIND_ICON[it.kind.trim().toLowerCase()] : undefined);
           const Icon = mark?.[0];
+          const era = eraOf(i);
+          const starts = era !== undefined && era !== eraOf(i - 1);
           return (
-            <li key={i} className="bbui-planning-event" style={toneVar(it.tone)}>
+            <li
+              key={i}
+              className="bbui-planning-event"
+              style={toneVar(it.tone)}
+              data-side={i % 2 ? "right" : "left"}
+              data-era={era !== undefined || undefined}
+              data-era-start={starts || undefined}
+              data-era-end={(era !== undefined && era !== eraOf(i + 1)) || undefined}
+            >
+              {starts ? <span className="bbui-label bbui-planning-era">{era}</span> : null}
               <span className={cx("bbui-planning-mark", Icon && "bbui-planning-mark-icon", it.tone === "accent" && "bbui-planning-mark-accent")}>
                 {Icon ? <Icon size={14} strokeWidth={1.75} role="img" aria-label={mark![1]} /> : null}
               </span>
@@ -173,13 +233,70 @@ const roadmapItem = z.object({
   lane: z.string().optional(),
   status: roadmapStatus.optional(),
   milestone: z.boolean().optional(),
+  progress: z.number().optional(),
+  after: z.string().optional(),
 });
 const RoadmapItem = defineComponent({
   name: "RoadmapItem",
   props: roadmapItem,
-  description: "A dated bar (start/end yyyy-mm-dd) in a lane; milestone: true draws a diamond at start.",
+  description: "A dated bar (start/end yyyy-mm-dd) in a lane; milestone: true draws a diamond at start. progress 0-100 fills the bar; after names the item it depends on.",
   component: () => null,
 });
+const ROADMAP_FLAG: Partial<Record<z.infer<typeof roadmapStatus>, [LucideIcon, Tone]>> = { "at-risk": [TriangleAlert, "warn"], blocked: [Ban, "bad"] };
+
+/** Offset of `el` inside `host` from layout boxes, so a running scale-in never skews the measure. */
+function offsetIn(el: HTMLElement, host: HTMLElement) {
+  let x = 0;
+  let y = 0;
+  for (let at: HTMLElement | null = el; at && at !== host; at = at.offsetParent as HTMLElement | null) {
+    x += at.offsetLeft;
+    y += at.offsetTop;
+  }
+  return { left: x, right: x + el.offsetWidth, cy: y + el.offsetHeight / 2 };
+}
+
+/** Dependency arrows over the roadmap: measured from the drawn marks (data-mark), redrawn when the block resizes. */
+function RoadmapArrows({ links }: { links: [from: number, to: number][] }) {
+  const ref = useRef<SVGSVGElement>(null);
+  const [paths, setPaths] = useState<{ line: string; head: string }[]>([]);
+  const linkKey = links.join(";");
+  useLayoutEffect(() => {
+    const host = ref.current?.parentElement;
+    if (!host) return;
+    const measure = () => {
+      const mark = (i: number) => {
+        const el = host.querySelector<HTMLElement>(`[data-mark="${i}"]`);
+        if (!el) return null;
+        // An arrow leaving a flagged bar starts past its flag icon.
+        const flag = host.querySelector<HTMLElement>(`[data-flag="${i}"]`);
+        const box = offsetIn(el, host);
+        return flag ? { ...box, right: offsetIn(flag, host).right } : box;
+      };
+      const next = links.flatMap(([from, to]) => {
+        const a = mark(from);
+        const b = mark(to);
+        return a && b ? [elbow({ x: a.right + 2, y: a.cy }, { x: b.left - 2, y: b.cy })] : [];
+      });
+      setPaths((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(host);
+    return () => observer.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- linkKey is the content of links
+  }, [linkKey]);
+  return (
+    <svg ref={ref} className="bbui-planning-links bbui-enter" aria-hidden="true">
+      {paths.map((p, i) => (
+        <g key={i}>
+          <path className="bbui-planning-link" d={p.line} />
+          <path className="bbui-planning-link-head" d={p.head} />
+        </g>
+      ))}
+    </svg>
+  );
+}
 
 /** Axis ticks: Mondays for short spans, month starts (thinned to about 6) for long ones. */
 function ticks(from: number, to: number): number[] {
@@ -201,7 +318,7 @@ function ticks(from: number, to: number): number[] {
 const Roadmap = defineComponent({
   name: "Roadmap",
   props: z.object({ items: z.array(RoadmapItem.ref) }),
-  description: "Gantt of dated work by lane over a date axis, with a today line. status words the bar; milestone items are diamonds.",
+  description: "Gantt of dated work by lane over a date axis, with a today line. Each lane has its own colour; status is worded, risks flagged; milestones are diamonds; after draws arrows.",
   component: ({ props }) => {
     const streaming = useStreaming();
     const items = rows<z.infer<typeof roadmapItem>>(props.items)
@@ -210,7 +327,8 @@ const Roadmap = defineComponent({
         const end = it.milestone ? start : (dayOf(it.end) ?? start);
         return start === null || end === null ? null : { ...it, start, end: Math.max(start, end) };
       })
-      .filter((it) => it !== null);
+      .filter((it) => it !== null)
+      .map((it, id) => ({ ...it, id }));
     if (items.length === 0) return <EmptyState title="No dated work yet" hint="Add RoadmapItem(title, start, end) with yyyy-mm-dd dates." />;
     const from = Math.min(...items.map((i) => i.start)) - 1;
     const to = Math.max(...items.map((i) => i.end)) + 2;
@@ -219,6 +337,13 @@ const Roadmap = defineComponent({
     const now = today();
     const lanes = ordered(items.map((i) => i.lane ?? ""));
     const label = `Roadmap from ${shortDate(from + 1)} to ${shortDate(to - 2)}, ${items.length} items in ${lanes.length} lane${lanes.length === 1 ? "" : "s"}`;
+    // Dependencies by title; a missing or self target draws nothing.
+    const byTitle = new Map(items.map((it) => [key(it.title ?? ""), it]));
+    const dependsOn = (it: (typeof items)[number]) => {
+      const target = it.after ? byTitle.get(key(it.after)) : undefined;
+      return target && target !== it ? target : undefined;
+    };
+    const links = items.flatMap((it): [number, number][] => (dependsOn(it) ? [[dependsOn(it)!.id, it.id]] : []));
     return (
       <figure className="bbui bbui-planning-gantt" aria-label={label}>
         <div className="bbui-planning-axis" aria-hidden>
@@ -231,30 +356,52 @@ const Roadmap = defineComponent({
             ))}
           </span>
         </div>
-        {lanes.map((lane) => (
-          <div key={lane} role="group" aria-label={lane || undefined}>
-            {lane ? <div className="bbui-planning-lane bbui-head">{lane}</div> : null}
+        {lanes.map((lane, l) => (
+          <div key={lane} role="group" aria-label={lane || undefined} className={cx("bbui-planning-lanes", cat(l))}>
+            {lane ? (
+              <div className="bbui-planning-lane bbui-head">
+                <span className="bbui-planning-swatch" aria-hidden="true" />
+                {lane}
+              </div>
+            ) : null}
             {items
               .filter((i) => (i.lane ?? "") === lane)
-              .map((it, n) => {
+              .map((it) => {
                 const status = it.status ?? "planned";
+                const progress = num(it.progress) === undefined || status === "done" ? undefined : Math.min(100, Math.max(0, it.progress!));
+                const flag = ROADMAP_FLAG[status];
+                const FlagIcon = flag?.[0];
+                const words = [
+                  it.milestone ? `Milestone, ${shortDate(it.start)}` : `${shortDate(it.start)} to ${shortDate(it.end)}, ${humanize(status)}`,
+                  progress !== undefined && !it.milestone ? `${fmt(progress, { decimals: 0 })}% done` : "",
+                  it.after ? `after ${dependsOn(it)?.title ?? it.after}` : "",
+                ];
                 return (
-                  <div key={n} className="bbui-planning-row">
+                  <div key={it.id} className="bbui-planning-row">
                     <span className="bbui-planning-what">
                       <span>{it.title}</span>
-                      <span className="bbui-label">
-                        {it.milestone ? `Milestone, ${shortDate(it.start)}` : `${shortDate(it.start)} to ${shortDate(it.end)}, ${humanize(status)}`}
-                      </span>
+                      <span className="bbui-label">{words.filter(Boolean).join(", ")}</span>
                     </span>
                     <span className="bbui-planning-track" aria-hidden>
                       {streaming ? null : it.milestone ? (
-                        <span className="bbui-planning-diamond" style={{ "--at": at(it.start + 0.5) } as CSSProperties} />
+                        <span className="bbui-planning-diamond bbui-enter" data-mark={it.id} style={{ "--at": at(it.start + 0.5) } as CSSProperties} />
                       ) : (
-                        <span
-                          className="bbui-planning-span"
-                          data-status={status}
-                          style={{ "--at": at(it.start), "--len": (it.end - it.start + 1) / span } as CSSProperties}
-                        />
+                        <>
+                          <span
+                            className="bbui-planning-span bbui-enter"
+                            data-mark={it.id}
+                            data-status={status}
+                            data-progress={progress !== undefined || undefined}
+                            style={{ "--at": at(it.start), "--len": (it.end - it.start + 1) / span } as CSSProperties}
+                          >
+                            {progress !== undefined ? <span className="bbui-planning-fill" style={{ "--p": progress / 100 } as CSSProperties} /> : null}
+                          </span>
+                          {FlagIcon ? (
+                            <span className="bbui-planning-flag" data-flag={it.id} style={{ ...toneVar(flag![1]), "--at": at(it.end + 1) } as CSSProperties}>
+                              <FlagIcon size={12} strokeWidth={2} />
+                            </span>
+                          ) : null}
+                        </>
                       )}
                     </span>
                   </div>
@@ -262,6 +409,7 @@ const Roadmap = defineComponent({
               })}
           </div>
         ))}
+        {streaming || links.length === 0 ? null : <RoadmapArrows links={links} />}
         {!streaming && now > from && now < to ? (
           <span className="bbui-planning-today" style={{ "--at": at(now + 0.5) } as CSSProperties}>
             <span className="bbui-label">Today</span>
@@ -286,22 +434,26 @@ const key = (s: string) => s.toLowerCase().replace(/[\s_-]+/g, " ").trim();
 
 const Board = defineComponent({
   name: "Board",
-  props: z.object({ items: z.array(BoardItem.ref), columns: z.array(z.string()).optional() }),
-  description: "Kanban board: one column per status with counts. columns sets the order (default: statuses in order of first use).",
+  props: z.object({ items: z.array(BoardItem.ref), columns: z.array(z.string()).optional(), limits: z.array(z.number()).optional() }),
+  description: "Kanban board: one column per status with counts. columns sets the order (default: statuses in order of first use); limits = WIP limit per column, same order.",
   component: ({ props }) => {
     const items = rows<z.infer<typeof boardItem>>(props.items).filter((i) => i.title);
+    const limits = Array.isArray(props.limits) ? props.limits : [];
     const columns = ordered([...strings(props.columns), ...items.map((i) => i.status ?? "")].map(key)).filter(Boolean);
     const named = new Map([...strings(props.columns), ...items.map((i) => i.status ?? "")].reverse().map((s) => [key(s), s]));
     if (items.length === 0) return <EmptyState title="The board is empty" hint="Add BoardItem(title, status) cards." />;
     return (
       <div className="bbui bbui-planning-board" role="list" aria-label="Board" tabIndex={0}>
-        {columns.map((col) => {
+        {columns.map((col, ci) => {
           const cards = items.filter((i) => key(i.status ?? "") === col);
+          const limit = num(limits[ci]);
+          const over = limit !== undefined && cards.length > limit;
+          const count = limit === undefined ? `${cards.length}` : `${cards.length} of ${limit}${over ? ", over limit" : ""}`;
           return (
-            <section key={col} role="listitem" className="bbui-planning-column" aria-label={`${humanize(named.get(col) ?? col)}, ${cards.length}`}>
-              <h3 className="bbui-planning-colhead">
+            <section key={col} role="listitem" className="bbui-planning-column" aria-label={`${humanize(named.get(col) ?? col)}, ${count}`}>
+              <h3 className={cx("bbui-planning-colhead", cat(ci))}>
                 <span className="bbui-head">{humanize(named.get(col) ?? col)}</span>
-                <span className="bbui-label">{cards.length}</span>
+                {over ? <State icon={TriangleAlert} tone="warn">{count}</State> : <span className="bbui-label">{count}</span>}
               </h3>
               {cards.length === 0 ? <p className="bbui-label bbui-planning-none">Nothing here</p> : null}
               <ul className="bbui-planning-cards">
@@ -311,7 +463,12 @@ const Board = defineComponent({
                     {c.detail ? <span className="bbui-label">{c.detail}</span> : null}
                     {c.owner || strings(c.tags).length ? (
                       <span className="bbui-planning-meta">
-                        {c.owner ? <span className="bbui-label">{c.owner}</span> : null}
+                        {c.owner ? (
+                          <span className="bbui-planning-person">
+                            <Avatar name={c.owner} />
+                            <span className="bbui-label">{c.owner}</span>
+                          </span>
+                        ) : null}
                         {strings(c.tags).map((t) => <span key={t} className="bbui-planning-tag">{t}</span>)}
                       </span>
                     ) : null}
@@ -342,13 +499,30 @@ const statusItem = z.object({
   owner: z.string().optional(),
   due: z.string().optional(),
   note: z.string().optional(),
+  trend: z.array(z.number()).optional(),
 });
-const StatusItem = defineComponent({ name: "StatusItem", props: statusItem, description: "One workstream: progress 0-100, due yyyy-mm-dd.", component: () => null });
+const StatusItem = defineComponent({
+  name: "StatusItem",
+  props: statusItem,
+  description: "One workstream: progress 0-100, due yyyy-mm-dd, trend = recent values (e.g. weekly progress) drawn as a sparkline.",
+  component: () => null,
+});
+
+/** A small trend line in the row's health colour; its words are the aria-label. */
+function Spark({ values, name }: { values: number[]; name: string }) {
+  const d = sparkPath(values, 64, 20);
+  if (!d) return null;
+  return (
+    <svg className="bbui-planning-spark" width="64" height="20" viewBox="0 0 64 20" role="img" aria-label={`${name} trend, ${values.length} values from ${fmt(values[0]!)} to ${fmt(values[values.length - 1]!)}`}>
+      <path className="bbui-enter" d={d} pathLength={1} />
+    </svg>
+  );
+}
 
 const Status = defineComponent({
   name: "Status",
   props: z.object({ items: z.array(StatusItem.ref) }),
-  description: "Workstream health rows: worded status, progress, owner, due and a note. For project or release check-ins.",
+  description: "Workstream health rows: worded status on a coloured edge, progress, owner, due, a note and an optional trend sparkline. For project or release check-ins.",
   component: ({ props }) => {
     const items = rows<z.infer<typeof statusItem>>(props.items).filter((i) => i.name);
     if (items.length === 0) return <EmptyState title="No workstreams yet" hint="Add StatusItem(name, status) rows." />;
@@ -366,8 +540,9 @@ const Status = defineComponent({
             const progress = num(it.progress);
             const meta = [it.owner, it.due ? `due ${dateText(it.due)}` : ""].filter(Boolean).join(", ");
             return (
-              <li key={i} className="bbui-planning-stream">
+              <li key={i} className="bbui-planning-stream" style={toneVar(t)}>
                 <span className="bbui-head">{it.name}</span>
+                <Spark values={numbers(it.trend)} name={it.name!} />
                 <State icon={icon} tone={t}>{word}</State>
                 {progress !== undefined ? (
                   <span className="bbui-planning-progress">
@@ -384,7 +559,12 @@ const Status = defineComponent({
                     <span className="bbui-label">{fmt(progress, { decimals: 0 })}%</span>
                   </span>
                 ) : null}
-                {meta ? <span className="bbui-label bbui-planning-who">{meta}</span> : null}
+                {meta ? (
+                  <span className="bbui-label bbui-planning-who">
+                    {it.owner ? <Avatar name={it.owner} /> : null}
+                    {meta}
+                  </span>
+                ) : null}
                 {it.note ? <p className="bbui-planning-note">{it.note}</p> : null}
               </li>
             );
@@ -497,6 +677,23 @@ function DecisionView({ options, criteria, initial }: { options: z.infer<typeof 
   const weights = criteria.map((_, i) => tuned?.[i] ?? initial[i] ?? 3);
   const order = rank(options, weights);
   const leader = options[order[0]!]!;
+  // FLIP: after a re-rank, rows that changed place slide from where they were. offsetTop ignores page scroll.
+  const rowEls = useRef(new Map<string, HTMLTableRowElement>());
+  const last = useRef<{ names: string[]; tops: Map<string, number> } | null>(null);
+  const names = order.map((i) => options[i]!.name);
+  // The badge enters with the block; once the user's weights hand the lead to another row it pops there instead.
+  const lead = useRef({ name: leader.name, changed: false });
+  if (lead.current.name !== leader.name) lead.current = { name: leader.name, changed: !streaming };
+  useLayoutEffect(() => {
+    const tops = new Map([...rowEls.current].map(([name, el]) => [name, el.offsetTop]));
+    const prev = last.current;
+    last.current = { names, tops };
+    if (!prev || streaming || reduced()) return;
+    for (const name of moved(prev.names, names)) {
+      const dy = (prev.tops.get(name) ?? NaN) - (tops.get(name) ?? NaN);
+      if (dy) rowEls.current.get(name)?.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 280, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
+    }
+  });
   const setWeight = (i: number, w: number) => setTuned(weights.map((old, j) => (j === i ? Math.min(MAX_WEIGHT, Math.max(0, w)) : old)));
   return (
     <section className="bbui bbui-planning-decision" aria-label="Decision">
@@ -529,10 +726,19 @@ function DecisionView({ options, criteria, initial }: { options: z.infer<typeof 
               const o = options[oi]!;
               const score = weightedScore(o.scores, weights);
               return (
-                <tr key={o.name} className={cx(r === 0 && "bbui-planning-lead")}>
+                <tr
+                  key={o.name}
+                  className={cx(r === 0 && "bbui-planning-lead")}
+                  ref={(el) => void (el ? rowEls.current.set(o.name, el) : rowEls.current.delete(o.name))}
+                >
                   <th scope="row">
                     {o.name}
-                    {r === 0 ? <span className="bbui-label"> leading</span> : null}
+                    {r === 0 ? (
+                      <span className={cx("bbui-planning-badge", lead.current.changed ? "bbui-planning-pop" : "bbui-enter")}>
+                        <Trophy size={12} strokeWidth={1.75} aria-hidden />
+                        Leading
+                      </span>
+                    ) : null}
                   </th>
                   {criteria.map((c, i) => <td key={c} className="bbui-planning-numcol">{num(o.scores[i]) ?? "-"}</td>)}
                   <td className="bbui-planning-numcol">
@@ -575,6 +781,7 @@ function DecisionView({ options, criteria, initial }: { options: z.infer<typeof 
           Go with {leader.name}
         </Button>
         {sent ? <span className="bbui-label" role="status">Sent</span> : null}
+        <span className="bbui-sr" aria-live="polite">{streaming ? "" : `${leader.name} leads`}</span>
       </div>
     </section>
   );
@@ -679,6 +886,12 @@ function ChoiceView({ options, question, other }: { options: z.infer<typeof choi
               <div className="bbui-planning-meta">
                 <h3 className="bbui-head">{o.title}</h3>
                 {o.recommended ? <span className="bbui-planning-choice-tag" data-tone="accent">Recommended</span> : null}
+                {picked === o.title ? (
+                  <span className="bbui-planning-badge bbui-planning-pop" data-tone="good">
+                    <CircleCheck size={12} strokeWidth={1.75} aria-hidden />
+                    Chosen
+                  </span>
+                ) : null}
               </div>
               {strings(o.tags).length ? (
                 <div className="bbui-planning-meta">
@@ -755,10 +968,83 @@ const Choice = defineComponent({
 const estimateTask = z.object({ title: z.string(), low: z.number(), high: z.number(), likely: z.number().optional() });
 const EstimateTask = defineComponent({ name: "EstimateTask", props: estimateTask, description: "One task: low, high and optional most likely.", component: () => null });
 
+/**
+ * The total as a probability curve (normal, the same model as the P50/P90 figures): shaded up to P90, both marked
+ * and labelled on opposite sides of their lines, and a readout of the odds of finishing by any point under the pointer.
+ */
+function EstimateCurve({ mean, sd, lo, hi, unit }: { mean: number; sd: number; lo: number; hi: number; unit?: string }) {
+  const [ref, width] = useWidth(560);
+  const p90 = mean + Z90 * sd;
+  const from = Math.max(lo, mean - 3.5 * sd);
+  // Very skewed tasks can put P90 past the sum of highs (the normal model); keep it and its label on the chart.
+  const to = Math.max(Math.min(hi, mean + 3.5 * sd), p90 + 1.5 * sd);
+  const points = normalShape(mean, sd, from, to);
+  if (points.length === 0) return null;
+  const [TOP, BASE, H] = [22, 70, 88];
+  const x = (v: number) => ((v - from) / (to - from)) * width;
+  const y = (share: number) => BASE - share * (BASE - TOP);
+  const line = points.map(([v, p], i) => `${i ? "L" : "M"}${x(v).toFixed(1)} ${y(p).toFixed(1)}`).join("");
+  const under = points.filter(([v]) => v <= p90);
+  const height90 = Math.exp(-(Z90 * Z90) / 2);
+  const shade = `M${x(from).toFixed(1)} ${BASE}${under.map(([v, p]) => `L${x(v).toFixed(1)} ${y(p).toFixed(1)}`).join("")}L${x(p90).toFixed(1)} ${y(height90).toFixed(1)}L${x(p90).toFixed(1)} ${BASE}Z`;
+  const text = (v: number) => fmt(v, { decimals: 1, unit });
+  const slices = 32;
+  return (
+    <Chart className="bbui-planning-curve">
+      <div ref={ref}>
+        <svg width={width} height={H} role="img" aria-label={`Chance of finishing the total by a given amount: P50 ${text(mean)}, P90 ${text(p90)}`}>
+          {axisTicks(from, to, 4).values.filter((v) => v >= from && v <= to).map((v) => (
+            <text key={v} className="bbui-planning-curve-tick" x={Math.min(width - 12, Math.max(12, x(v)))} y={H - 2} textAnchor="middle">{fmt(v)}</text>
+          ))}
+          <line className="bbui-planning-curve-base" x1={0} x2={width} y1={BASE + 0.5} y2={BASE + 0.5} />
+          <path className="bbui-planning-curve-shade bbui-enter" d={shade} />
+          <path className="bbui-planning-curve-line bbui-enter" d={line} pathLength={1} />
+          <line className="bbui-planning-curve-mark" x1={x(mean)} x2={x(mean)} y1={TOP - 6} y2={BASE} />
+          <line className="bbui-planning-curve-mark" x1={x(p90)} x2={x(p90)} y1={TOP - 6} y2={BASE} />
+          <text className="bbui-planning-curve-label" x={x(mean) - 5} y={TOP - 10} textAnchor="end">P50 {text(mean)}</text>
+          <text className="bbui-planning-curve-label" x={x(p90) + 5} y={TOP - 10} textAnchor="start">P90 {text(p90)}</text>
+          {Array.from({ length: slices }, (_, i) => {
+            const v = from + ((to - from) * (i + 0.5)) / slices;
+            return (
+              <rect
+                key={i}
+                className="bbui-planning-curve-hit"
+                x={(width * i) / slices}
+                width={width / slices}
+                y={0}
+                height={BASE}
+                data-tip={`Done by ${text(v)}: ${fmt(normalCdf((v - mean) / sd) * 100, { decimals: 0 })}% likely`}
+              />
+            );
+          })}
+        </svg>
+      </div>
+    </Chart>
+  );
+}
+
+/** One task's PERT curve on the shared scale, its mean marked. */
+function TaskCurve({ low, high, likely, mean, top, label }: { low: number; high: number; likely?: number; mean: number; top: number; label: string }) {
+  const X = (v: number) => ((Math.max(0, v) / top) * 100).toFixed(2);
+  const shape = pertShape(low, high, likely, 24);
+  const ridge = shape.map(([v, p], i) => `${i ? "L" : "M"}${X(v)} ${(15 - p * 13).toFixed(2)}`).join("");
+  return (
+    <svg className="bbui-planning-range" width="100%" height="16" viewBox="0 0 100 16" preserveAspectRatio="none" role="img" aria-label={label}>
+      {shape.length ? (
+        <>
+          <path className="bbui-planning-range-band bbui-enter" d={`${ridge}Z`} />
+          <path className="bbui-planning-range-ridge" d={ridge} vectorEffect="non-scaling-stroke" />
+        </>
+      ) : null}
+      <line className="bbui-planning-range-mark" x1={X(mean)} x2={X(mean)} y1={0} y2={16} vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
 const Estimate = defineComponent({
   name: "Estimate",
   props: z.object({ tasks: z.array(EstimateTask.ref), unit: z.string().optional() }),
-  description: "Three-point estimates: a range bar and PERT mean per task, total P50 and P90. unit as written, e.g. h, d, points.",
+  description: "Three-point estimates: the total as a probability curve with P50 and P90 marked, and a PERT curve and mean per task. unit as written, e.g. h, d, points.",
   component: ({ props }) => {
     const streaming = useStreaming();
     const tasks = rows<z.infer<typeof estimateTask>>(props.tasks)
@@ -768,7 +1054,6 @@ const Estimate = defineComponent({
     const unit = props.unit || undefined;
     const total = totals(tasks);
     const top = Math.max(...tasks.map((t) => t.high)) || 1;
-    const pct = (v: number) => `${(Math.max(0, v) / top) * 100}%`;
     return (
       <section className="bbui bbui-planning-estimate" aria-label="Estimate">
         <dl className="bbui-planning-figures">
@@ -787,6 +1072,9 @@ const Estimate = defineComponent({
             </dd>
           </div>
         </dl>
+        {streaming ? null : (
+          <EstimateCurve mean={total.p50} sd={total.sd} lo={tasks.reduce((s, t) => s + t.low, 0)} hi={tasks.reduce((s, t) => s + t.high, 0)} unit={unit} />
+        )}
         <ul className="bbui-planning-tasks">
           {tasks.map((t, i) => {
             const p = pert(t.low, t.high, t.likely);
@@ -797,22 +1085,22 @@ const Estimate = defineComponent({
                 <span className="bbui-label bbui-planning-numcol">
                   {fmt(t.low)} to {fmt(t.high, { unit })}, mean {fmt(p.mean, { decimals: 1 })}
                 </span>
-                {streaming ? null : <svg
-                  className="bbui-planning-range"
-                  width="100%"
-                  height="12"
-                  role="img"
-                  aria-label={`${t.title}: low ${fmt(t.low)}, likely ${fmt(likely)}, high ${fmt(t.high, { unit })}`}
-                >
-                  <rect className="bbui-planning-range-band" x={pct(t.low)} width={pct(Math.max(t.high - t.low, top * 0.005))} y="3" height="6" rx="2" />
-                  <rect className="bbui-planning-range-mark" x={pct(likely)} width="2" y="0" height="12" />
-                </svg>}
+                {streaming ? null : (
+                  <TaskCurve
+                    low={t.low}
+                    high={t.high}
+                    likely={t.likely}
+                    mean={p.mean}
+                    top={top}
+                    label={`${t.title}: low ${fmt(t.low)}, likely ${fmt(likely)}, high ${fmt(t.high, { unit })}, mean ${fmt(p.mean, { decimals: 1 })}`}
+                  />
+                )}
               </li>
             );
           })}
         </ul>
         <p className="bbui-label">
-          PERT mean per task; P50 and P90 assume the tasks are independent. A task without a likely value uses the middle of its range.
+          PERT mean per task (the tick); P50 and P90 assume the tasks are independent. A task without a likely value uses the middle of its range.
         </p>
       </section>
     );
@@ -905,6 +1193,112 @@ const Acceptance = defineComponent({
   },
 });
 
+// ---------------------------------------------------------------- Milestones
+
+// The path between stones: stones sit on two alternating levels (a, b) and each <li> draws an S-curve from its stone to
+// the next, stretched to fit. Across in a row (rail 56px tall) when wide; down a column (rail 56px wide) when narrow.
+const LEVEL = { a: 18, b: 38 };
+const MANY_STONES = 6;
+
+function StonePath({ from, to, done }: { from: number; to: number; done: boolean }) {
+  return (
+    <>
+      <svg className="bbui-planning-path bbui-planning-path-h bbui-enter" data-done={done || undefined} viewBox="0 0 100 56" preserveAspectRatio="none" aria-hidden="true">
+        <path d={`M0 ${from}C50 ${from} 50 ${to} 100 ${to}`} vectorEffect="non-scaling-stroke" />
+      </svg>
+      <svg className="bbui-planning-path bbui-planning-path-v bbui-enter" data-done={done || undefined} viewBox="0 0 56 100" preserveAspectRatio="none" aria-hidden="true">
+        <path d={`M${from} 0C${from} 50 ${to} 50 ${to} 100`} vectorEffect="non-scaling-stroke" />
+      </svg>
+    </>
+  );
+}
+
+const Milestones = defineComponent({
+  name: "Milestones",
+  props: z.object({
+    stones: z.array(z.object({ title: z.string(), date: z.string().optional(), note: z.string().optional() })),
+    current: z.number(),
+  }),
+  description:
+    "A journey as stepping stones on a curving path: done ones checked, the current one marked You are here, the rest outlined. current: 0-based index; the number of stones means all done.",
+  component: ({ props }) => {
+    const stones = objects(props.stones)
+      .map((o) => ({ title: str(o.title) ?? "", date: str(o.date), note: str(o.note) }))
+      .filter((s) => s.title);
+    if (stones.length === 0) return <EmptyState title="No milestones yet" hint='Add stones, e.g. Milestones([{title: "Kickoff"}, {title: "Beta"}], 1).' />;
+    const current = num(props.current) ?? -1;
+    const reached = Math.max(0, Math.min(stones.length, Math.floor(current) + 1));
+    return (
+      <div className="bbui bbui-planning-milestones">
+        <ol className="bbui-planning-journey" data-many={stones.length > MANY_STONES || undefined} aria-label={`Milestones, ${reached} of ${stones.length} reached`}>
+          {stones.map((s, i) => {
+            const state = stoneState(i, current);
+            const side = i % 2 ? "b" : "a";
+            return (
+              <li key={i} className="bbui-planning-stone" data-state={state} data-side={side} aria-current={state === "current" ? "step" : undefined} style={{ "--i": Math.min(i, MANY_STONES) } as CSSProperties}>
+                <span className="bbui-planning-rail" aria-hidden="true">
+                  {i < stones.length - 1 ? <StonePath from={LEVEL[side]} to={LEVEL[side === "a" ? "b" : "a"]} done={i + 1 <= current} /> : null}
+                  <span className="bbui-planning-dot bbui-enter">{state === "done" ? <Check size={14} strokeWidth={2.25} /> : i + 1}</span>
+                </span>
+                <span className="bbui-planning-stone-text">
+                  {state === "current" ? <span className="bbui-planning-here">You are here</span> : <span className="bbui-sr">{state === "done" ? "Done: " : "Upcoming: "}</span>}
+                  <span className="bbui-head">{s.title}</span>
+                  {s.date ? <span className="bbui-label">{dateText(s.date)}</span> : null}
+                  {s.note ? <span className="bbui-label">{s.note}</span> : null}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    );
+  },
+});
+
+// ---------------------------------------------------------------- People
+
+const PRESENCE: Record<string, [LucideIcon, Tone, string]> = {
+  online: [Circle, "good", "Online"],
+  away: [Moon, "warn", "Away"],
+  busy: [CircleMinus, "bad", "Busy"],
+  off: [CircleDashed, "neutral", "Off"],
+  offline: [CircleDashed, "neutral", "Offline"],
+};
+
+const People = defineComponent({
+  name: "People",
+  props: z.object({
+    people: z.array(z.object({ name: z.string(), role: z.string().optional(), state: z.string().optional() })),
+    layout: z.enum(["list", "grid"]).optional(),
+  }),
+  description: 'People with initials avatars, role and state: online, away, busy, off, or short free text like "Reviewing". layout: list (compact, default) or grid.',
+  component: ({ props }) => {
+    const people = objects(props.people)
+      .map((o) => ({ name: str(o.name) ?? "", role: str(o.role), state: str(o.state) }))
+      .filter((p) => p.name);
+    if (people.length === 0) return <EmptyState title="No people yet" hint='Add people, e.g. People([{name: "Marta Rossi", role: "Design lead", state: "online"}]).' />;
+    const grid = props.layout === "grid";
+    return (
+      <ul className="bbui bbui-planning-people" data-layout={grid ? "grid" : "list"} aria-label="People">
+        {people.map((p, i) => {
+          const presence = p.state?.toLowerCase();
+          const known = presence ? PRESENCE[presence] : undefined;
+          return (
+            <li key={i} className="bbui-planning-member" data-presence={known ? presence : undefined}>
+              <Avatar name={p.name} size={grid ? "l" : "m"} />
+              <span className="bbui-planning-member-text">
+                <span className="bbui-head">{p.name}</span>
+                {p.role ? <span className="bbui-label">{p.role}</span> : null}
+              </span>
+              {known ? <State icon={known[0]} tone={known[1]}>{known[2]}</State> : p.state ? <span className="bbui-label bbui-planning-member-state">{p.state}</span> : null}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  },
+});
+
 // ---------------------------------------------------------------- Group
 
 const examples: Record<string, string> = {
@@ -982,6 +1376,12 @@ c = Choice([
   ChoiceOption("B · Thread in Space", ["A bb thread in 3D; the camera dives through real blocks", "Lands on the line Replies you can click"], "launch-film/directions/b.png", ["120 BPM", "20 s"]),
   ChoiceOption("C · Slot Wall", ["Rows of blocks spin and stop on every beat", "The jumpiest of the three"], "launch-film/directions/c.png", ["132 BPM", "20 s"])
 ], "Which direction should the launch film take?", "Mix two, or describe your own")`,
+  Milestones: `root = Stack([header, m])
+header = CardHeader("Road to launch", "Where the mobile app stands")
+m = Milestones([{title: "Kickoff", date: "2027-01-11"}, {title: "Design sign-off", date: "2027-02-05"}, {title: "Private beta", date: "2027-03-01", note: "200 invited testers"}, {title: "Public beta", date: "2027-04-12"}, {title: "Launch", date: "2027-05-03"}], 2)`,
+  People: `root = Stack([header, p])
+header = CardHeader("Release crew", "Who is around today")
+p = People([{name: "Marta Rossi", role: "Design lead", state: "online"}, {name: "Jon Park", role: "Mobile", state: "busy"}, {name: "Ana Lima", role: "QA", state: "Reviewing"}, {name: "Dev Patel", role: "Backend", state: "away"}, {name: "Yuki Tanaka", role: "Support", state: "off"}])`,
   Acceptance: `root = Stack([a])
 a = Acceptance([
   AcceptanceCriterion("Example renders with no errors", null, "Chromium at 1300px and 393px", "shots/gate-light.png", ["passed", "passed"]),
@@ -1004,7 +1404,7 @@ export const planningGroup: ExtraGroup = {
   ],
   components: [
     Timeline, TimelineItem, Calendar, CalendarEvent, Roadmap, RoadmapItem, Board, BoardItem, Status, StatusItem,
-    Plan, PlanStep, Decision, DecisionOption, Choice, ChoiceOption, Estimate, EstimateTask, Acceptance, AcceptanceCriterion,
+    Plan, PlanStep, Decision, DecisionOption, Choice, ChoiceOption, Estimate, EstimateTask, Acceptance, AcceptanceCriterion, Milestones, People,
   ],
   examples,
 };

@@ -1,9 +1,10 @@
 // Shared pieces every component group uses: the loading, empty and error
 // states, the button, number formatting and sending a message to the agent.
 // Styles and tokens are in kit.css (see DESIGN.md); CSS is loaded by styles.css, never imported here.
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useEffect, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
 import { useIsStreaming, useTriggerAction } from "@openuidev/react-lang";
 import type { Loaded } from "../data";
+import { useMotion } from "../motion";
 
 export function cx(...names: (string | false | null | undefined)[]): string {
   return names.filter(Boolean).join(" ");
@@ -94,6 +95,45 @@ export function useAsk(): (text: string) => void {
 /** True while the reply is still streaming: hold interactions and chart drawing until it ends. */
 export const useStreaming = useIsStreaming;
 
+/**
+ * Draw-in for marks: `hold` while a watched block streams (show a skeleton), then `animate` once. The fence holds
+ * CSS entrances until the block is on screen (app.css); a block from history draws its final state at once.
+ */
+export function useDrawIn(): { hold: boolean; animate: boolean } {
+  const motion = useMotion();
+  const streaming = useStreaming();
+  return { hold: streaming && motion !== "off", animate: motion !== "off" };
+}
+
+const COUNT_MS = 700;
+/** A figure that counts up once with the block's draw-in; the final text sizes the box, so nothing shifts. */
+export function Counting({ value, format, className }: { value: number; format: (n: number) => string; className?: string }) {
+  const motion = useMotion();
+  const [shown, setShown] = useState<number | null>(motion === "off" ? value : null);
+  useEffect(() => {
+    if (motion === "off") return setShown(value);
+    if (motion !== "run") return;
+    let start = 0;
+    let frame = requestAnimationFrame(function tick(now) {
+      start ||= now;
+      const t = Math.min(1, (now - start) / COUNT_MS);
+      setShown(value * (1 - (1 - t) ** 3));
+      if (t < 1) frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [motion, value]);
+  const final = format(value);
+  return (
+    <span className={cx("bbui-count", className)}>
+      <span className="bbui-sr">{final}</span>
+      <span className="bbui-count-stack" aria-hidden="true">
+        <span className="bbui-count-ghost">{final}</span>
+        <span>{shown === null ? "" : shown === value ? final : format(shown)}</span>
+      </span>
+    </span>
+  );
+}
+
 const formatters = new Map<string, Intl.NumberFormat>();
 /** Locale number formatting with tabular-friendly output; `compact` gives 12.4K. */
 export function fmt(value: number, { decimals, compact = false, unit }: { decimals?: number; compact?: boolean; unit?: string } = {}): string {
@@ -115,6 +155,24 @@ export function fmt(value: number, { decimals, compact = false, unit }: { decima
 
 /** Clamp to [min, max]. */
 export const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+/** The colour class for the i-th identity (a set, group, lane, series): c1..c8 in fixed order, never cycled; the 9th and up share grey. */
+export const cat = (i: number) => `bbui-cat${Number.isInteger(i) && i >= 0 && i < 8 ? i + 1 : 0}`;
+
+/** A ring that fills to `value` (0..1) once with the block's draw-in, then eases between values; children sit in the middle. */
+export function Ring({ value, size = 44, stroke = 4, tone = "accent", label, children }: { value: number; size?: number; stroke?: number; tone?: Tone; label?: string; children?: ReactNode }) {
+  const r = (size - stroke) / 2;
+  const fill = clamp(Number.isFinite(value) ? value : 0, 0, 1);
+  return (
+    <span className="bbui-ring" style={{ width: size, height: size, "--bbui-ring-tone": TONES[tone] } as CSSProperties} role="img" aria-label={label ?? `${Math.round(fill * 100)}%`}>
+      <svg width={size} height={size} aria-hidden="true">
+        <circle className="bbui-ring-track" cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} />
+        {fill > 0 ? <circle className="bbui-ring-bar" cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} pathLength={100} strokeDasharray={100} strokeDashoffset={100 - fill * 100} /> : null}
+      </svg>
+      {children !== undefined ? <span className="bbui-ring-mid" aria-hidden="true">{children}</span> : null}
+    </span>
+  );
+}
 
 /** Tone colours by meaning; never decorative. */
 export const TONES = {

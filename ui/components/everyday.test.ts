@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  amountText, applyRedline, changeCount, checklistSummary, cityName, clockText, dateText, dayShiftText, friendly, isWorking, isZone, localTime,
-  momentOf, offsetText, proposalText, redline, sameEverywhere, shiftTier, tierNames, tiersText, tokenize, workingRuns,
+  agoText, amountText, applyRedline, changeCount, checklistSummary, cityName, clockText, countdownParts, countdownPhase, dateText, dayShiftText, friendly,
+  instantOf, isWorking, isZone, localTime, momentOf, offsetText, podiumRanks, proposalText, quoteSize, redline, sameEverywhere, shiftTier, tickDelay,
+  tierHue, tierNames, tiersText, tokenize, workingRuns,
 } from "./everyday/logic";
 
 const DAY = 86_400_000;
@@ -174,4 +175,95 @@ test("friendly fractions and scaled amounts", () => {
   assert.equal(amountText("to taste", undefined, 2), "to taste");
   assert.equal(amountText("a handful", "", 3), "a handful");
   assert.equal(amountText(undefined, "pinch", 2), "pinch");
+});
+
+test("tierHue gives each of the first eight tiers its own fixed hue, then grey", () => {
+  const hues = Array.from({ length: 10 }, (_, r) => tierHue(r));
+  assert.deepEqual(hues.slice(0, 5), [7, 6, 1, 2, 0], "S to D: red, teal, amber, pink, accent");
+  assert.equal(new Set(hues.slice(0, 8)).size, 8);
+  assert.deepEqual(hues.slice(8), [-1, -1]);
+});
+
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+
+test("instantOf reads strict ISO: local without an offset, a bare date at local midnight, nothing half-written", () => {
+  assert.equal(instantOf("2027-03-14T09:30"), new Date(2027, 2, 14, 9, 30).getTime());
+  assert.equal(instantOf("2027-03-14"), new Date(2027, 2, 14).getTime());
+  assert.equal(instantOf("2027-03-14T09:30:15Z"), Date.UTC(2027, 2, 14, 9, 30, 15));
+  assert.equal(instantOf("2027-03-14T09:30+04:00"), Date.UTC(2027, 2, 14, 5, 30));
+  assert.equal(instantOf("2027-03-14T09:30-0530"), Date.UTC(2027, 2, 14, 15, 0));
+  for (const bad of ["2027-1", "2027-03-14T09", "2027-13-01", "2027-03-14T25:00", "soon", "", undefined]) assert.equal(instantOf(bad), null, String(bad));
+});
+
+test("countdownParts rounds up to the unit shown and switches to seconds in the last hour", () => {
+  const show = (left: number) => countdownParts(left).map((p) => `${p.value}${p.unit[0]}`).join(" ");
+  assert.equal(show(26 * HOUR + 3 * MIN + 30_000), "1d 2h 4m");
+  assert.equal(show(2 * HOUR), "2h 0m");
+  assert.equal(show(HOUR), "1h 0m");
+  assert.equal(show(HOUR - 1), "1h 0m", "a hair under an hour still rounds up to 60 minutes, never 60m 0s");
+  assert.equal(show(HOUR - 1000), "59m 59s");
+  assert.equal(show(30 * MIN), "30m 0s");
+  assert.equal(show(500), "0m 1s");
+  assert.deepEqual(countdownParts(0), []);
+  assert.deepEqual(countdownParts(-5), []);
+  assert.deepEqual(countdownParts(NaN), []);
+});
+
+test("tickDelay ticks once a minute until the last hour, then once a second, and stops at zero", () => {
+  assert.equal(tickDelay(2 * 24 * HOUR), MIN + 5);
+  assert.equal(tickDelay(HOUR + 30_000), 30_005);
+  assert.equal(tickDelay(5300), 305);
+  assert.equal(tickDelay(0), null);
+  assert.equal(tickDelay(-1), null);
+  // Walk a countdown from 2h 10s to zero: every tick changes what is shown, and it stops.
+  let left = 2 * HOUR + 10_000;
+  let shown = JSON.stringify(countdownParts(left));
+  let above = 0;
+  let below = 0;
+  for (let delay = tickDelay(left); delay !== null; delay = tickDelay(left)) {
+    left -= delay;
+    const next = JSON.stringify(countdownParts(left));
+    assert.notEqual(next, shown, `no change at ${left}`);
+    shown = next;
+    if (left + delay > HOUR) above++;
+    else below++;
+  }
+  assert.ok(left <= 0);
+  assert.equal(above, 61, "an hour of minute ticks plus the first partial one");
+  assert.equal(below, 3600, "one tick a second in the last hour");
+});
+
+test("countdownPhase marks the hour, the minute and zero", () => {
+  assert.deepEqual([HOUR + 1, HOUR, MIN + 1, MIN, 1, 0, -MIN].map(countdownPhase), [0, 1, 1, 2, 2, 3, 3]);
+});
+
+test("agoText says how long ago in the largest whole unit", () => {
+  assert.equal(agoText(0), "just now");
+  assert.equal(agoText(59_999), "just now");
+  assert.equal(agoText(MIN), "1 minute ago");
+  assert.equal(agoText(5 * MIN), "5 minutes ago");
+  assert.equal(agoText(3 * HOUR + MIN), "3 hours ago");
+  assert.equal(agoText(25 * HOUR), "1 day ago");
+  assert.equal(agoText(3 * 24 * HOUR), "3 days ago");
+});
+
+test("quoteSize steps down for longer quotes", () => {
+  assert.equal(quoteSize("Simplicity is prerequisite for reliability."), "l");
+  assert.equal(quoteSize("x".repeat(150)), "m");
+  assert.equal(quoteSize("x".repeat(300)), "s");
+});
+
+test("podiumRanks sorts best first and gives ties the same rank, skipping the next", () => {
+  const ranked = podiumRanks([
+    { name: "a", value: 5 },
+    { name: "b", value: 9 },
+    { name: "c", value: 9 },
+    { name: "d", value: 3 },
+    { name: "e", value: 3 },
+    { name: "f", value: 1 },
+  ]);
+  assert.deepEqual(ranked.map((r) => `${r.rank}${r.name}${r.tied ? "=" : ""}`), ["1b=", "1c=", "3a", "4d=", "4e=", "6f"]);
+  assert.deepEqual(podiumRanks([]), []);
+  assert.deepEqual(podiumRanks([{ value: 2 }]).map((r) => [r.rank, r.tied]), [[1, false]]);
 });

@@ -6,6 +6,8 @@ import { expressiveGroup } from "./expressive";
 import { filesGroup } from "./files";
 import { graphsGroup } from "./graphs";
 import { inputsGroup } from "./inputs";
+import { looksGroup } from "./looks";
+import { buildGroup } from "./build";
 import { numbersGroup } from "./numbers";
 import { planningGroup } from "./planning";
 import { projectGroup } from "./project";
@@ -28,4 +30,6 @@ export const EXTRA_GROUPS: ExtraGroup[] = [
   graphsGroup,
   designGroup,
   expressiveGroup,
+  looksGroup,
+  buildGroup,
 ];

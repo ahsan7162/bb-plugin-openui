@@ -1,18 +1,22 @@
 // Everyday tools: blocks for plans, writing, trips and food as much as code. A moment across time
-// zones, a checklist, a tier list, tracked changes for prose, a feature matrix and a recipe that scales.
+// zones, a checklist, a tier list, tracked changes for prose, a feature matrix, a recipe that scales,
+// a pull quote, a countdown and a podium.
 // Styles: everyday.css (bbui-everyday-*). Pure logic: everyday/logic.ts.
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { defineComponent } from "@openuidev/react-lang";
 import { Markdown } from "@get-bb/plugin-sdk/app";
 import { z } from "zod/v4";
-import { ArrowDown, ArrowUp, Check, CircleCheck, Clock, Contrast, Copy, Minus, Plus, RotateCcw, TriangleAlert, X } from "lucide-react";
-import { Button, EmptyState, cx, fmt, useAsk, useStreaming } from "./kit";
+import { ArrowDown, ArrowUp, Check, CircleCheck, Clock, Contrast, Copy, Flag, Minus, Plus, RotateCcw, TriangleAlert, Trophy, X } from "lucide-react";
+import { Button, Counting, EmptyState, Ring, Skeleton, cat, cx, fmt, useAsk, useDrawIn, useStreaming } from "./kit";
+import { ImageSearchView } from "./web";
 import type { ExtraGroup } from "./types";
 import {
-  amountText, applyRedline, changeCount, checklistSummary, cityName, clockText, dateText, dayShiftText, isWorking, isZone, localTime, momentOf,
-  offsetText, proposalText, redline, sameEverywhere, shiftTier, tierNames, tiersText, workingRuns, type LocalTime,
+  agoText, amountText, applyRedline, changeCount, checklistSummary, cityName, clockText, countdownParts, countdownPhase, dateText, dayShiftText, instantOf,
+  isWorking, isZone, localTime, momentOf, offsetText, podiumRanks, proposalText, quoteSize, redline, sameEverywhere, shiftTier, tickDelay, tierHue, tierNames,
+  tiersText, workingRuns, type LocalTime,
 } from "./everyday/logic";
 import { burst } from "./expressive/confetti";
+import { decimalsOf } from "./expressive/logic";
 
 const ICON = { size: 16, strokeWidth: 1.75, "aria-hidden": true } as const;
 const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
@@ -198,11 +202,17 @@ const Checklist = defineComponent({
     return (
       <section ref={root} className="bbui bbui-everyday-checklist" aria-label={label || "Checklist"}>
         <div className="bbui-everyday-progress">
-          {label ? <h3 className="bbui-head bbui-everyday-title">{label}</h3> : null}
-          <span className="bbui-label" aria-live="polite">
-            {count} of {items.length} done
-          </span>
-          <Bar at={count / items.length} />
+          <Ring value={count / items.length} size={40} tone={count === items.length ? "good" : "accent"} label={`${count} of ${items.length} done`}>
+            {/* The check pops when the user's tick completes the list; a list complete from the start pops only with the
+                block's draw-in (bbui-enter), so one from history stays still. */}
+            {count === items.length ? <Check {...ICON} className={cx("bbui-everyday-tick", Object.keys(ticks).length === 0 && "bbui-enter")} /> : null}
+          </Ring>
+          <div className="bbui-everyday-progress-text">
+            {label ? <h3 className="bbui-head bbui-everyday-title">{label}</h3> : null}
+            <span className="bbui-label" aria-live="polite">
+              {count} of {items.length} done
+            </span>
+          </div>
         </div>
         {groups.map((g) => {
           const members = items.map((it, i) => ({ ...it, i })).filter((it) => it.group === g);
@@ -304,7 +314,6 @@ const TierList = defineComponent({
       else return false;
       return true;
     };
-    const last = Math.max(1, tiers.length - 1);
     return (
       <section className="bbui bbui-everyday-tiers" aria-label={props.label || "Tier list"}>
         {props.label ? <h3 className="bbui-head bbui-everyday-title">{props.label}</h3> : null}
@@ -314,7 +323,7 @@ const TierList = defineComponent({
             const members = items.map((it, i) => ({ ...it, i })).filter((it) => placed[it.i] === tier);
             return (
               <li key={tier} className="bbui-everyday-tier">
-                <span className="bbui-everyday-tier-name bbui-head" style={{ "--bbui-everyday-p": 52 - (36 * r) / last } as CSSProperties} aria-hidden="true">
+                <span className={cx("bbui-everyday-tier-name bbui-head", cat(tierHue(r)))} aria-hidden="true">
                   {tier}
                 </span>
                 <span className="bbui-everyday-chips" role="group" aria-label={`Tier ${tier}, ${plural(members.length, "item")}`}>
@@ -651,13 +660,14 @@ const MAX_SERVINGS = 99;
 const Recipe = defineComponent({
   name: "Recipe",
   description:
-    'A recipe with a servings stepper that rescales every amount, tickable ingredients and numbered steps (markdown). amount is a number (0.5, not "1/2"); text like "to taste" stays as written.',
+    'A recipe: servings stepper that rescales amounts, tickable ingredients, numbered markdown steps. amount is a number (0.5, not "1/2"); "to taste" stays as written. photo: the dish, for a credited photo.',
   props: z.object({
     title: z.string(),
     servings: z.number(),
     ingredients: z.array(z.object({ item: z.string(), amount: z.union([z.number(), z.string()]).optional(), unit: z.string().optional(), note: z.string().optional() })),
     steps: z.array(z.string()),
     time: z.string().optional(),
+    photo: z.string().optional(),
   }),
   component: ({ props }) => {
     const streaming = useStreaming();
@@ -673,6 +683,8 @@ const Recipe = defineComponent({
       .filter((i) => i.item);
     const steps = strings(props.steps).filter((s) => s.trim());
     const title = str(props.title)?.trim() || "Recipe";
+    // The photo comes as ImageSearch's does: through the server from Wikimedia Commons only, credited; quiet, so lookups
+    // off or no match leave the recipe without a photo instead of a notice.
     return (
       <article className="bbui bbui-everyday-recipe" aria-label={title}>
         <header className="bbui-everyday-recipe-head">
@@ -684,6 +696,7 @@ const Recipe = defineComponent({
             </span>
           ) : null}
         </header>
+        {props.photo?.trim() ? <ImageSearchView query={props.photo} alt={title} aspect="wide" quiet /> : null}
         <div className="bbui-everyday-serves" role="group" aria-label="Servings">
           <Button className="bbui-everyday-icon" aria-label="Fewer servings" disabled={streaming || now <= 1} onClick={() => setServes(now - 1)}>
             <Minus {...ICON} />
@@ -758,15 +771,222 @@ const Recipe = defineComponent({
   },
 });
 
+// ---------------------------------------------------------------- Quote
+
+/** An external link, as web.tsx draws its credits: the SDK's UrlLink needs a slot environment check-group's server render lacks. */
+const SourceLink = ({ href, children }: { href: string; children: ReactNode }) => (
+  <a className="bbui-everyday-link" href={href} target="_blank" rel="noopener noreferrer">
+    {children}
+  </a>
+);
+
+const Quote = defineComponent({
+  name: "Quote",
+  description: "A large pull quote with attribution: who said it, their role or the source, a date as written, and url (https) to link the source.",
+  props: z.object({ text: z.string(), by: z.string(), source: z.string().optional(), date: z.string().optional(), url: z.string().optional() }),
+  component: ({ props }) => {
+    const text = str(props.text)?.trim() ?? "";
+    if (!text) return <EmptyState title="No quote yet" hint='Pass the words and who said them, e.g. Quote("...", "Ada Lovelace").' />;
+    const by = str(props.by)?.trim();
+    const source = str(props.source)?.trim();
+    const date = str(props.date)?.trim();
+    const url = str(props.url)?.trim();
+    const link = url && /^https?:\/\/\S+$/i.test(url) ? url : undefined; // only web links, never javascript: or file:
+    const where = [source, date].filter(Boolean).length > 0 || link;
+    return (
+      <figure className="bbui bbui-everyday-quote" data-size={quoteSize(text)}>
+        <span className="bbui-everyday-mark" aria-hidden="true">
+          &ldquo;
+        </span>
+        <blockquote cite={link}>
+          <p>{text}</p>
+        </blockquote>
+        {by || where ? (
+          <figcaption className="bbui-everyday-by">
+            {by ? <span className="bbui-head">{by}</span> : null}
+            {where ? (
+              <span className="bbui-label">
+                {source ? link ? <SourceLink href={link}><cite>{source}</cite></SourceLink> : <cite>{source}</cite> : link ? <SourceLink href={link}>Source</SourceLink> : null}
+                {source || link ? (date ? ", " : "") : null}
+                {date}
+              </span>
+            ) : null}
+          </figcaption>
+        ) : null}
+      </figure>
+    );
+  },
+});
+
+// ---------------------------------------------------------------- Countdown
+
+const UNIT_WORDS = { day: "day", hour: "hour", minute: "minute", second: "second" } as const;
+const absoluteTime = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+
+/** True while `el` is on screen and the page is visible: the only time a countdown ticks. */
+function useLive(el: HTMLElement | null): boolean {
+  const [inView, setInView] = useState(false);
+  const [shown, setShown] = useState(() => typeof document === "undefined" || document.visibilityState !== "hidden");
+  useEffect(() => {
+    if (!el) return;
+    const page = () => setShown(document.visibilityState !== "hidden");
+    document.addEventListener("visibilitychange", page);
+    if (typeof IntersectionObserver === "undefined") {
+      setInView(true);
+      return () => document.removeEventListener("visibilitychange", page);
+    }
+    const sight = new IntersectionObserver(([entry]) => setInView(entry?.isIntersecting ?? false));
+    sight.observe(el);
+    return () => {
+      sight.disconnect();
+      document.removeEventListener("visibilitychange", page);
+    };
+  }, [el]);
+  return inView && shown;
+}
+
+const Countdown = defineComponent({
+  name: "Countdown",
+  description:
+    'Time left until a moment, ticking while on screen, with its local date; seconds in the last hour. at: ISO date-time, local unless it has an offset. kind "deadline" says Passed at zero.',
+  props: z.object({ at: z.string(), label: z.string(), kind: z.enum(["event", "deadline"]).optional() }),
+  component: ({ props }) => {
+    const streaming = useStreaming();
+    const [el, setEl] = useState<HTMLElement | null>(null);
+    const [now, setNow] = useState(() => Date.now());
+    const [said, setSaid] = useState("");
+    const target = instantOf(str(props.at));
+    const live = useLive(el) && !streaming && target !== null;
+    const left = target === null ? 0 : target - now;
+    const label = str(props.label)?.trim() || "Countdown";
+    // Catch up whenever ticking resumes: back on screen, the page shown again, or streaming over.
+    useEffect(() => {
+      if (live) setNow(Date.now());
+    }, [live]);
+    // One timeout at a time, to the next change of the figures (after zero, of the minutes in "5 minutes ago"); none off screen or while hidden.
+    useEffect(() => {
+      const delay = !live ? null : left > 0 ? tickDelay(left) : 60_000 - (-left % 60_000) + 5;
+      if (delay === null) return;
+      const timer = setTimeout(() => {
+        const next = Date.now();
+        const phase = countdownPhase(target! - next);
+        if (phase !== countdownPhase(left)) setSaid(phase === 3 ? `${label}: ${props.kind === "deadline" ? "passed" : "started"}` : `${phase === 1 ? "1 hour" : "1 minute"} left until ${label}`);
+        setNow(next);
+      }, delay);
+      return () => clearTimeout(timer);
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- left follows now and target
+    }, [live, now, target]);
+    if (target === null) {
+      return streaming ? <Skeleton lines={2} /> : <EmptyState title="No date to count down to" hint='Pass at as an ISO date-time, e.g. "2027-03-14T09:00".' />;
+    }
+    const parts = countdownParts(left);
+    const word = props.kind === "deadline" ? "Passed" : "Started";
+    return (
+      <section ref={setEl} className="bbui bbui-everyday-countdown" aria-label={label}>
+        <h3 className="bbui-head bbui-everyday-title">{label}</h3>
+        {parts.length > 0 ? (
+          <p className="bbui-everyday-units" role="timer" aria-live="off">
+            {parts.map((p, i) => (
+              <span key={p.unit} className="bbui-everyday-unit">
+                {i > 0 ? <span className="bbui-everyday-sr"> </span> : null}
+                <span className="bbui-figure">{i === 0 ? p.value : String(p.value).padStart(2, "0")}</span>{" "}
+                <span className="bbui-label">
+                  {UNIT_WORDS[p.unit]}
+                  {p.value === 1 ? "" : "s"}
+                </span>
+              </span>
+            ))}
+          </p>
+        ) : (
+          <p className="bbui-everyday-passed">
+            <Flag {...ICON} />
+            <span className="bbui-figure">{word}</span>{" "}
+            <span className="bbui-label">{agoText(-left)}</span>
+          </p>
+        )}
+        <p className="bbui-label bbui-everyday-when">
+          <time dateTime={new Date(target).toISOString()}>{absoluteTime.format(target)}</time>
+        </p>
+        <span className="bbui-everyday-sr" aria-live="polite">
+          {said}
+        </span>
+      </section>
+    );
+  },
+});
+
+// ---------------------------------------------------------------- Podium
+
+const STAND_ORDER = [1, 0, 2]; // the top three stand 2nd, 1st, 3rd; the DOM (and a screen reader) keeps 1, 2, 3
+
+const Podium = defineComponent({
+  name: "Podium",
+  description: "The top three on a podium, then the rest as a ranked list. Highest value ranks first; equal values share a rank. unit as written, e.g. pts, km.",
+  props: z.object({ entries: z.array(z.object({ name: z.string(), value: z.number() })), unit: z.string().optional() }),
+  component: ({ props }) => {
+    const { hold } = useDrawIn();
+    const entries = objects(props.entries)
+      .map((o) => ({ name: str(o.name)?.trim() ?? "", value: num(o.value) }))
+      .filter((e): e is { name: string; value: number } => e.name !== "" && e.value !== undefined);
+    // Ranks reshuffle as entries stream in: hold a skeleton until the list is whole.
+    if (hold) return <Skeleton height={220} />;
+    if (entries.length === 0) return <EmptyState title="Nobody ranked yet" hint='Pass entries, e.g. Podium([{name: "Ana", value: 42}], "pts").' />;
+    const ranked = podiumRanks(entries);
+    const unit = str(props.unit)?.trim() || undefined;
+    const places = Math.max(...ranked.map((e) => decimalsOf(e.value)));
+    const format = (n: number) => fmt(n, { decimals: places, unit });
+    const who = (e: (typeof ranked)[number]) => `Rank ${e.rank}${e.tied ? ", tied" : ""}: `;
+    const rest = ranked.slice(3);
+    return (
+      <section className="bbui bbui-everyday-podium" aria-label="Ranking">
+        <ol className="bbui-everyday-stand" aria-label="Top three">
+          {ranked.slice(0, 3).map((e, i) => (
+            <li key={i} className="bbui-everyday-place" data-rank={Math.min(e.rank, 3)} style={{ order: STAND_ORDER[i] }}>
+              <span className="bbui-head bbui-everyday-place-name">
+                <span className="bbui-everyday-sr">{who(e)}</span>
+                {e.name}
+              </span>
+              <Counting className="bbui-figure bbui-everyday-place-value" value={e.value} format={format} />
+              <span className="bbui-everyday-step" aria-hidden="true">
+                <span className="bbui-everyday-step-fill bbui-enter" />
+                <span className="bbui-everyday-step-rank bbui-enter">
+                  {e.rank === 1 ? <Trophy {...ICON} /> : null}
+                  {e.rank}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ol>
+        {rest.length > 0 ? (
+          <ol className="bbui-everyday-ranks" aria-label="The rest">
+            {rest.map((e, i) => (
+              <li key={i} className="bbui-everyday-rank-row">
+                <span className="bbui-everyday-rank" aria-hidden="true">
+                  {e.rank}
+                </span>
+                <span className="bbui-everyday-rank-name">
+                  <span className="bbui-everyday-sr">{who(e)}</span>
+                  {e.name}
+                </span>
+                <Counting className="bbui-everyday-rank-value" value={e.value} format={format} />
+              </li>
+            ))}
+          </ol>
+        ) : null}
+      </section>
+    );
+  },
+});
+
 // ---------------------------------------------------------------- Group
 
 export const everydayGroup: ExtraGroup = {
   name: "Everyday tools",
   notes: [
     "TimeZones (Propose this time), Checklist (Send progress), TierList (Send my tiers) and Redline (Use this version) send the user's answer as their next message.",
-    'Item lists are inline objects, e.g. Checklist([{text: "Passport", group: "Documents"}]). Amounts are numbers and at is an ISO date-time; anything else is shown as written.',
+    'Item lists are inline objects, e.g. Checklist([{text: "Passport", group: "Documents"}]). Amounts are numbers (anything else is shown as written); at is an ISO date-time.',
   ],
-  components: [TimeZones, Checklist, TierList, Redline, FeatureMatrix, Recipe],
+  components: [TimeZones, Checklist, TierList, Redline, FeatureMatrix, Recipe, Quote, Countdown, Podium],
   examples: {
     TimeZones: `root = Stack([header, zones])
 header = CardHeader("Design review", "Pick a slot that works for all three offices")
@@ -786,5 +1006,14 @@ matrix = FeatureMatrix(["Basic", "Plus", "Max"], [{feature: "Data", values: ["10
     Recipe: `root = Stack([header, dish])
 header = CardHeader("Weeknight dinner", "Ready in 20 minutes")
 dish = Recipe("Spaghetti aglio e olio", 2, [{item: "spaghetti", amount: 200, unit: "g"}, {item: "garlic", amount: 4, unit: "cloves", note: "thinly sliced"}, {item: "olive oil", amount: 80, unit: "ml"}, {item: "chilli flakes", amount: 0.5, unit: "tsp"}, {item: "parsley", amount: "a handful", note: "chopped"}, {item: "lemon", amount: 0.5}, {item: "salt", amount: "to taste"}], ["Boil the spaghetti in **well salted** water until just al dente.", "Meanwhile warm the oil over low heat and cook the garlic until pale gold, about 3 minutes.", "Add the chilli flakes, then a ladle of pasta water.", "Toss in the drained spaghetti, parsley and a squeeze of lemon. Season and serve."], "20 min")`,
+    Quote: `root = Stack([header, quote])
+header = CardHeader("Design principles", "Why we keep the first version small")
+quote = Quote("Simplicity is prerequisite for reliability.", "Edsger W. Dijkstra", "How do we tell truths that might hurt?", "1975", "https://www.cs.utexas.edu/~EWD/transcriptions/EWD04xx/EWD498.html")`,
+    Countdown: `root = Stack([header, launch])
+header = CardHeader("Spring launch", "Doors open at the venue at 09:00 local time")
+launch = Countdown("2027-03-14T09:00", "Launch keynote")`,
+    Podium: `root = Stack([header, podium])
+header = CardHeader("Office walking challenge", "Distance walked in October")
+podium = Podium([{name: "Marta", value: 182.4}, {name: "Jon", value: 167.9}, {name: "Ana", value: 167.9}, {name: "Dev", value: 151.2}, {name: "Sam", value: 120.6}, {name: "Lena", value: 98.3}], "km")`,
   },
 };

@@ -95,3 +95,13 @@ test("shaderSource wraps mainImage and compile errors map to the agent's lines",
     { line: null, message: "something else" },
   ]);
 });
+
+test("appDocument passes the series colours and embeds the look's fonts ahead of the page", () => {
+  const doc = appDocument("<p>Hi</p>", { "--c1": "#257de0", "--display": '"bbui Fraunces", serif', "--Bad Name": "red" }, "dark", "@font-face{font-family:\"bbui Fraunces\";src:url(data:font/woff2;base64,AA)}</style>");
+  assert.match(doc, /--c1:#257de0;/);
+  assert.match(doc, /--display:"bbui Fraunces", serif;/);
+  assert.doesNotMatch(doc, /Bad Name/);
+  assert.match(doc, /<style>@font-face\{font-family:"bbui Fraunces"/);
+  assert.equal(doc.split("</style>").length, 2, "a font rule can't close the frame's style early");
+});
+

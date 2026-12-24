@@ -142,6 +142,13 @@ export function checklistSummary(items: readonly { text: string }[], done: reado
 
 export const DEFAULT_TIERS = ["S", "A", "B", "C", "D"];
 
+// Series slots (0-based, for kit cat()): S red, A teal, B amber, C pink, D the accent, then green, violet, orange. An order
+// the dataviz validator passes for neighbouring tiers in both modes with a green or a blue accent (a red-orange-amber run
+// doesn't: those sit under the floor). A Look swaps the hues, but every tier still gets its own.
+const TIER_SLOTS = [7, 6, 1, 2, 0, 3, 4, 5];
+/** The cat() index for the tier in row r (top first); -1, the shared grey, past the eighth tier. */
+export const tierHue = (r: number): number => TIER_SLOTS[r] ?? -1;
+
 /** The tiers to draw: the declared ones (default S to D), then any other tier an item names, in first-use order. */
 export function tierNames(declared: readonly string[], used: readonly string[]): string[] {
   const out: string[] = [];
@@ -295,4 +302,80 @@ export function amountText(amount: number | string | undefined, unit: string | u
   const n = amount * (Number.isFinite(factor) && factor > 0 ? factor : 1);
   const text = WHOLE_UNITS.test(u) ? (n >= 10 ? String(Math.round(n)) : decimal(n, 1)) : DECIMAL_UNITS.test(u) ? decimal(n, 2) : friendly(n);
   return [text, u].filter(Boolean).join(" ");
+}
+
+// ---------------------------------------------------------------- Quote
+
+/** Type step for a pull quote: short quotes large, long ones smaller so they stay comfortable to read. */
+export const quoteSize = (text: string): "l" | "m" | "s" => (text.length <= 90 ? "l" : text.length <= 220 ? "m" : "s");
+
+// ---------------------------------------------------------------- Countdown
+
+const SECOND = 1000;
+const HOUR = 60 * MINUTE;
+const ISO = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
+
+/**
+ * Epoch ms of an ISO date or date-time: the viewer's local time unless it has an offset, a bare date at local midnight
+ * (Date.parse would take it as UTC). null for anything else, a half-streamed "2026-1" too.
+ */
+export function instantOf(text: string | undefined): number | null {
+  const m = ISO.exec(text?.trim() ?? "");
+  if (!m) return null;
+  const [y, mo, d, h, mi, s] = m.slice(1, 7).map((v) => Number(v ?? 0)) as [number, number, number, number, number, number];
+  if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || s > 59) return null;
+  const zone = m[7];
+  const offset = zone && zone !== "Z" ? (zone[0] === "-" ? -1 : 1) * (Number(zone.slice(1, 3)) * 60 + Number(zone.slice(-2))) : 0;
+  const t = zone ? Date.UTC(y, mo - 1, d, h, mi, s) - offset * MINUTE : new Date(y, mo - 1, d, h, mi, s).getTime();
+  return Number.isFinite(t) ? t : null;
+}
+
+export type CountdownUnit = "day" | "hour" | "minute" | "second";
+
+/**
+ * What is left, rounded up to the unit shown so zero only shows at the moment itself: days (when any), hours and
+ * minutes, then minutes and seconds in the last hour. Empty once it is time.
+ */
+export function countdownParts(left: number): { value: number; unit: CountdownUnit }[] {
+  if (!(left > 0)) return [];
+  const seconds = Math.ceil(left / SECOND);
+  if (seconds < 3600) return [{ value: Math.floor(seconds / 60), unit: "minute" }, { value: seconds % 60, unit: "second" }];
+  const minutes = Math.ceil(left / MINUTE);
+  const days = Math.floor(minutes / 1440);
+  return [
+    ...(days > 0 ? [{ value: days, unit: "day" as const }] : []),
+    { value: Math.floor((minutes % 1440) / 60), unit: "hour" },
+    { value: minutes % 60, unit: "minute" },
+  ];
+}
+
+/**
+ * Ms until the shown figures change: once a minute until the last hour, then once a second; null at zero, so it stops.
+ * Lands a few ms past the change, so a timer that fires early never repeats the same figures.
+ */
+export function tickDelay(left: number): number | null {
+  if (!(left > 0)) return null;
+  const unit = left > HOUR ? MINUTE : SECOND;
+  return (left % unit || unit) + 5;
+}
+
+/** The milestone a countdown has reached: 0 over an hour left, 1 the last hour, 2 the last minute, 3 time. */
+export const countdownPhase = (left: number): 0 | 1 | 2 | 3 => (left <= 0 ? 3 : left <= MINUTE ? 2 : left <= HOUR ? 1 : 0);
+
+/** How long ago, in the largest whole unit: "just now", "5 minutes ago", "3 days ago". */
+export function agoText(ms: number): string {
+  const minutes = Math.floor(ms / MINUTE);
+  if (!(minutes >= 1)) return "just now";
+  const [n, unit] = minutes < 60 ? [minutes, "minute"] : minutes < 1440 ? [Math.floor(minutes / 60), "hour"] : [Math.floor(minutes / 1440), "day"];
+  return `${n} ${unit}${n === 1 ? "" : "s"} ago`;
+}
+
+// ---------------------------------------------------------------- Podium
+
+/** Entries best first (highest value; equal values keep their order) with competition ranks: a tie shares the rank and the next skips (1, 1, 3). */
+export function podiumRanks<T extends { value: number }>(entries: readonly T[]): (T & { rank: number; tied: boolean })[] {
+  const sorted = [...entries].sort((a, b) => b.value - a.value);
+  const ranks: number[] = [];
+  sorted.forEach((e, i) => ranks.push(i > 0 && e.value === sorted[i - 1]!.value ? ranks[i - 1]! : i + 1));
+  return sorted.map((e, i) => ({ ...e, rank: ranks[i]!, tied: ranks[i - 1] === ranks[i] || ranks[i + 1] === ranks[i] }));
 }

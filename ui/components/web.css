@@ -48,17 +48,13 @@
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
 }
-/* One route per day, in a fixed accent lightness ramp. */
-.bbui-web-series-0 { --bbui-web-series: var(--bbui-accent); }
-.bbui-web-series-1 { --bbui-web-series: color-mix(in oklch, var(--bbui-accent) 78%, var(--bbui-surface)); }
-.bbui-web-series-2 { --bbui-web-series: color-mix(in oklch, var(--bbui-accent) 56%, var(--bbui-surface)); }
-.bbui-web-series-3 { --bbui-web-series: color-mix(in oklch, var(--bbui-accent) 38%, var(--bbui-surface)); }
-.bbui-web-line { stroke: var(--bbui-web-series); }
+/* One route per day, one categorical colour each (kit.tsx cat()). */
+.bbui-web-line { stroke: var(--bbui-cat); }
 .bbui-web-swatch {
   display: inline-block;
   width: 12px;
   height: 2px;
-  background: var(--bbui-web-series);
+  background: var(--bbui-cat);
 }
 
 .bbui-web-pin {

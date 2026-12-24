@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clock, codeFence, moveItem, quizScore, removeAt, replaceAt, stepTo } from "./inputs/logic";
+import { clock, codeFence, halfStep, moveItem, nextStreak, quizScore, removeAt, replaceAt, starFill, stepTo, whatIfDelta } from "./inputs/logic";
 
 test("stepTo rounds to the step and clamps", () => {
   assert.equal(stepTo(0.1, 0.2, 0.1), 0.3);
@@ -34,4 +34,28 @@ test("codeFence outgrows backticks and cleans the language", () => {
   assert.equal(codeFence("git log", "bash"), "```bash\ngit log\n```");
   assert.match(codeFence("a ```` b"), /^`````\n/);
   assert.equal(codeFence("x", "js\n<b>"), "```jsb\nx\n```");
+});
+
+test("half stars round to the nearest half and fill star by star", () => {
+  assert.equal(halfStep(3.7, 5), 3.5);
+  assert.equal(halfStep(4.8, 5), 5);
+  assert.equal(halfStep(7, 5), 5);
+  assert.equal(halfStep(-1, 5), 0);
+  assert.deepEqual([1, 2, 3, 4, 5].map((n) => starFill(3.5, n)), ["full", "full", "full", "half", "none"]);
+  assert.deepEqual([1, 2].map((n) => starFill(0, n)), ["none", "none"]);
+});
+
+test("nextStreak counts Known in a row, resets on Again, never counts a card twice", () => {
+  assert.equal(nextStreak(0, undefined, "known"), 1);
+  assert.equal(nextStreak(2, "again", "known"), 3);
+  assert.equal(nextStreak(3, "known", "known"), 3);
+  assert.equal(nextStreak(4, undefined, "again"), 0);
+});
+
+test("whatIfDelta is the change from the baseline, null when unchanged, unset or not a number", () => {
+  assert.equal(whatIfDelta(360, 300), 60);
+  assert.equal(whatIfDelta(240, 300), -60);
+  assert.equal(whatIfDelta(300, 300), null);
+  assert.equal(whatIfDelta(300, undefined), null);
+  assert.equal(whatIfDelta("$300", 300), null);
 });

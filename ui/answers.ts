@@ -97,3 +97,21 @@ export function answerLines(
     });
   });
 }
+
+/** Most characters of an action's context sent with the message. */
+export const MAX_CONTEXT_CHARS = 1000;
+/**
+ * The context of @ToAssistant(message, context) (or a chart's ask) as one line under the message: bb's messages have
+ * no hidden part the agent reads, so it travels visibly, short and capped. Empty when there is none.
+ */
+export function contextLine(context: unknown): string {
+  if (context === undefined || context === null || context === "") return "";
+  let text: string;
+  try {
+    text = typeof context === "string" ? context : JSON.stringify(context);
+  } catch {
+    return "";
+  }
+  if (!text) return "";
+  return `Context: ${text.length > MAX_CONTEXT_CHARS ? `${text.slice(0, MAX_CONTEXT_CHARS - 1)}…` : text}`;
+}

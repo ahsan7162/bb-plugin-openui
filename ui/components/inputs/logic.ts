@@ -42,3 +42,18 @@ export function codeFence(code: string, language?: string): string {
   const lang = (language ?? "").replace(/[^\w+-]/g, "");
   return `${fence}${lang}\n${code}\n${fence}`;
 }
+
+/** A rating rounded to the nearest half star, kept within [0, max]. */
+export const halfStep = (value: number, max: number): number => Math.min(max, Math.max(0, Math.round(value * 2) / 2));
+
+/** How much of star n (1-based) a rating fills. */
+export const starFill = (value: number, n: number): "full" | "half" | "none" => (value >= n ? "full" : value >= n - 0.5 ? "half" : "none");
+
+/** Flashcards' run of Known answers: Again resets it; marking a card Known again does not count twice. */
+export const nextStreak = (streak: number, before: "known" | "again" | undefined, now: "known" | "again"): number =>
+  now === "again" ? 0 : before === "known" ? streak : streak + 1;
+
+/** An output's change from its baseline (its value just after the block settled); null when unchanged or not a number. */
+export function whatIfDelta(value: unknown, start: number | undefined): number | null {
+  return typeof value === "number" && Number.isFinite(value) && start !== undefined && value !== start ? value - start : null;
+}

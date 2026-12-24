@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createParser } from "@openuidev/lang-core";
 import { ROOT, SCHEMA } from "../generated/openui";
-import { answerLines, collectForms } from "./answers";
+import { answerLines, collectForms, contextLine, MAX_CONTEXT_CHARS } from "./answers";
 
 const program = `root = Stack([form])
 form = Form("thesis", btns, [f1, f2, f3])
@@ -28,4 +28,16 @@ test("untouched fields send their defaults, as labels", () => {
 test("touched fields send what was picked", () => {
   const state = { thesis: { verdict: { value: "adjust" }, phases: { value: { p1: false, p2: true } }, notes: { value: "Darker charts" } } };
   assert.deepEqual(answerLines(forms, state, "thesis"), ["Does this fit? Adjust first", "Phases: Two", "Anything else? Darker charts"]);
+});
+
+test("an action's context travels as one capped line under the message", () => {
+  assert.equal(contextLine(undefined), "");
+  assert.equal(contextLine(null), "");
+  assert.equal(contextLine({ label: "Wed", values: { category: "Wed", Revenue: 42 } }), 'Context: {"label":"Wed","values":{"category":"Wed","Revenue":42}}');
+  assert.equal(contextLine("order 42"), "Context: order 42");
+  const long = contextLine("x".repeat(5000));
+  assert.equal(long.length, "Context: ".length + MAX_CONTEXT_CHARS);
+  const loop: Record<string, unknown> = {};
+  loop.self = loop;
+  assert.equal(contextLine(loop), "");
 });

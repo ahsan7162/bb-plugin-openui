@@ -1,0 +1,31 @@
+/* Hallmark · shape: app screen · scope: Looks group · genre: modern-minimal · theme: BB (kit tokens) · states: 8 · v1.0.0 */
+/* Hallmark · waive 3 · edge look · an accent stripe by design: a named look the agent opts into, never a default */
+/* Card looks: one Card's (its variant, through .bbui-looks-card) or every raised (sunk) Card's in a reply (Look's card option). */
+.bbui-looks-card { display: contents; }
+:is(.bbui-looks-card[data-look="glass"] > .openui-card, .openui-fence[data-card="glass"] .openui-card-sunk) {
+  border: 1px solid color-mix(in oklab, var(--bbui-ink) 12%, transparent);
+  background: color-mix(in oklab, var(--bbui-surface) 55%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, white 14%, transparent), var(--bbui-depth);
+  backdrop-filter: blur(14px) saturate(150%);
+}
+:is(.bbui-looks-card[data-look="gradient"] > .openui-card, .openui-fence[data-card="gradient"] .openui-card-sunk) {
+  border: 1px solid color-mix(in oklab, var(--bbui-accent) 30%, var(--bbui-rule));
+  background: linear-gradient(140deg, color-mix(in oklab, var(--bbui-accent) 22%, var(--bbui-surface)), color-mix(in oklab, var(--bbui-c2) 10%, var(--bbui-surface)) 75%);
+  box-shadow: none;
+}
+:is(.bbui-looks-card[data-look="tint"] > .openui-card, .openui-fence[data-card="tint"] .openui-card-sunk) {
+  border: 1px solid color-mix(in oklab, var(--bbui-accent) 18%, var(--bbui-rule));
+  background: color-mix(in oklab, var(--bbui-accent) 8%, var(--bbui-surface));
+  box-shadow: none;
+}
+:is(.bbui-looks-card[data-look="edge"] > .openui-card, .openui-fence[data-card="edge"] .openui-card-sunk) {
+  border: 1px solid var(--bbui-rule);
+  border-left: 3px solid var(--bbui-accent);
+  background: var(--bbui-surface);
+  box-shadow: none;
+}
+:is(.bbui-looks-card[data-look="glow"] > .openui-card, .openui-fence[data-card="glow"] .openui-card-sunk) {
+  border: 1px solid color-mix(in oklab, var(--bbui-accent) 55%, transparent);
+  background: var(--bbui-surface);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--bbui-accent) 22%, transparent), 0 0 28px -6px color-mix(in oklab, var(--bbui-accent) 45%, transparent);
+}

@@ -44,9 +44,33 @@ Everything below is the plugin's own rendering, on bb's dark theme.
 
 <img width="3200" height="2000" alt="08-code" src="https://github.com/user-attachments/assets/07ea66fb-2550-4de6-b5a6-7d01a954790b" />
 
+### New in 0.3
+
+**An answer, not a chart**: the finding first, then one chart with the point marked (Focus).
+
+<img width="760" alt="A headline over a bar chart with Saturday highlighted, a daily goal line and a note" src="docs/screenshots/designed-answer.png" />
+
+**KPI tiles**: SparkCards in a Grid, then the trend against its goal.
+
+<img width="760" alt="Three KPI tiles with change badges and sparks over a revenue line chart with a goal line" src="docs/screenshots/kpi-tiles.png" />
+
+**Head to head**: Versus marks the winner of each row and tallies them.
+
+<img width="760" alt="Postgres and DynamoDB compared with mirrored bars and a recommendation" src="docs/screenshots/versus.png" />
+
+**A calculator with no code**: WhatIf recomputes as you change the inputs.
+
+<img width="760" alt="Seats and price steppers beside monthly and yearly totals" src="docs/screenshots/whatif.png" />
+
+**A look of its own**: Look("aurora") over Milestones.
+
+<img width="760" alt="A violet glowing card with a milestone path, the third stone marked You are here" src="docs/screenshots/look-aurora.png" />
+
 ## Components
 
-On top of OpenUI's standard library (cards, tables, charts, forms, tabs and more), this plugin adds the components below. Agents fetch their signatures with the `openui_components` tool when they need them, so the always-on prompt stays small. Plan, Decision, Choice, Quiz, FollowUps, TimeZones, Checklist, TierList and Redline send the user's answer back into the thread as their next message.
+On top of OpenUI's standard library (cards, tables, charts, forms, tabs and more), this plugin adds the components below. Agents fetch their signatures with the `openui_components` tool when they need them, so the always-on prompt stays small. Plan, Decision, Choice, Quiz, FollowUps, TimeZones, Checklist, TierList and Redline send the user's answer back into the thread as their next message; Focus, Insight, NetworkGraph and WordCloud ask about what the user clicks.
+
+Every finished block also has two buttons on hover: **Open wide** shows it over the chat at up to 1400px (Escape closes it, inputs keep their values) and **Copy as image** puts a PNG on the clipboard, or saves it when the clipboard refuses. Blocks the user watched stream in play a short entrance once (bars grow, lines trace, figures count up); blocks from history and reduced motion show the final state.
 
 ### Numbers and charts
 
@@ -64,12 +88,20 @@ On top of OpenUI's standard library (cards, tables, charts, forms, tabs and more
 | Funnel | Stages of a flow as shrinking bars with the conversion from the step before. |
 | KeyValue | Facts as a list of name and value, e.g. branch, author, checks. |
 | Diagram | Flowcharts, sequences and state machines from Mermaid source, drawn by bb's renderer. |
-| Grid | Equal tiles side by side for comparable items (Gauges, small charts, short cards). |
+| Grid | Tiles side by side for comparable items; widths [2, 1] makes unequal columns, e.g. a chart beside its notes. |
 | Sankey | Flows between stages, e.g. budget to teams to projects, or traffic sources to pages. |
 | Quadrant | A 2x2 for prioritising, e.g. impact against effort, with every item listed by quadrant. |
 | Bullet | KPIs against targets on qualitative bands, one row each. |
 | Venn | Overlaps of 2 or 3 sets with a count in each region. |
 | Bridge | A financial waterfall: a start total, signed changes and the end total. |
+| Focus | Tells the story of a bar, line or area chart: a highlighted bar or series, a target line, notes on points, the change coloured by whether up is good, steps told in turns; click a point, slice or row to ask about it. |
+| SparkCard | KPI tile: label, big figure, change badge and a spark of recent values. |
+| Insight | One finding: the sentence, the figure behind it, a mini chart and a button that asks why. |
+| Waffle | Shares as a 10 by 10 grid, so "7 in 10" reads at a glance. |
+| Rings | Progress toward targets as nested rings, fitness-watch style. |
+| LiquidGauge | A level as a round tank filled to it, e.g. storage used. |
+| Candlestick | Open, high, low and close per period, the last close tagged on the axis. |
+| Versus | Two things head to head with mirrored bars per attribute, each winner marked. |
 
 ### Inputs and learning
 
@@ -84,6 +116,7 @@ On top of OpenUI's standard library (cards, tables, charts, forms, tabs and more
 | Quiz | A self-check quiz, one question at a time, with the score at the end and a button to send it. |
 | Flashcards | A deck to practise: flip each card, mark it known or again, move back and forth; keeps a tally. |
 | Walkthrough | A guide shown one step at a time with progress and previous/next; for procedures the user follows along. |
+| WhatIf | A calculator with no code: steppers or sliders bound to variables, outputs computed from them with their change from the start. |
 
 ### Time and planning
 
@@ -99,6 +132,8 @@ On top of OpenUI's standard library (cards, tables, charts, forms, tabs and more
 | Choice | Options the user picks from, one large slide each in a carousel (arrows, dots, swipe): directions, designs, approaches. |
 | Estimate | Three-point estimates: a range bar and PERT mean per task, total P50 and P90. |
 | Acceptance | Is it really done: criteria with worded status and evidence, summary counts. |
+| Milestones | A journey as stepping stones on a curving path: done, You are here, and what's next. |
+| People | Initials avatars with role and state (online, away, busy, or short text like "Reviewing"). |
 
 ### Structure and media
 
@@ -176,16 +211,23 @@ On top of OpenUI's standard library (cards, tables, charts, forms, tabs and more
 | Redline | Suggested edits to prose as tracked changes the user accepts or rejects one by one, then uses. |
 | FeatureMatrix | Products or plans compared feature by feature, with an Only differences toggle. |
 | Recipe | A recipe with a servings stepper that rescales every amount, tickable ingredients and steps. |
+| Quote | A large pull quote with attribution and a link to the source. |
+| Countdown | Time left until a moment, ticking while on screen, with its local date; then how long ago it passed. |
+| Podium | The top three on a podium, then the rest as a ranked list; ties share a rank. |
 
 ### Graphs and ranks
 
 | Component | What it does |
 | --- | --- |
 | Sunburst | A hierarchy as rings, e.g. budget or bundle size; click a ring to zoom into it. |
-| NetworkGraph | Nodes and links you can drag, e.g. services or people; hovering a node lights up its neighbours. |
+| NetworkGraph | Nodes and links you can drag, e.g. services or people; hovering a node lights up its neighbours, clicking one can ask about it. |
 | Chord | Flows between groups around a circle, e.g. team handoffs or plan changes. |
 | Bump | How rankings change over time, from ranks or from values ranked per period. |
 | Beeswarm | Every data point as a dot spread by value, one row per group, with the median marked. |
+| Ridgeline | Many distributions as overlapping ridges, one row per group, medians marked. |
+| Streamgraph | How a mix changes over time, as layers flowing around a centre line. |
+| CirclePack | A hierarchy as nested bubbles; click a group to zoom in. |
+| WordCloud | Terms sized by weight; clicking a word can ask about it. |
 
 ### Design and layout
 
@@ -212,6 +254,25 @@ Eye-catching motion for showcase and celebration moments, at most one per reply.
 | Celebrate | A milestone message with a short burst of confetti. |
 | Typewriter | A line or two that type themselves once when shown. |
 | Orbit | Names or logos circling a centre on one or two slow rings. |
+
+### Looks
+
+| Component | What it does |
+| --- | --- |
+| Look | Gives one reply a look of its own: a preset (aurora, sunset, mono, control-room, pastel, editorial, terminal) and/or an accent, series colours, fonts (five bundled display faces, loaded only when named), light or dark, density and a card style (glass, gradient, tint, edge, glow, hero or bare). |
+
+### Build your own
+
+When no component fits, the agent draws one from boxes, text and shapes styled by its own CSS, scoped to the block so it can't touch the rest of the chat and can't load anything.
+
+| Component | What it does |
+| --- | --- |
+| Box | A box with classes for the block's Style, holding Boxes, Spans, Shapes or any component; can bind a click to a variable or send a message. |
+| Span | Text or a number with classes, formatted as a number, compact, percent or money. |
+| Shape | An SVG path for what CSS can't draw. |
+| Style | The block's own CSS for its Boxes, Spans and Shapes. |
+| Define | Draws a view and saves it for later replies in the thread. |
+| Use | Draws a component saved earlier in the thread with Define, with new data. |
 
 ## Install
 

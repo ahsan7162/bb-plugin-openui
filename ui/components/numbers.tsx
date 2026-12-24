@@ -1,26 +1,40 @@
 // Numbers and charts: levels, small trends, shares, distributions, matrices, flows, overlaps, targets and layouts of facts.
 // Inline SVG or plain boxes drawn for the data; marks draw once when the reply stops streaming.
-import { Fragment, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { defineComponent } from "@openuidev/react-lang";
+import { ArrowDown, ArrowRight, ArrowUp, Check, ChevronLeft, Copy } from "lucide-react";
 import { z } from "zod/v4";
-import { clamp, cx, fmt, TONES, useStreaming, type Tone } from "./kit";
+import { Button, cat, clamp, Counting, cx, fmt, TONES, useStreaming, type Tone } from "./kit";
+import { trail } from "./graphs/logic";
+import { Focus } from "./numbers/charts";
+import { Insight, LiquidGauge, SparkCard, SparkMarks } from "./numbers/tiles";
+import { Rings, Versus, Waffle } from "./numbers/shares";
+import { Candlestick } from "./numbers/candles";
 import type { ExtraGroup } from "./types";
 import {
   arc,
   band,
+  biggestDrop,
   bin,
   boxStats,
   buildTree,
   calendarLayout,
   bridge,
+  childOf,
+  diverge,
   finite,
+  gaugeZones,
   isNum,
+  jittered,
   layoutTreemap,
   level,
   nudge,
   parseDays,
   sankeyLayout,
+  SEQUENCE,
+  taper,
   ticks,
+  tileLabel,
   vennLayout,
   type FlowBand,
   type FlowLink,
@@ -34,15 +48,42 @@ export const list = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []
 export const pct = (share: number) => `${fmt(share * 100, { decimals: share > 0 && share < 0.1 ? 1 : 0 })}%`;
 // kit fmt caches its formatter by options, so compact digits follow whichever value it formatted first; labels use 3 significant digits instead.
 const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumSignificantDigits: 3 });
+/** Decimal places a figure is written with (at most 2), so a counting copy keeps the final width. */
+const decimalsIn = (v: number) => Math.min(2, (String(v).split(".")[1] ?? "").length);
 export const short = (v: number, unit = "") => `${compact.format(v)}${unit ? ` ${unit}` : ""}`;
 const fillOf = (t: Tone | undefined, fallback: Tone = "accent") => ({ "--bbui-numbers-fill": TONES[t ?? fallback] }) as React.CSSProperties;
+const ICON = { size: 14, strokeWidth: 1.75, "aria-hidden": true } as const;
+/** Enter and Space act like a click on a focusable mark that is not a button element. */
+const press = (act: () => void) => (e: KeyboardEvent) => {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  e.preventDefault();
+  act();
+};
 
-/** Root of every chart: marks wait while streaming and draw once after (see numbers.css). */
+type Tip = { text: string; x: number; y: number; width: number };
+/**
+ * Root of every chart: marks wait while streaming and draw once after (see numbers.css). A mark with `data-tip`
+ * shows that text in a styled readout under the pointer, one per chart, from a single delegated handler.
+ */
 export function Chart({ className, label, children }: { className: string; label?: string; children: ReactNode }) {
+  const [tip, setTip] = useState<Tip | null>(null);
+  const onPointerMove = (e: PointerEvent<HTMLElement>) => {
+    const mark = (e.target as Element).closest?.("[data-tip]");
+    if (!mark || !e.currentTarget.contains(mark)) return void (tip && setTip(null));
+    const box = e.currentTarget.getBoundingClientRect();
+    setTip({ text: mark.getAttribute("data-tip") ?? "", x: e.clientX - box.left, y: e.clientY - box.top, width: box.width });
+  };
+  // Kept inside the chart: the readout's centre stays half its (estimated) width from either edge.
+  const half = tip ? Math.min(tip.width / 2, tip.text.length * 3.4 + 10) : 0;
   return (
-    <figure className={cx("bbui bbui-numbers", className)}>
+    <figure className={cx("bbui bbui-numbers", className)} onPointerMove={onPointerMove} onPointerLeave={() => setTip(null)} onPointerDown={() => setTip(null)}>
       {label ? <figcaption className="bbui-head">{label}</figcaption> : null}
       {children}
+      {tip ? (
+        <span className="bbui-numbers-readout-tip" aria-hidden="true" style={{ left: clamp(tip.x, half, tip.width - half), top: tip.y }}>
+          {tip.text}
+        </span>
+      ) : null}
     </figure>
   );
 }
@@ -73,19 +114,28 @@ export function useWidth(fallback = 600) {
 
 const Progress = defineComponent({
   name: "Progress",
-  description: "A level toward a goal: slim bar plus the figure. max defaults to 100 (shown as a percent); other max shows \"3 of 12\".",
-  props: z.object({ value: z.number(), max: z.number().optional(), label: z.string().optional(), tone }),
+  description: "A level toward a goal: slim bar plus the figure. max defaults to 100 (shown as a percent); other max shows \"3 of 12\". milestones: values ticked on the bar.",
+  props: z.object({ value: z.number(), max: z.number().optional(), label: z.string().optional(), tone, milestones: z.array(z.number()).optional() }),
   component: ({ props }) => {
     const max = isNum(props.max) && props.max > 0 ? props.max : 100;
     const value = isNum(props.value) ? props.value : 0;
-    const share = clamp(value / max, 0, 1);
-    const figure = max === 100 ? pct(value / 100) : `${fmt(value)} of ${fmt(max)}`;
+    // Past the goal the bar runs to the value and the goal becomes a tick on it.
+    const over = value > max;
+    const scale = over ? value : max;
+    const share = clamp(value / scale, 0, 1);
+    const percent = max === 100;
+    const places = percent ? (value > 0 && value < 10 ? 1 : 0) : decimalsIn(value);
+    const figure = percent ? pct(value / 100) : `${fmt(value)} of ${fmt(max)}`;
     const label = str(props.label);
+    const ticksAt = [...finite(props.milestones).filter((m) => m > 0 && m < scale), ...(over ? [max] : [])];
     return (
       <Chart className="bbui-numbers-progress">
         <div className="bbui-numbers-progress-head">
           <span className="bbui-numbers-name">{label}</span>
-          <span className="bbui-numbers-value">{figure}</span>
+          <span>
+            <Counting className="bbui-numbers-value" value={value} format={(n) => (percent ? `${fmt(n, { decimals: places })}%` : `${fmt(n, { decimals: places })} of ${fmt(max)}`)} />
+            {over ? <span className="bbui-numbers-over">Past goal</span> : null}
+          </span>
         </div>
         <div
           className="bbui-numbers-track"
@@ -94,11 +144,14 @@ const Progress = defineComponent({
           aria-valuemin={0}
           aria-valuemax={max}
           aria-valuenow={clamp(value, 0, max)}
-          aria-valuetext={figure}
+          aria-valuetext={over ? `${figure}, past the goal` : figure}
         >
           <Drawn>
             <span className="bbui-numbers-bar bbui-numbers-gx" style={{ ...fillOf(props.tone), width: `${share * 100}%` }} />
           </Drawn>
+          {ticksAt.map((m, i) => (
+            <span key={i} className={cx("bbui-numbers-mile", over && m === max && "bbui-numbers-goal")} style={{ left: `${(m / scale) * 100}%` }} data-tip={over && m === max ? `Goal ${fmt(max)}` : `Milestone ${percent ? pct(m / 100) : fmt(m)}`} />
+          ))}
         </div>
       </Chart>
     );
@@ -107,9 +160,11 @@ const Progress = defineComponent({
 
 // Gauge ---------------------------------------------------------------------------------------
 
+const ZONE_WORD = { good: "Good", warn: "Warning", bad: "Critical" } as const;
+
 const Gauge = defineComponent({
   name: "Gauge",
-  description: "A level against a limit as a half-circle meter with the figure, e.g. CPU against 100%. min defaults to 0, max to 100.",
+  description: "A level against a limit as a half-circle meter, e.g. CPU against 100%; min 0, max 100 by default. bands [warnAt, badAt] mark good/warn/bad (warnAt > badAt when low is bad); needle adds a pointer.",
   props: z.object({
     value: z.number(),
     min: z.number().optional(),
@@ -117,6 +172,8 @@ const Gauge = defineComponent({
     label: z.string().optional(),
     tone,
     unit: z.string().optional(),
+    bands: z.array(z.number()).optional(),
+    needle: z.boolean().optional(),
   }),
   component: ({ props }) => {
     const min = isNum(props.min) ? props.min : 0;
@@ -125,19 +182,35 @@ const Gauge = defineComponent({
     const share = clamp((value - min) / (max - min), 0, 1);
     const unit = str(props.unit);
     const label = str(props.label);
+    const zoned = gaugeZones(finite(props.bands), min, max, value);
+    const state = zoned ? ZONE_WORD[zoned.at] : "";
+    const toward = (r: number, f: number) => ({ x: 80 - r * Math.cos(Math.PI * f), y: 80 - r * Math.sin(Math.PI * f) });
+    const tip = toward(64, share);
+    const [b1, b2] = [toward(42, share - 0.02), toward(42, share + 0.02)];
     return (
       <Chart className="bbui-numbers-gauge">
-        <div className="bbui-numbers-gauge-dial" role="img" aria-label={`${label || "Level"}: ${fmt(value, { unit })} on a scale of ${fmt(min)} to ${fmt(max, { unit })}`}>
+        <div className="bbui-numbers-gauge-dial" role="img" aria-label={`${label || "Level"}: ${fmt(value, { unit })} on a scale of ${fmt(min)} to ${fmt(max, { unit })}${state ? `, ${state.toLowerCase()}` : ""}`}>
           <svg viewBox="0 0 160 88" width="160" height="88" aria-hidden="true">
             <path className="bbui-numbers-gauge-track" d={arc(80, 80, 68, 0, 1)} />
+            {/* Outside the arc: the good, warn and bad zones as a thin ring when bands are given, and ticks on round values. */}
+            {zoned?.zones.map((z) => <path key={z.zone} className="bbui-numbers-gauge-zone" style={fillOf(z.zone)} d={arc(80, 80, 77, z.from, z.to)} />)}
+            {ticks(min, max, 4).values.filter((v) => v > min && v < max).map((v) => {
+              const [a, b] = [toward(75, (v - min) / (max - min)), toward(79, (v - min) / (max - min))];
+              return <line key={v} className={cx("bbui-numbers-gauge-tick", zoned && "bbui-numbers-gauge-cut")} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
+            })}
             {share > 0 ? (
               <Drawn>
-                <path className="bbui-numbers-gauge-arc bbui-numbers-fade" style={fillOf(props.tone)} d={arc(80, 80, 68, 0, share)} />
+                <path className="bbui-numbers-gauge-arc bbui-numbers-fade" style={fillOf(props.tone ?? zoned?.at)} d={arc(80, 80, 68, 0, share)} />
+              </Drawn>
+            ) : null}
+            {props.needle === true ? (
+              <Drawn>
+                <polygon className="bbui-numbers-needle bbui-enter" style={{ "--bbui-numbers-turn": `${-share * 180}deg` } as React.CSSProperties} points={`${b1.x},${b1.y} ${tip.x},${tip.y} ${b2.x},${b2.y}`} />
               </Drawn>
             ) : null}
           </svg>
           <span className="bbui-numbers-gauge-figure">
-            <span className="bbui-figure">{fmt(value)}</span>
+            <Counting className="bbui-figure" value={value} format={(n) => fmt(n, { decimals: decimalsIn(value) })} />
             {unit ? <span className="bbui-label"> {unit}</span> : null}
           </span>
         </div>
@@ -146,6 +219,11 @@ const Gauge = defineComponent({
           <span>{fmt(max)}</span>
         </div>
         {label ? <span className="bbui-label bbui-numbers-gauge-label">{label}</span> : null}
+        {zoned ? (
+          <span className="bbui-numbers-gauge-state" data-tone={zoned.at}>
+            {state}
+          </span>
+        ) : null}
       </Chart>
     );
   },
@@ -155,8 +233,8 @@ const Gauge = defineComponent({
 
 const Sparkline = defineComponent({
   name: "Sparkline",
-  description: "Tiny inline trend of a list of numbers, no axes, last value marked and printed. Fits in a Table cell or beside a figure.",
-  props: z.object({ values: z.array(z.number()), tone, label: z.string().optional() }),
+  description: "Tiny inline trend of a list of numbers, no axes; low, high and last marked, last printed with its direction. better: up or down colours it good or bad. Fits in a Table cell.",
+  props: z.object({ values: z.array(z.number()), tone, label: z.string().optional(), better: z.enum(["up", "down"]).optional() }),
   component: ({ props }) => {
     const id = `bbui-spark-${useId().replace(/[^\w-]/g, "")}`;
     const values = finite(props.values);
@@ -165,10 +243,10 @@ const Sparkline = defineComponent({
     const H = 28;
     const lo = Math.min(...values);
     const hi = Math.max(...values);
-    const x = (i: number) => 2 + (i / Math.max(1, values.length - 1)) * (W - 6);
-    const y = (v: number) => (hi === lo ? H / 2 : 3 + (1 - (v - lo) / (hi - lo)) * (H - 6));
-    const line = values.map((v, i) => `${i === 0 ? "M" : "L"} ${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
     const last = values[values.length - 1];
+    const trend = values.length > 1 ? Math.sign(last! - values[0]!) : 0;
+    const judged = trend !== 0 && (props.better === "up" || props.better === "down") ? (trend > 0 === (props.better === "up") ? "good" : "bad") : undefined;
+    const Arrow = trend > 0 ? ArrowUp : trend < 0 ? ArrowDown : ArrowRight;
     const summary =
       values.length > 1 ? `${label || "Trend"}: ${values.length} values from ${fmt(values[0]!)} to ${fmt(last!)}, low ${fmt(lo)}, high ${fmt(hi)}` : `${label || "Trend"}: not enough values yet`;
     return (
@@ -176,20 +254,20 @@ const Sparkline = defineComponent({
         {label ? <span className="bbui-label">{label}</span> : null}
         <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={summary}>
           {values.length > 1 ? (
-            <Drawn><g className="bbui-numbers-fade">
-              <defs>
-                <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0" className="bbui-numbers-spark-stop" />
-                  <stop offset="1" className="bbui-numbers-spark-stop" style={{ stopOpacity: 0 }} />
-                </linearGradient>
-              </defs>
-              <path d={`${line} L ${x(values.length - 1).toFixed(1)} ${H} L ${x(0).toFixed(1)} ${H} Z`} style={{ fill: `url(#${id})` }} />
-              <path className="bbui-numbers-line" d={line} />
-              <circle className="bbui-numbers-dot" cx={x(values.length - 1)} cy={y(last!)} r={2.75} />
-            </g></Drawn>
+            <Drawn>
+              <SparkMarks values={values} w={W} h={H} id={id} />
+            </Drawn>
           ) : null}
         </svg>
-        <span className="bbui-numbers-value">{isNum(last) ? fmt(last) : "-"}</span>
+        <span className="bbui-numbers-value bbui-numbers-spark-last" data-tone={judged}>
+          {values.length > 1 ? (
+            <>
+              <Arrow {...ICON} size={12} />
+              <span className="bbui-sr">{trend > 0 ? "up to " : trend < 0 ? "down to " : "flat at "}</span>
+            </>
+          ) : null}
+          {isNum(last) ? fmt(last) : "-"}
+        </span>
       </span>
     );
   },
@@ -199,7 +277,7 @@ const Sparkline = defineComponent({
 
 const SegmentedBarPart = defineComponent({
   name: "SegmentedBarPart",
-  description: "One share of a SegmentedBar. tone only for real state; parts without one take the accent ramp in order.",
+  description: "One share of a SegmentedBar. tone only for real state; parts without one take the series colours in order.",
   props: z.object({ label: z.string(), value: z.number(), tone }),
   component: () => null,
 });
@@ -218,7 +296,7 @@ const SegmentedBar = defineComponent({
     const total = parts.reduce((s, p) => s + p.value, 0);
     let ramp = 0;
     const shown = parts.map((p) => ({ ...p, share: total > 0 ? p.value / total : 0, step: p.tone ? null : ramp++ }));
-    const swatch = (p: (typeof shown)[number]) => (p.tone ? { className: "bbui-numbers-tone", style: fillOf(p.tone) } : { className: `bbui-numbers-s${Math.min(p.step!, 5)}` });
+    const swatch = (p: (typeof shown)[number]) => (p.tone ? { className: "bbui-numbers-tone", style: fillOf(p.tone) } : { className: cat(p.step!) });
     return (
       <Chart className="bbui-numbers-segments">
         <div
@@ -259,12 +337,24 @@ const day = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short",
 const monthName = new Intl.DateTimeFormat(undefined, { month: "short", timeZone: "UTC" });
 const dayOf = (date: string) => day.format(new Date(`${date}T00:00:00Z`));
 
-function Key({ low, high }: { low: string; high: string }) {
+/** Matrix colours (math.ts SEQUENCE, diverge): a place on well, accent, ink, or a signed step either side of a grey zero. */
+const WELL = "var(--bbui-well)";
+const ZERO = "color-mix(in oklch, var(--bbui-muted) 30%, var(--bbui-well))";
+const seqColor = (p: number) =>
+  p <= 1 ? `color-mix(in oklch, var(--bbui-accent) ${Math.round(p * 100)}%, var(--bbui-well))` : `color-mix(in oklch, var(--bbui-ink) ${Math.round((p - 1) * 100)}%, var(--bbui-accent))`;
+const STEPS = 3;
+const divColor = (step: number) => (step === 0 ? ZERO : `color-mix(in oklch, ${step > 0 ? "var(--bbui-accent)" : "var(--bbui-c6)"} ${Math.round((Math.abs(step) / STEPS) * 100)}%, ${ZERO})`);
+const DIVERGING = [-3, -2, -1, 0, 1, 2, 3].map(divColor);
+
+/** The scale under a matrix: its colours between the low and high ends, and 0 under the grey middle when it diverges. */
+function Key({ low, high, colors, zero = false }: { low: string; high: string; colors: string[]; zero?: boolean }) {
   return (
     <div className="bbui-numbers-key bbui-numbers-tick" aria-hidden="true">
       <span>{low}</span>
-      {[0, 1, 2, 3, 4].map((l) => (
-        <span key={l} className={cx("bbui-numbers-swatch", `bbui-numbers-l${l}`)} />
+      {colors.map((c, i) => (
+        <span key={i} className="bbui-numbers-swatch" style={{ background: c }}>
+          {zero && i === (colors.length - 1) / 2 ? <span className="bbui-numbers-key-zero">0</span> : null}
+        </span>
       ))}
       <span>{high}</span>
     </div>
@@ -282,6 +372,10 @@ const CalendarHeatmap = defineComponent({
     const [ref, width] = useWidth();
     const { weeks, cells, months } = calendarLayout(parseDays(props.days));
     const max = Math.max(0, ...cells.map((c) => c.value));
+    // Any day below zero turns the scale diverging: two hues either side of a grey zero, symmetric on the largest magnitude.
+    const low = Math.min(0, ...cells.map((c) => c.value));
+    const reach = Math.max(-low, max);
+    const colorOf = (v: number) => (low < 0 ? divColor(diverge(v, reach, STEPS)) : v > 0 ? seqColor(SEQUENCE[level(v, max)]!) : WELL);
     const gutter = 28;
     const pitch = clamp(Math.floor((width - gutter) / Math.max(1, weeks)), 11, 18);
     const size = pitch - 3;
@@ -310,14 +404,12 @@ const CalendarHeatmap = defineComponent({
             ))}
             <Drawn><g className="bbui-numbers-fade">
               {cells.map((c) => (
-                <rect key={c.date} className={`bbui-numbers-l${level(c.value, max)}`} x={gutter + c.col * pitch} y={top + c.row * pitch} width={size} height={size} rx={2}>
-                  <title>{`${dayOf(c.date)}: ${fmt(c.value)}`}</title>
-                </rect>
+                <rect key={c.date} style={{ fill: colorOf(c.value) }} x={gutter + c.col * pitch} y={top + c.row * pitch} width={size} height={size} rx={2} data-tip={`${dayOf(c.date)}: ${fmt(c.value)}`} />
               ))}
             </g></Drawn>
           </svg>
         </div>
-        <Key low="Less" high="More" />
+        {low < 0 ? <Key low={fmt(-reach)} high={fmt(reach)} colors={DIVERGING} zero /> : <Key low="Less" high="More" colors={[WELL, ...SEQUENCE.slice(1).map(seqColor)]} />}
       </Chart>
     );
   },
@@ -327,39 +419,88 @@ const CalendarHeatmap = defineComponent({
 
 const Treemap = defineComponent({
   name: "Treemap",
-  description: 'Sizes as nested rectangles, e.g. bundle or disk usage. items: [{path: "src/ui/app.tsx", size: 3021}]; "/" in path nests. Labels show where they fit.',
+  description: 'Sizes as nested rectangles, e.g. bundle or disk usage. items: [{path: "src/ui/app.tsx", size: 3021}]; "/" in path nests, one colour per top folder. Click a folder to zoom in.',
   props: z.object({ items: z.array(z.object({ path: z.string(), size: z.number() })), unit: z.string().optional() }),
   component: ({ props }) => {
     const [ref, width] = useWidth();
+    const ready = !useStreaming();
+    const [path, setPath] = useState<string | null>(null);
+    const wrap = useRef<HTMLDivElement>(null);
+    // Zooming remounts the tiles: when focus was in the chart it moves to the folder just left (zooming out) or the map.
+    const refocus = useRef<string | null>(null);
+    useEffect(() => {
+      if (refocus.current === null) return;
+      (ref.current?.querySelector<HTMLElement>(`[data-zoom="${CSS.escape(refocus.current)}"]`) ?? ref.current)?.focus();
+      refocus.current = null;
+    }, [path]);
     const unit = str(props.unit);
     const items = list<{ path?: unknown; size?: unknown }>(props.items).filter((i): i is { path: string; size: number } => typeof i?.path === "string" && isNum(i.size));
     const tree = buildTree(items);
+    const chain = trail(tree, path ?? tree.path);
+    const node = chain[chain.length - 1]!;
+    const parent = chain[chain.length - 2];
+    // Hues follow the top folders in layout order (largest first), so a zoomed-in folder keeps the colour it had.
+    const tops = tree.children.filter((c) => c.size > 0).sort((a, b) => b.size - a.size);
     const height = Math.round(clamp(width * 0.56, 200, 360));
-    const tiles = layoutTreemap(tree, width, height);
-    const largest = [...items].sort((a, b) => b.size - a.size).slice(0, 3);
-    const summary = `Treemap of ${items.length} items totalling ${fmt(tree.size, { unit })}${largest.length ? `; largest ${largest.map((i) => `${i.path} ${fmt(i.size, { unit })}`).join(", ")}` : ""}`;
+    const tiles = layoutTreemap(node, width, height, chain[1] ? { branch: tops.indexOf(chain[1]) } : {});
+    const folders = new Set(node.children.filter((c) => c.children.length > 0).map((c) => c.path));
+    const zoom = (to: string) => {
+      refocus.current = wrap.current?.contains(document.activeElement) ? node.path : null;
+      setPath(to);
+    };
+    const largest = [...items].filter((i) => i.path === node.path || i.path.startsWith(node.path ? `${node.path}/` : "")).sort((a, b) => b.size - a.size).slice(0, 3);
+    const summary = `Treemap of ${node.path || "all items"}, ${fmt(node.size, { unit })} in ${node.children.length} parts${largest.length ? `; largest ${largest.map((i) => `${i.path} ${fmt(i.size, { unit })}`).join(", ")}` : ""}`;
     return (
       <Chart className="bbui-numbers-treemap">
-        <div ref={ref} className="bbui-numbers-treemap-area" style={{ height }} role="img" aria-label={summary}>
-          <Drawn>
-          {tiles.map((t) => {
-            const fits = t.leaf ? t.w >= 64 && t.h >= 34 : t.header;
-            return (
-              <div
-                key={`${t.node.path}|${t.leaf}`}
-                className={cx("bbui-numbers-tile bbui-numbers-fade", t.leaf ? `bbui-numbers-t${t.branch % 4}` : "bbui-numbers-group")}
-                style={{ left: t.x, top: t.y, width: t.w, height: t.h }}
-                title={`${t.node.path}: ${fmt(t.node.size, { unit })} (${pct(t.node.size / tree.size)})`}
-              >
-                {fits ? (
-                  <span className="bbui-numbers-tile-text">
-                    <span className="bbui-numbers-name">{t.node.name}</span> <span className="bbui-numbers-tick">{fmt(t.node.size, { unit, compact: true })}</span>
-                  </span>
-                ) : null}
-              </div>
-            );
-          })}
-          </Drawn>
+        <div
+          ref={wrap}
+          onKeyDown={(e) => {
+            if (parent && e.key === "Escape") {
+              e.stopPropagation();
+              zoom(parent.path);
+            }
+          }}
+        >
+          {parent ? (
+            <div className="bbui-numbers-zoombar">
+              <Button onClick={() => zoom(parent.path)} aria-label={`Back to ${parent.path || "all items"}`}>
+                <ChevronLeft {...ICON} />
+                Back
+              </Button>
+              <span className="bbui-numbers-name">{node.path}</span>
+              <span className="bbui-numbers-share">{fmt(node.size, { unit })}</span>
+            </div>
+          ) : null}
+          <div ref={ref} className="bbui-numbers-treemap-area" style={{ height }} role="group" aria-label={summary} tabIndex={-1}>
+            <Drawn>
+              {tiles.map((t) => {
+                const into = childOf(node.path, t.node.path);
+                const target = ready && into !== null && folders.has(into) ? into : null;
+                // One button per folder at this level; the tiles inside it click through to the same zoom.
+                const button = target !== null && !t.leaf && t.depth === 0;
+                const size = t.leaf ? tileLabel(t.w, t.h) : t.header ? "h" : null;
+                return (
+                  <div
+                    key={`${t.node.path}|${t.leaf}`}
+                    className={cx("bbui-numbers-tile bbui-numbers-fade", cat(t.branch), t.leaf ? "bbui-numbers-leaf" : "bbui-numbers-group", target && "bbui-numbers-zoom", size && `bbui-numbers-tile-${size}`)}
+                    style={{ left: t.x, top: t.y, width: t.w, height: t.h, "--bbui-numbers-mix": `${t.leaf ? Math.max(32, 56 - t.depth * 8) : 14}%` } as React.CSSProperties}
+                    data-tip={`${t.node.path}: ${fmt(t.node.size, { unit })} (${pct(t.node.size / node.size)})${target ? `. Click to zoom into ${target}` : ""}`}
+                    onClick={target ? () => zoom(target) : undefined}
+                    {...(button
+                      ? { role: "button", tabIndex: 0, "data-zoom": target, "aria-label": `${t.node.path}: ${fmt(t.node.size, { unit })}, ${pct(t.node.size / node.size)}. Zoom in`, onKeyDown: press(() => zoom(target)) }
+                      : { "aria-hidden": true })}
+                  >
+                    {size ? (
+                      <span className="bbui-numbers-tile-text">
+                        <span className="bbui-numbers-name">{t.node.name}</span>
+                        {size === "s" ? null : <> <span className="bbui-numbers-tick">{fmt(t.node.size, { unit, compact: true })}</span></>}
+                      </span>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </Drawn>
+          </div>
         </div>
       </Chart>
     );
@@ -407,12 +548,20 @@ const Histogram = defineComponent({
             <Drawn><g className="bbui-numbers-gy">
               {counts.map((c, i) =>
                 c > 0 ? (
-                  <path key={i} className="bbui-numbers-mark" d={barTo(left + i * bw + 0.5, y(0), y(c), Math.max(1, bw - 1))}>
-                    <title>{`${fmt(edges[i]!)} to ${fmt(edges[i + 1]!, { unit })}: ${c}`}</title>
-                  </path>
+                  <path key={i} className="bbui-numbers-mark" d={barTo(left + i * bw + 0.5, y(0), y(c), Math.max(1, bw - 1))} data-tip={`${fmt(edges[i]!)} to ${fmt(edges[i + 1]!, { unit })}: ${c}`} />
                 ) : null,
               )}
             </g></Drawn>
+            {counts.length ? (
+              <Drawn><g className="bbui-numbers-fade bbui-numbers-jit" aria-hidden="true">
+                {/* Every value (sampled past 400) at its own x, jittered up its bar. */}
+                {jittered(values).map((d, i) => {
+                  const at = (d.value - edges[0]!) / (edges[edges.length - 1]! - edges[0]!);
+                  const c = counts[clamp(Math.floor(at * counts.length + 1e-9), 0, counts.length - 1)]!;
+                  return <circle key={i} cx={left + at * plotW} cy={y(0) - (y(0) - y(c)) * (0.1 + 0.8 * d.jitter)} r={1.75} />;
+                })}
+              </g></Drawn>
+            ) : null}
             {edges.map((e, i) =>
               i % every === 0 ? (
                 <text key={i} className="bbui-numbers-tick" x={left + i * bw} y={H - 4} textAnchor={i === 0 ? "start" : i === edges.length - 1 ? "end" : "middle"}>
@@ -429,7 +578,7 @@ const Histogram = defineComponent({
 });
 
 /** A vertical bar from its base at y0 to its data end at y1 (above or below), rounded 2px at the data end only. */
-function barTo(x: number, y0: number, y1: number, w: number) {
+export function barTo(x: number, y0: number, y1: number, w: number) {
   const r = Math.min(2, w / 2, Math.abs(y1 - y0)) * Math.sign(y0 - y1);
   return `M ${x} ${y0} V ${y1 + r} Q ${x} ${y1} ${x + Math.abs(r)} ${y1} H ${x + w - Math.abs(r)} Q ${x + w} ${y1} ${x + w} ${y1 + r} V ${y0} Z`;
 }
@@ -444,8 +593,12 @@ const BoxPlot = defineComponent({
     const [ref, width] = useWidth();
     const unit = str(props.unit);
     const groups = list<{ label?: unknown; values?: unknown }>(props.groups)
-      .map((g) => ({ label: str(g?.label), stats: boxStats(finite(g?.values)) }))
-      .filter((g): g is { label: string; stats: NonNullable<typeof g.stats> } => g.stats !== null);
+      .map((g) => {
+        const values = finite(g?.values);
+        return { label: str(g?.label), values, stats: boxStats(values) };
+      })
+      .filter((g): g is { label: string; values: number[]; stats: NonNullable<typeof g.stats> } => g.stats !== null);
+    const perGroup = Math.max(1, Math.floor(400 / Math.max(1, groups.length)));
     const all = groups.flatMap((g) => [g.stats.min, g.stats.max]);
     const axis = ticks(Math.min(0, ...all), Math.max(...all, 1), 4);
     const pad = 12;
@@ -466,8 +619,12 @@ const BoxPlot = defineComponent({
                   {axis.values.map((v) => (
                     <line key={v} className="bbui-numbers-grid" x1={x(v)} x2={x(v)} y1={0} y2={24} />
                   ))}
-                  <Drawn><g className="bbui-numbers-fade">
-                    <title>{`${g.label}: min ${fmt(s.min)}, q1 ${fmt(s.q1)}, median ${fmt(s.median)}, q3 ${fmt(s.q3)}, max ${fmt(s.max, { unit })}`}</title>
+                  <Drawn><g className="bbui-numbers-fade" data-tip={`${g.label}: min ${fmt(s.min)}, q1 ${fmt(s.q1)}, median ${fmt(s.median)}, q3 ${fmt(s.q3)}, max ${fmt(s.max, { unit })}`}>
+                    <g className="bbui-numbers-jit">
+                      {jittered(g.values, perGroup).map((d, j) => (
+                        <circle key={j} cx={x(d.value)} cy={12 + (d.jitter - 0.5) * 16} r={1.75} />
+                      ))}
+                    </g>
                     <line className="bbui-numbers-whisker" x1={x(s.low)} x2={x(s.q1)} y1={12} y2={12} />
                     <line className="bbui-numbers-whisker" x1={x(s.q3)} x2={x(s.high)} y1={12} y2={12} />
                     <line className="bbui-numbers-whisker" x1={x(s.low)} x2={x(s.low)} y1={7} y2={17} />
@@ -512,10 +669,15 @@ const Heatmap = defineComponent({
     const columns = list<unknown>(props.columns).map(str);
     const unit = str(props.unit);
     const ready = !useStreaming();
+    const [hot, setHot] = useState<{ r: number; c: number } | null>(null);
     const matrix = rows.map((_, r) => columns.map((_, c) => list<unknown>(list<unknown>(props.values)[r])[c]));
     const all = matrix.flat().filter(isNum);
     const min = Math.min(...all);
     const max = Math.max(...all);
+    // Values below zero turn the scale diverging: two hues either side of a grey zero, symmetric on the largest magnitude.
+    const reach = Math.max(Math.abs(min), Math.abs(max));
+    const colorOf = (v: number) => (min < 0 ? divColor(diverge(v, reach, STEPS)) : seqColor(SEQUENCE[band(v, min, max)]!));
+    const crossed = (r: number, c: number) => hot !== null && (hot.r === r || hot.c === c);
     let peak = { r: 0, c: 0 };
     matrix.forEach((row, r) => row.forEach((v, c) => isNum(v) && v === max && (peak = { r, c })));
     const summary = all.length
@@ -524,28 +686,38 @@ const Heatmap = defineComponent({
     return (
       <Chart className="bbui-numbers-heatmap">
         <div className="bbui-numbers-scroll">
-          <div className="bbui-numbers-matrix" style={{ gridTemplateColumns: `max-content repeat(${columns.length}, minmax(14px, 1fr))` }} role="img" aria-label={summary}>
+          <div
+            className="bbui-numbers-matrix"
+            style={{ gridTemplateColumns: `max-content repeat(${columns.length}, minmax(14px, 1fr))` }}
+            role="img"
+            aria-label={summary}
+            onPointerLeave={() => setHot(null)}
+          >
             <span />
             {columns.map((c, i) => (
-              <span key={i} className="bbui-numbers-tick bbui-numbers-col">
+              <span key={i} className={cx("bbui-numbers-tick bbui-numbers-col", hot?.c === i && "bbui-numbers-cross-label")}>
                 {c}
               </span>
             ))}
             {matrix.map((row, r) => (
               <Fragment key={r}>
-                <span className="bbui-numbers-tick bbui-numbers-rowname">{rows[r]}</span>
+                <span className={cx("bbui-numbers-tick bbui-numbers-rowname", hot?.r === r && "bbui-numbers-cross-label")}>{rows[r]}</span>
                 {row.map((v, c) => (
                   <span
                     key={c}
-                    className={cx("bbui-numbers-cell", !isNum(v) ? "bbui-numbers-none" : ready ? `bbui-numbers-fade bbui-numbers-l${band(v, min, max)}` : "bbui-numbers-l0")}
-                    title={`${rows[r]}, ${columns[c]}: ${isNum(v) ? fmt(v, { unit }) : "no data"}`}
+                    className={cx("bbui-numbers-cell", !isNum(v) ? "bbui-numbers-none" : ready && "bbui-numbers-fade", crossed(r, c) && (hot!.r === r && hot!.c === c ? "bbui-numbers-cross-at" : "bbui-numbers-cross"))}
+                    style={isNum(v) ? { background: ready ? colorOf(v) : WELL } : undefined}
+                    data-tip={`${rows[r]}, ${columns[c]}: ${isNum(v) ? fmt(v, { unit }) : "no data"}`}
+                    onPointerEnter={() => setHot((h) => (h?.r === r && h.c === c ? h : { r, c }))}
                   />
                 ))}
               </Fragment>
             ))}
           </div>
         </div>
-        {all.length ? <Key low={fmt(min)} high={fmt(max, { unit })} /> : null}
+        {all.length ? (
+          min < 0 ? <Key low={fmt(-reach)} high={fmt(reach, { unit })} colors={DIVERGING} zero /> : <Key low={fmt(min)} high={fmt(max, { unit })} colors={SEQUENCE.map(seqColor)} />
+        ) : null}
       </Chart>
     );
   },
@@ -555,8 +727,8 @@ const Heatmap = defineComponent({
 
 const Funnel = defineComponent({
   name: "Funnel",
-  description: "Stages of a flow as shrinking bars with the conversion from the step before. stages: [{label, value}] in flow order.",
-  props: z.object({ stages: z.array(z.object({ label: z.string(), value: z.number() })), unit: z.string().optional() }),
+  description: 'Stages of a flow as shrinking bars with the conversion from the step before. stages: [{label, value}] in flow order. shape "taper" draws a funnel of trapezoids.',
+  props: z.object({ stages: z.array(z.object({ label: z.string(), value: z.number() })), unit: z.string().optional(), shape: z.enum(["bars", "taper"]).optional() }),
   component: ({ props }) => {
     const unit = str(props.unit);
     const stages = list<{ label?: unknown; value?: unknown }>(props.stages)
@@ -566,26 +738,43 @@ const Funnel = defineComponent({
     const first = stages[0]?.value ?? 0;
     const last = stages[stages.length - 1]?.value ?? 0;
     const step = (i: number) => (i > 0 && stages[i - 1]!.value > 0 ? stages[i]!.value / stages[i - 1]!.value : null);
-    const summary = `Funnel of ${stages.length} stages: ${stages.map((s, i) => `${s.label} ${fmt(s.value, { unit })}${step(i) !== null ? ` (${pct(step(i)!)} of the step before)` : ""}`).join(", ")}`;
+    const drop = biggestDrop(stages.map((s) => s.value));
+    const tapered = props.shape === "taper";
+    const widths = taper(stages.map((s) => s.value));
+    const summary = `Funnel of ${stages.length} stages: ${stages.map((s, i) => `${s.label} ${fmt(s.value, { unit })}${step(i) !== null ? ` (${pct(step(i)!)} of the step before${i === drop ? ", the biggest drop" : ""})` : ""}`).join(", ")}`;
     return (
       <Chart className="bbui-numbers-funnel">
-        <ol role="img" aria-label={summary}>
-          {stages.map((s, i) => (
-            <li key={i}>
-              <div className="bbui-numbers-progress-head">
-                <span className="bbui-numbers-name">{s.label}</span>
-                <span>
-                  <span className="bbui-numbers-value">{fmt(s.value, { unit })}</span>
-                  {step(i) !== null ? <span className="bbui-numbers-share"> {pct(step(i)!)} of previous</span> : null}
-                </span>
-              </div>
-              <div className="bbui-numbers-lane">
-                <Drawn>
-                  <span className="bbui-numbers-bar bbui-numbers-gx" style={{ ...fillOf("accent"), width: `${top > 0 ? (s.value / top) * 100 : 0}%` }} />
-                </Drawn>
-              </div>
-            </li>
-          ))}
+        <ol role="img" aria-label={summary} className={cx(tapered && "bbui-numbers-tapered")}>
+          {stages.map((s, i) => {
+            const fill = fillOf(i === drop ? "warn" : "accent");
+            const [a, b] = widths[i]!;
+            return (
+              <li key={i}>
+                {tapered ? (
+                  <svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
+                    <Drawn>
+                      <polygon className="bbui-numbers-trap bbui-numbers-fade" style={fill} points={`${50 - a * 50},0 ${50 + a * 50},0 ${50 + b * 50},10 ${50 - b * 50},10`} />
+                    </Drawn>
+                  </svg>
+                ) : null}
+                <div className="bbui-numbers-progress-head">
+                  <span className="bbui-numbers-name">{s.label}</span>
+                  <span>
+                    <Counting className="bbui-numbers-value" value={s.value} format={(n) => fmt(n, { unit, decimals: decimalsIn(s.value) })} />
+                    {step(i) !== null ? <span className="bbui-numbers-chip">{pct(step(i)!)} of previous</span> : null}
+                    {i === drop ? <span className="bbui-numbers-drop">Biggest drop</span> : null}
+                  </span>
+                </div>
+                {tapered ? null : (
+                  <div className="bbui-numbers-lane">
+                    <Drawn>
+                      <span className="bbui-numbers-bar bbui-numbers-gx" style={{ ...fill, width: `${top > 0 ? (s.value / top) * 100 : 0}%` }} />
+                    </Drawn>
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ol>
         {stages.length > 1 && first > 0 ? <span className="bbui-numbers-tick">Overall {pct(last / first)} of the first stage</span> : null}
       </Chart>
@@ -595,13 +784,22 @@ const Funnel = defineComponent({
 
 // KeyValue ------------------------------------------------------------------------------------
 
+/** Values that read as code, paths, hashes, IDs or times (no spaces, at least one digit or symbol) are set in mono. */
+const codeLike = (text: string) => /^[\w./:#@+-]+$/.test(text) && /[\d./_:#@]/.test(text);
+
 const KeyValue = defineComponent({
   name: "KeyValue",
-  description: 'Facts as a list of name and value, e.g. {Branch: "fix/upload", Author: "sam"} or [["Branch", "fix/upload"]]. Values may be components like Tag.',
+  description: 'Facts as a list of name and value, e.g. {Branch: "fix/upload", Author: "sam"} or [["Branch", "fix/upload", Icon("git-branch", "tools")]] with an optional icon. Values may be components like Tag.',
   props: z.object({ pairs: z.union([z.record(z.string(), z.any()), z.array(z.array(z.any()))]) }),
   component: ({ props, renderNode }) => {
+    const [copied, setCopied] = useState<{ at: number; ok: boolean } | null>(null);
+    useEffect(() => {
+      if (!copied) return;
+      const timer = setTimeout(() => setCopied(null), 1600);
+      return () => clearTimeout(timer);
+    }, [copied]);
     const raw: unknown = props.pairs;
-    const pairs = (Array.isArray(raw) ? raw.filter(Array.isArray).map((p) => [p[0], p[1]] as const) : raw && typeof raw === "object" ? Object.entries(raw) : []).filter(
+    const pairs = (Array.isArray(raw) ? raw.filter(Array.isArray).map((p) => [p[0], p[1], p[2]] as const) : raw && typeof raw === "object" ? Object.entries(raw).map(([k, v]) => [k, v, null] as const) : []).filter(
       ([k]) => typeof k === "string" || isNum(k),
     );
     const show = (v: unknown): ReactNode => {
@@ -611,15 +809,41 @@ const KeyValue = defineComponent({
       if (typeof v === "object") return renderNode(v);
       return String(v);
     };
+    const clipboard = typeof navigator !== "undefined" && !!navigator.clipboard;
+    const copy = (at: number, text: string) =>
+      navigator.clipboard.writeText(text).then(
+        () => setCopied({ at, ok: true }),
+        () => setCopied({ at, ok: false }),
+      );
     return (
-      <dl className="bbui bbui-numbers-facts">
-        {pairs.map(([k, v], i) => (
-          <div key={i} className="bbui-numbers-fact">
-            <dt className="bbui-label">{String(k)}</dt>
-            <dd>{show(v)}</dd>
-          </div>
-        ))}
-      </dl>
+      <div className="bbui bbui-numbers-kv">
+        <dl className="bbui-numbers-facts">
+          {pairs.map(([k, v, icon], i) => {
+            // Text and numbers copy as written; components and yes/no do not.
+            const text = (typeof v === "string" && v !== "") || isNum(v) ? String(v) : null;
+            const done = copied?.at === i && copied.ok;
+            return (
+              <div key={i} className="bbui-numbers-fact">
+                <dt className="bbui-label">
+                  {icon && typeof icon === "object" ? <span className="bbui-numbers-fact-icon">{renderNode(icon)}</span> : null}
+                  {String(k)}
+                </dt>
+                <dd>
+                  <span className={cx(typeof v === "string" && codeLike(v) && "bbui-numbers-code")}>{show(v)}</span>
+                  {text !== null ? (
+                    <button type="button" className="bbui-numbers-copy" data-done={done || undefined} aria-label={`Copy ${String(k)}`} disabled={!clipboard} onClick={() => copy(i, text)}>
+                      {done ? <Check {...ICON} /> : <Copy {...ICON} />}
+                    </button>
+                  ) : null}
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+        <span className="bbui-sr" aria-live="polite">
+          {copied ? (copied.ok ? `Copied ${String(pairs[copied.at]?.[0] ?? "")}` : "Could not copy. Select the value and copy it by hand.") : ""}
+        </span>
+      </div>
     );
   },
 });
@@ -628,14 +852,16 @@ const KeyValue = defineComponent({
 
 const Grid = defineComponent({
   name: "Grid",
-  description: "Equal tiles side by side for comparable items (Gauges, small charts, short cards). columns defaults to 2; one column when narrow.",
-  props: z.object({ children: z.array(z.any()), columns: z.number().optional() }),
+  description: "Tiles side by side for comparable items (Gauges, small charts, short cards). columns defaults to 2; widths [2, 1] makes unequal columns, e.g. a chart beside its notes. One column when narrow.",
+  props: z.object({ children: z.array(z.any()), columns: z.number().optional(), widths: z.array(z.number()).optional() }),
   component: ({ props, renderNode }) => {
     const children = list<unknown>(props.children);
     const columns = Math.round(clamp(isNum(props.columns) ? props.columns : 2, 1, 4));
+    const widths = list<unknown>(props.widths).filter((w): w is number => isNum(w) && w > 0).slice(0, 4);
+    const tracks = widths.length >= 2 ? widths.map((w) => `minmax(0, ${Math.round(w * 100) / 100}fr)`).join(" ") : undefined;
     return (
-      <div className="bbui bbui-numbers-grid">
-        <div className="bbui-numbers-tiles" style={{ "--bbui-numbers-cols": columns } as React.CSSProperties}>
+      <div className="bbui bbui-numbers-gridbox">
+        <div className="bbui-numbers-tiles" style={{ "--bbui-numbers-cols": columns, "--bbui-numbers-tracks": tracks } as React.CSSProperties}>
           {children.map((child, i) => (
             <div key={i} className="bbui-numbers-tilecell">
               {renderNode(child)}
@@ -669,6 +895,7 @@ const Sankey = defineComponent({
     label: z.string().optional(),
   }),
   component: ({ props }) => {
+    const uid = `bbui-sankey-${useId().replace(/[^\w-]/g, "")}`;
     const [ref, width] = useWidth();
     const [active, setActive] = useState<string | number | null>(null);
     const unit = str(props.unit);
@@ -693,11 +920,21 @@ const Sankey = defineComponent({
         ? `${label || "Flows"}: no flows yet`
         : `${label || "Flows"}: ${fmt(sources.reduce((s, n) => s + n.out, 0), { unit })} from ${sources.map((n) => n.name).join(", ")} across ${columns} stages; biggest flows ${biggest.map((b) => `${b.from} to ${b.to} ${fmt(b.value, { unit })}`).join(", ")}`;
     const hot = (b: FlowBand, i: number) => active === i || active === b.from || active === b.to;
+    // One series colour per node in order (the 9th and up share grey); ribbons shade from source to target colour.
+    const hue = new Map(nodes.map((n, i) => [n.name, cat(i)]));
     return (
       <Chart className="bbui-numbers-sankey" label={label}>
         <div ref={ref} className="bbui-numbers-scroll">
           <svg width={left + nodeW + step * Math.max(0, last) + right} height={height} role="img" aria-label={summary}>
             <Drawn><g className="bbui-numbers-fade">
+              <defs>
+                {bands.map((b, i) => (
+                  <linearGradient key={i} id={`${uid}-${i}`} gradientUnits="userSpaceOnUse" x1={x(b.source.col) + nodeW} x2={x(b.target.col)} y1={0} y2={0}>
+                    <stop offset="0" className={cx("bbui-numbers-flow-stop", hue.get(b.from))} />
+                    <stop offset="1" className={cx("bbui-numbers-flow-stop", hue.get(b.to))} />
+                  </linearGradient>
+                ))}
+              </defs>
               {bands.map((b, i) => {
                 const x0 = x(b.source.col) + nodeW;
                 const x1 = x(b.target.col);
@@ -706,17 +943,16 @@ const Sankey = defineComponent({
                   <path
                     key={i}
                     className={cx("bbui-numbers-flow", hot(b, i) && "bbui-numbers-hot")}
+                    style={{ fill: `url(#${uid}-${i})` }}
                     d={`M ${x0} ${b.sy} C ${mid} ${b.sy} ${mid} ${b.ty} ${x1} ${b.ty} V ${b.ty + b.w} C ${mid} ${b.ty + b.w} ${mid} ${b.sy + b.w} ${x0} ${b.sy + b.w} Z`}
                     onMouseEnter={() => setActive(i)}
                     onMouseLeave={() => setActive(null)}
-                  >
-                    <title>{`${b.from} to ${b.to}: ${fmt(b.value, { unit })}`}</title>
-                  </path>
+                   data-tip={`${b.from} to ${b.to}: ${fmt(b.value, { unit })}`} />
                 );
               })}
               {nodes.map((n) => (
                 <g key={n.name} className="bbui-numbers-hit" tabIndex={0} aria-label={`${n.name}: ${fmt(n.in, { unit })} in, ${fmt(n.out, { unit })} out`} {...hover(n.name, setActive)}>
-                  <rect className={`bbui-numbers-s${Math.min(n.col, 4)}`} x={x(n.col)} y={n.y} width={nodeW} height={Math.max(1, n.h)} rx={2} />
+                  <rect className={hue.get(n.name)} x={x(n.col)} y={n.y} width={nodeW} height={Math.max(1, n.h)} rx={2} />
                   <text className="bbui-numbers-label" x={n.col === 0 ? x(0) - gap : x(n.col) + nodeW + gap} y={n.y + n.h / 2 + 4} textAnchor={n.col === 0 ? "end" : "start"}>
                     {n.name} <tspan className="bbui-numbers-tick">{short(n.value, unit)}</tspan>
                   </text>
@@ -792,8 +1028,7 @@ const Quadrant = defineComponent({
             <text className="bbui-numbers-tick" transform={`translate(12 ${top + S / 2}) rotate(-90)`} textAnchor="middle">{yLabel}</text>
             <Drawn><g className="bbui-numbers-fade" style={fillOf("accent")}>
               {marks.map((m, i) => (
-                <g key={i}>
-                  <title>{`${m.label}: ${xLabel} ${fmt(m.x)}, ${yLabel} ${fmt(m.y)}`}</title>
+                <g key={i} data-tip={`${m.label}: ${xLabel} ${fmt(m.x)}, ${yLabel} ${fmt(m.y)}`}>
                   <circle className="bbui-numbers-dot" cx={m.cx} cy={m.cy} r={4} />
                   <text className="bbui-numbers-label" x={m.flip ? m.cx - 7 : m.cx + 7} y={clamp(ys[i]!, top + 11, top + S - 3)} textAnchor={m.flip ? "end" : "start"}>
                     {m.label}
@@ -851,8 +1086,9 @@ const Bullet = defineComponent({
               <div className="bbui-numbers-progress-head">
                 <span className="bbui-numbers-name">{r.label}</span>
                 <span>
-                  <span className="bbui-numbers-value">{fmt(r.value, { unit })}</span>
+                  <Counting className="bbui-numbers-value" value={r.value} format={(n) => fmt(n, { unit, decimals: decimalsIn(r.value) })} />
                   <span className="bbui-numbers-share"> {of(r)}</span>
+                  {r.value > r.target ? <span className="bbui-numbers-over">Past target</span> : null}
                 </span>
               </div>
               <div className="bbui-numbers-bands">
@@ -860,7 +1096,11 @@ const Bullet = defineComponent({
                   <span key={j} className={`bbui-numbers-${SHADES[r.edges.length - 1]![j]}`} style={{ left: at(r.edges[j - 1] ?? 0, r.max), right: `${100 - clamp(e / r.max, 0, 1) * 100}%` }} />
                 ))}
                 <Drawn>
-                  <span className="bbui-numbers-bar bbui-numbers-gx" style={{ ...fillOf(r.tone), width: at(r.value, r.max) }} />
+                  {/* Past the target, the stretch beyond it is veiled lighter so the overshoot reads at a glance. */}
+                  <span
+                    className={cx("bbui-numbers-bar bbui-numbers-gx", r.value > r.target && r.target > 0 && "bbui-numbers-past")}
+                    style={{ ...fillOf(r.tone), width: at(r.value, r.max), "--bbui-numbers-past": `${(clamp(r.target, 0, r.max) / Math.min(r.value, r.max)) * 100}%` } as React.CSSProperties}
+                  />
                   <span className="bbui-numbers-target bbui-numbers-fade" style={{ left: at(r.target, r.max) }} />
                 </Drawn>
               </div>
@@ -954,7 +1194,7 @@ const Venn = defineComponent({
             })}
             <Drawn><g className="bbui-numbers-fade">
               {circles.map((c, i) => (
-                <circle key={i} className={`bbui-numbers-venn-set bbui-numbers-s${i}`} cx={c.x} cy={c.y} r={r} />
+                <circle key={i} className={cx("bbui-numbers-venn-set", cat(i))} cx={c.x} cy={c.y} r={r} />
               ))}
               {shown.map((s) => (
                 <g key={s.mask} className={cx("bbui-numbers-region", active === s.mask && "bbui-numbers-hot")} onMouseEnter={() => setActive(s.mask)} onMouseLeave={() => setActive(null)}>
@@ -1034,9 +1274,7 @@ const Bridge = defineComponent({
                   const y0 = y(b.from);
                   const y1 = Math.abs(y(b.to) - y0) < 1 ? y0 - 1 : y(b.to);
                   return (
-                    <path key={i} className={cx("bbui-numbers-bridge-bar bbui-numbers-gy", y1 > y0 && "bbui-numbers-gd")} style={{ "--bbui-numbers-fill": colour(b) } as React.CSSProperties} d={barTo(bx(i), y0, y1, bw)}>
-                      <title>{`${names[i]}: ${b.total ? fmt(b.to, { unit }) : `${sign(b.to - b.from)}, running total ${fmt(b.to, { unit })}`}`}</title>
-                    </path>
+                    <path key={i} className={cx("bbui-numbers-bridge-bar bbui-numbers-gy", y1 > y0 && "bbui-numbers-gd")} style={{ "--bbui-numbers-fill": colour(b) } as React.CSSProperties} d={barTo(bx(i), y0, y1, bw)} data-tip={`${names[i]}: ${b.total ? fmt(b.to, { unit }) : `${sign(b.to - b.from)}, running total ${fmt(b.to, { unit })}`}`} />
                   );
                 })}
                 <g className="bbui-numbers-fade">
@@ -1069,11 +1307,18 @@ const Bridge = defineComponent({
 export const numbersGroup: ExtraGroup = {
   name: "Numbers and charts",
   notes: [
-    "For bar, line, area, pie, radar and scatter charts, tables and single metrics use the built-ins; these cover levels, shares, distributions, matrices, flows, overlaps and targets.",
+    "For bar, line, area, pie, radar and scatter charts and tables use the built-ins; these cover KPI tiles, levels, shares, distributions, matrices, flows, overlaps and targets.",
     'Object arguments are written inline: Funnel([{label: "Visited", value: 1200}, {label: "Paid", value: 90}]).',
+    "Focus(chart, emphasis, $selected): highlight is a label or a series name; notes point at labels; ask fills {label}, {series} and {value} and shows a button once a point is clicked; goodWhen colours the first-to-last change; a shared $selected links charts. steps go fourth: Focus(chart, {target: 400}, null, [{title, text, highlight, notes}]).",
+    "KPI tiles: several SparkCards in a Grid, e.g. Grid([a, b, c, d], 4).",
   ],
-  components: [Progress, Gauge, Sparkline, SegmentedBar, SegmentedBarPart, CalendarHeatmap, Treemap, Histogram, BoxPlot, Heatmap, Funnel, KeyValue, Grid, Sankey, Quadrant, Bullet, Venn, Bridge],
+  components: [Progress, Gauge, Sparkline, SegmentedBar, SegmentedBarPart, CalendarHeatmap, Treemap, Histogram, BoxPlot, Heatmap, Funnel, KeyValue, Grid, Sankey, Quadrant, Bullet, Venn, Bridge, Focus, SparkCard, Insight, Waffle, Rings, LiquidGauge, Candlestick, Versus],
   examples: {
+    Focus: `root = Stack([title, chart])
+title = TextContent("Signups this week (sample)", "large-heavy")
+chart = Focus(bars, {highlight: "Fri", target: 400, targetLabel: "Goal 400", notes: [{at: "Wed", text: "Launch post"}], ask: "Why is {label} at {value}?", goodWhen: "up"})
+bars = BarChart(days, [Series("Signups", [310, 342, 455, 380, 520, 290, 330])])
+days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]`,
     Progress: `root = Stack([title, rows, tables])
 title = TextContent("Database migration", "large-heavy")
 rows = Progress(68, 100, "Rows copied")
@@ -1144,5 +1389,29 @@ api = KeyValue({Service: "API", Status: "Healthy", p95: "120 ms"})
 worker = KeyValue({Service: "Worker", Status: "Degraded", Queue: "4.2k jobs"})
 search = KeyValue({Service: "Search", Status: "Healthy", p95: "40 ms"})
 billing = KeyValue({Service: "Billing", Status: "Down", Since: "09:12"})`,
+    SparkCard: `root = Stack([title, tiles])
+title = TextContent("Week 12 at a glance (sample)", "large-heavy")
+tiles = Grid([revenue, signups, latency], 3)
+revenue = SparkCard("Revenue", "$48.2K", [36.2, 38.0, 37.5, 40.1, 41.8, 40.9, 42.9, 48.2], "+12.4%", "up", "vs last week")
+signups = SparkCard("Signups", 1284, [980, 1040, 1010, 1105, 1150, 1190, 1210, 1284], 6.1, "up", "vs last week")
+latency = SparkCard("p95 latency", "212 ms", [190, 186, 192, 188, 201, 197, 194, 212], "+18 ms", "down", "vs last week")`,
+    Insight: `root = Stack([insight])
+insight = Insight("Checkout errors tripled on Friday, right after release 2.4 went out.", 412, [128, 135, 121, 140, 412, 380, 150], "errors on Friday", "bars")`,
+    Waffle: `root = Stack([title, waffle])
+title = TextContent("How 200 engineers deploy (sample survey)", "large-heavy")
+waffle = Waffle([{label: "CI on merge", value: 118}, {label: "Scripted by hand", value: 46}, {label: "Manual steps", value: 14}], 200, "people")`,
+    Rings: `root = Stack([title, rings])
+title = TextContent("Today's activity (sample)", "large-heavy")
+rings = Rings([{label: "Move", value: 420, target: 500, unit: "kcal"}, {label: "Exercise", value: 38, target: 30, unit: "min"}, {label: "Stand", value: 9, target: 12, unit: "h"}])`,
+    LiquidGauge: `root = Stack([title, grid])
+title = TextContent("Build machine, sample", "large-heavy")
+grid = Grid([disk, memory], 2)
+disk = LiquidGauge(68, 100, "Disk used")
+memory = LiquidGauge(7.2, 8, "Memory", "warn", "GB")`,
+    Candlestick: `root = Stack([prices])
+prices = Candlestick([["Mar 2", 182.4, 183.9, 181.9, 183.5], ["Mar 3", 183.2, 184.1, 181.3, 182.4], ["Mar 4", 182.3, 186, 181.8, 184.6], ["Mar 5", 184.7, 185.7, 183.6, 185.3], ["Mar 6", 185.6, 186.5, 182.2, 182.7], ["Mar 9", 182.4, 183.8, 180.1, 181.2], ["Mar 10", 181.1, 181.9, 180.6, 181.5], ["Mar 11", 181.6, 185.6, 180.5, 184.7], ["Mar 12", 185, 188.2, 184.5, 186.8], ["Mar 13", 186.5, 186.9, 184.9, 186], ["Mar 16", 185.9, 189, 185.4, 188.1], ["Mar 17", 188.2, 189.6, 185.5, 186.6], ["Mar 18", 186.9, 188.2, 186.4, 187.8], ["Mar 19", 187.5, 191.1, 186.4, 190.2], ["Mar 20", 190.1, 191.5, 189.3, 189.8]], "USD", "Share price, March (sample)")`,
+    Versus: `root = Stack([title, vs])
+title = TextContent("Laptop shortlist (sample specs)", "large-heavy")
+vs = Versus("Model A", "Model B", [{label: "Battery life", a: 18, b: 14, unit: "h"}, {label: "Weight", a: 1.24, b: 1.36, better: "down", unit: "kg"}, {label: "Price", a: 1299, b: 1099, better: "down", unit: "USD"}, {label: "Memory", a: 16, b: 32, unit: "GB"}, {label: "Storage", a: 512, b: 512, unit: "GB"}, {label: "Screen", a: 14.2, b: 13.6, unit: "in"}])`,
   },
 };

@@ -6,6 +6,8 @@ import { defineComponent } from "@openuidev/react-lang";
 import { UrlLink } from "@get-bb/plugin-sdk/app";
 import { z } from "zod/v4";
 import {
+  ArrowDown,
+  ArrowUp,
   Ban,
   ChevronRight,
   CircleAlert,
@@ -20,16 +22,18 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
-import { EmptyState, LoadedView, fmt, useStreaming } from "./kit";
+import { EmptyState, LoadedView, Ring, clamp, fmt, useStreaming } from "./kit";
+import { Chart, useWidth } from "./numbers";
+import { squarify } from "./numbers/math";
 import type { ExtraGroup } from "./types";
 import { useThreadFile, type Loaded } from "../data";
 import { countWords, duration } from "./reports/common";
 import { parseTests, type TestCase, type TestStatus } from "./reports/tests";
 import { parseFindings, type Finding, type Severity } from "./reports/findings";
-import { METRICS, parseCoverage, type Metric, type MetricName } from "./reports/coverage";
+import { METRICS, band, parseCoverage, tileSize, type FileCoverage, type Metric, type MetricName } from "./reports/coverage";
 import { parseDependencies, VULN_LEVELS, type Gap, type VulnLevel } from "./reports/dependencies";
-import { parsePipeline, type Job, type RunStatus, type Step } from "./reports/pipeline";
-import { changeWords, parseBenchmark, type Comparison, type Verdict } from "./reports/benchmark";
+import { parsePipeline, stageWidths, type Job, type RunStatus, type Step } from "./reports/pipeline";
+import { changeWord, changeWords, parseBenchmark, signedChange, type Comparison, type Verdict } from "./reports/benchmark";
 import { parseWaterfall } from "./reports/waterfall";
 import { parseProvenance, type StageStatus } from "./reports/provenance";
 
@@ -225,12 +229,22 @@ const Tests = defineComponent({
         const { failed, passed, skipped } = run.counts;
         const total = run.cases.length;
         const pick = (s: TestStatus) => run.cases.filter((c) => c.status === s);
+        // Pass rate of the tests that ran (skips left out), floored so a failure never shows 100%.
+        const ran = passed + failed;
+        const rate = ran ? `${Math.floor((passed / ran) * 100)}%` : "";
         return (
           <>
-            <Lede look={failed ? TEST_LOOK.failed : TEST_LOOK.passed}>
-              {failed ? `${failed} of ${total} failed` : `All ${plural(total, "test")} passed`}
-              <span className="bbui-label">{failed ? `, ${countWords([[passed, "passed"], [skipped, "skipped"]])}` : skipped ? `, ${skipped} skipped` : ""}</span>
-            </Lede>
+            <div className="bbui-reports-head">
+              {ran ? (
+                <Ring value={passed / ran} tone={passed < ran ? "bad" : "good"} size={44} label={`Pass rate ${rate}: ${passed} of ${ran} that ran passed`}>
+                  {rate}
+                </Ring>
+              ) : null}
+              <Lede look={failed ? TEST_LOOK.failed : TEST_LOOK.passed}>
+                {failed ? `${failed} of ${total} failed` : `All ${plural(total, "test")} passed`}
+                <span className="bbui-label">{failed ? `, ${countWords([[passed, "passed"], [skipped, "skipped"]])}` : skipped ? `, ${skipped} skipped` : ""}</span>
+              </Lede>
+            </div>
             {failed ? testList("Failed tests")(pick("failed")) : null}
             {passed ? <Fold summary={`${passed} passed`}>{testList("Passed tests")(pick("passed"))}</Fold> : null}
             {skipped ? <Fold summary={`${skipped} skipped`}>{testList("Skipped tests")(pick("skipped"))}</Fold> : null}
@@ -351,12 +365,68 @@ const coverageRow = z.object({
   lines: z.number(),
   branches: z.number().optional(),
   functions: z.number().optional(),
+  size: z.number().optional(),
 });
+
+/** The metric a file is judged by: lines, else the first one its tool reported. */
+const metricFor = (f: FileCoverage) => METRICS.map((m) => [m, f.metrics[m]] as const).find(([, v]) => v !== undefined);
+const BAND_WORD = { low: "Under 50%", mid: "50 to 80%", high: "80% and up" } as const;
+const pctOf = (f: FileCoverage) => {
+  const m = metricFor(f)?.[1];
+  return m ? pct(m.pct) : "not measured";
+};
+
+/** Files as tiles sized by line count, tinted by coverage band, named and valued where they fit; the readout names any tile. */
+function CoverageMap({ files }: { files: FileCoverage[] }) {
+  const [ref, width] = useWidth(560);
+  const height = Math.round(clamp(width * 0.5, 180, 320));
+  const tiles = squarify(files.map((f) => ({ f, size: tileSize(f) })), { x: 0, y: 0, w: width, h: height });
+  const sized = files.some((f) => tileSize(f) !== 1);
+  const label = `Treemap of ${plural(files.length, "file")}${sized ? " sized by lines" : ""}, tinted by coverage; least covered: ${files
+    .slice(0, 3)
+    .map((f) => `${f.file} ${pctOf(f)}`)
+    .join(", ")}`;
+  return (
+    <Chart className="bbui-reports-map">
+      <div ref={ref} className="bbui-reports-map-area" style={{ height }} role="img" aria-label={label}>
+        {tiles.map(({ item: { f }, x, y, w, h }) => {
+          const [name, metric] = metricFor(f) ?? ["lines", undefined];
+          const value = metric ? pct(metric.pct) : "not measured";
+          const lines = sized ? `, ${fmt(tileSize(f), { decimals: 0 })} lines` : "";
+          return (
+            <div
+              key={f.file}
+              className="bbui-reports-tile bbui-enter"
+              data-band={metric ? band(metric.pct) : undefined}
+              style={{ left: x, top: y, width: w, height: h }}
+              data-tip={`${f.file}: ${metric ? `${METRIC_WORD[name].toLowerCase()} ${value}` : value}${lines}`}
+            >
+              {w >= 72 && h >= 40 ? (
+                <>
+                  <span className="bbui-mono bbui-reports-tile-name">{f.file.split("/").pop()}</span>
+                  <span className="bbui-reports-num">{value}</span>
+                </>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+      <ul className="bbui-reports-key" aria-label="Tint">
+        {(["low", "mid", "high"] as const).map((b) => (
+          <li key={b}>
+            <span className="bbui-reports-swatch" data-band={b} aria-hidden="true" />
+            {BAND_WORD[b]}
+          </li>
+        ))}
+      </ul>
+    </Chart>
+  );
+}
 
 const Coverage = defineComponent({
   name: "Coverage",
-  description: "Code coverage totals and files worst first. source: a thread file (lcov.info, coverage-summary.json) or rows inline with percentages.",
-  props: z.object({ source: z.union([z.string(), z.array(coverageRow)]) }),
+  description: "Code coverage totals and files worst first. source: a thread file (lcov.info, coverage-summary.json) or rows inline with percentages, size = line count. view treemap: tiles by size.",
+  props: z.object({ source: z.union([z.string(), z.array(coverageRow)]), view: z.enum(["list", "treemap"]).optional() }),
   component: ({ props }) => (
     <Report
       title="Coverage"
@@ -368,7 +438,23 @@ const Coverage = defineComponent({
       skeleton={<Shape label="coverage" figures={4} rows={5} />}
     >
       {(r) => {
-        const metricFor = (f: (typeof r.files)[number]) => METRICS.map((m) => [m, f.metrics[m]] as const).find(([, v]) => v !== undefined);
+        const map = props.view === "treemap" && r.files.length > 1;
+        const fileList = (files: FileCoverage[]) => (
+          <ol className="bbui-reports-list" aria-label="Files, least covered first">
+            {files.map((f, i) => {
+              const [name, metric] = metricFor(f) ?? ["lines", undefined];
+              return (
+                <li key={i} className="bbui-reports-meter">
+                  <span className="bbui-mono bbui-reports-path">{f.file}</span>
+                  <Bar value={metric?.pct ?? 0} max={100} />
+                  <span className="bbui-reports-num" aria-label={metric ? `${METRIC_WORD[name]} ${pct(metric.pct)}` : "Not measured"}>
+                    {metric ? pct(metric.pct) : "-"}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        );
         return (
           <>
             <dl className="bbui-reports-figures">
@@ -376,28 +462,13 @@ const Coverage = defineComponent({
                 <MetricFigure key={m} name={m} metric={r.totals[m]} />
               ))}
             </dl>
-            {r.files.length ? (
-              <Capped
-                items={r.files}
-                max={10}
-                more={(n) => plural(n, "more file")}
-                render={(files) => (
-                  <ol className="bbui-reports-list" aria-label="Files, least covered first">
-                    {files.map((f, i) => {
-                      const [name, metric] = metricFor(f) ?? ["lines", undefined];
-                      return (
-                        <li key={i} className="bbui-reports-meter">
-                          <span className="bbui-mono bbui-reports-path">{f.file}</span>
-                          <Bar value={metric?.pct ?? 0} max={100} />
-                          <span className="bbui-reports-num" aria-label={metric ? `${METRIC_WORD[name]} ${pct(metric.pct)}` : "Not measured"}>
-                            {metric ? pct(metric.pct) : "-"}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                )}
-              />
+            {map ? (
+              <>
+                <CoverageMap files={r.files} />
+                <Fold summary={`${plural(r.files.length, "file")}, least covered first`}>{fileList(r.files)}</Fold>
+              </>
+            ) : r.files.length ? (
+              <Capped items={r.files} max={10} more={(n) => plural(n, "more file")} render={fileList} />
             ) : null}
           </>
         );
@@ -562,6 +633,29 @@ function JobRow({ job }: { job: Job }) {
   );
 }
 
+/** Jobs side by side, each as wide as its share of the time (at least a readable minimum); a time share, not a sequence. */
+function StageStrip({ jobs }: { jobs: Job[] }) {
+  const [ref, width] = useWidth(560);
+  // The minimum is about 80px, so a short stage keeps its name and time at any width.
+  const widths = stageWidths(jobs.map((j) => j.seconds), Math.max(0.12, 80 / width));
+  return (
+    <div ref={ref}>
+      <ol className="bbui-reports-stages" aria-label="Time per job">
+        {jobs.map((j, i) => (
+          <li key={i} className="bbui-reports-stage" style={{ flexGrow: widths[i] }}>
+            <span className="bbui-reports-stage-bar bbui-enter" data-tone={RUN_LOOK[j.status].tone} />
+            <span className="bbui-reports-stage-name">
+              <StatusIcon {...RUN_LOOK[j.status]} />
+              <span className="bbui-reports-path">{j.name}</span>
+            </span>
+            <span className="bbui-label bbui-reports-num">{j.time ?? RUN_LOOK[j.status].word}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 const Pipeline = defineComponent({
   name: "Pipeline",
   description: "A CI run: jobs and steps with status and durations, failures open. source: a thread file (gh run view --json ...,jobs) or stages inline (duration in seconds); url links the run.",
@@ -608,6 +702,7 @@ const Pipeline = defineComponent({
               {failed ? `${look.word}: ${failed} of ${plural(run.jobs.length, "job")}` : `${look.word}, ${plural(run.jobs.length, "job")}`}
               <span className="bbui-label">{run.time ? ` in ${run.time}` : ""}</span>
             </Lede>
+            {run.jobs.length >= 2 && run.jobs.length <= 8 && run.jobs.some((j) => j.seconds) ? <StageStrip jobs={run.jobs} /> : null}
             {run.branch || run.sha ? (
               <p className="bbui-reports-line bbui-reports-meta">
                 {run.branch ? <span className="bbui-mono bbui-reports-where">{run.branch}</span> : null}
@@ -642,16 +737,23 @@ const seconds = (s: number) => (s < 1e-3 ? `${fmt(s * 1e6, { decimals: 0 })} µs
 function CompareRow({ row, max, unit }: { row: Comparison; max: number; unit?: string }) {
   const look = VERDICT_LOOK[row.verdict];
   const value = (n: number) => fmt(n, { unit });
+  const signed = signedChange(row);
+  const Arrow = row.after > row.before ? ArrowUp : ArrowDown;
   return (
     <li className="bbui-reports-row">
       <StatusIcon {...look} />
       <div className="bbui-reports-main">
         <div className="bbui-reports-line">
           <span className="bbui-reports-name">{row.name}</span>
-          <span>
-            {changeWords(row, unit)}
-            <span className="bbui-label">{row.verdict === "better" || row.verdict === "worse" ? `, ${look.word.toLowerCase()}` : ""}</span>
-          </span>
+          {signed ? (
+            <span className="bbui-reports-delta">
+              <Arrow className="bbui-reports-icon" data-tone={row.verdict === "better" ? "good" : "bad"} size={14} strokeWidth={2} aria-hidden="true" />
+              {signed}
+              <span className="bbui-label">{`${changeWord(row, unit)}, ${look.word.toLowerCase()}`}</span>
+            </span>
+          ) : (
+            <span>{changeWords(row, unit)}</span>
+          )}
         </div>
         <div className="bbui-reports-pair">
           <span className="bbui-label">Before</span>

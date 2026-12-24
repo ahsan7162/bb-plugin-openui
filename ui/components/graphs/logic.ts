@@ -1,5 +1,5 @@
 // Pure layout math for the Graphs and ranks group. No React, no CSS: tested under plain Node.
-import { isNum, type FlowLink, type Point, type TreeNode } from "../numbers/math";
+import { isNum, quantile, type FlowLink, type Point, type TreeNode } from "../numbers/math";
 
 export const TAU = Math.PI * 2;
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -12,8 +12,8 @@ const at = (cx: number, cy: number, r: number, a: number) => {
   return `${p.x} ${p.y}`;
 };
 
-/** Accent ramp step (0 to 4) for item i of n placed round a circle, so the last item never repeats the first it touches. */
-export const ringStep = (i: number, n: number) => (i > 0 && i === n - 1 && i % 5 === 0 ? 2 : i % 5);
+/** The cat() index for a node's group: its place among the groups, -1 (grey) when it has none but others do, 0 when nothing is grouped. */
+export const groupIndex = (groups: readonly string[], group: string) => (groups.length === 0 ? 0 : group ? groups.indexOf(group) : -1);
 
 /** SVG path of a ring sector between radii r0 < r1 from angle a0 to a1. A full turn is two half arcs (one arc cannot close on itself), the hole wound the other way. */
 export function annulus(cx: number, cy: number, r0: number, r1: number, a0: number, a1: number): string {
@@ -352,4 +352,75 @@ export function fitPoints(points: Point[], w: number, h: number, padX: number, p
   sy = Math.min(sy, sx * 1.5);
   const finiteOr0 = (s: number) => (Number.isFinite(s) ? s : 0);
   return points.map((p) => ({ x: w / 2 + (p.x - (x0 + x1) / 2) * finiteOr0(sx), y: h / 2 + (p.y - (y0 + y1) / 2) * finiteOr0(sy) }));
+}
+
+// Ridgeline -----------------------------------------------------------------------------------
+
+/**
+ * Silverman's rule of thumb for a sorted sample, 0.9 · min(sd, IQR / 1.34) · n^-1/5: sd alone when the IQR is 0, `fallback`
+ * when both are. Never under half the smallest gap between distinct values, so rounded data (whole days) is not drawn as spikes.
+ */
+export function silverman(sorted: number[], fallback: number): number {
+  const n = sorted.length;
+  if (n < 2) return fallback;
+  const mean = sum(sorted) / n;
+  const sd = Math.sqrt(sum(sorted.map((v) => (v - mean) ** 2)) / (n - 1));
+  const iqr = (quantile(sorted, 0.75) - quantile(sorted, 0.25)) / 1.34;
+  const spread = Math.min(sd, iqr) || sd;
+  let gap = Infinity;
+  for (let i = 1; i < n; i++) if (sorted[i]! > sorted[i - 1]!) gap = Math.min(gap, sorted[i]! - sorted[i - 1]!);
+  return spread > 0 ? Math.max(0.9 * spread * n ** -0.2, gap / 2) : fallback;
+}
+
+/**
+ * Gaussian kernel density of `values` at `m` evenly spaced points from lo to hi. Values are first shared linearly
+ * between the two nearest grid points, so the cost is O(n + m²) however many values there are. The bandwidth is
+ * at least one grid step: a narrower kernel would only show the grid.
+ */
+export function kde(values: number[], h: number, lo: number, hi: number, m = 96): number[] {
+  const step = (hi - lo) / (m - 1);
+  if (!(step > 0) || values.length === 0) return new Array<number>(m).fill(0);
+  const bw = Math.max(h, step);
+  const w = new Float64Array(m);
+  for (const v of values) {
+    const f = Math.min(m - 1, Math.max(0, (v - lo) / step));
+    const i = Math.min(m - 2, Math.floor(f));
+    w[i]! += i + 1 - f;
+    w[i + 1]! += f - i;
+  }
+  const norm = 1 / (values.length * bw * Math.sqrt(TAU));
+  const kernel = Array.from({ length: m }, (_, d) => Math.exp(-0.5 * ((d * step) / bw) ** 2) * norm);
+  return Array.from({ length: m }, (_, j) => {
+    let s = 0;
+    for (let i = 0; i < m; i++) if (w[i]) s += w[i]! * kernel[Math.abs(i - j)]!;
+    return s;
+  });
+}
+
+// Streamgraph ---------------------------------------------------------------------------------
+
+/**
+ * Streamgraph stacking around a silhouette baseline: each column's values stacked in series order from -total/2,
+ * so the stream is symmetric about 0. Returns series + 1 edges per column (layer k lies between edges k and k + 1)
+ * and the largest half total. Missing, negative and non-finite values count as 0.
+ */
+export function streamStack(series: unknown[][], columns: number): { edges: number[][]; half: number } {
+  const v = series.map((row) => Array.from({ length: columns }, (_, j) => (isNum(row[j]) && row[j] > 0 ? row[j] : 0)));
+  const edges: number[][] = [Array.from({ length: columns }, (_, j) => -sum(v.map((row) => row[j]!)) / 2)];
+  for (const row of v) edges.push(edges[edges.length - 1]!.map((y, j) => y + row[j]!));
+  return { edges, half: Math.max(0, ...edges[0]!.map((y) => -y)) };
+}
+
+/**
+ * SVG path through the points with a level tangent at each (d3's curveBumpX). Every segment eases between its two
+ * ends on the same curve, so two such lines over the same xs never cross unless their points do.
+ */
+export function bumpX(xs: number[], ys: number[], start = "M"): string {
+  return xs
+    .map((x, i) => {
+      if (i === 0) return `${start} ${r2(x)} ${r2(ys[0]!)}`;
+      const mid = r2((xs[i - 1]! + x) / 2);
+      return `C ${mid} ${r2(ys[i - 1]!)} ${mid} ${r2(ys[i]!)} ${r2(x)} ${r2(ys[i]!)}`;
+    })
+    .join(" ");
 }

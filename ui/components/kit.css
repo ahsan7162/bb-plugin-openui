@@ -1,10 +1,11 @@
-/* Hallmark · shape: app screen · scope: component kit · genre: modern-minimal · theme: BB (by request: BB's own tokens) · states: 8 · v2.0.0 */
-/* critique: borrowed BB surfaces, one data accent, tabular figures; flat surface ladder, no card in card. */
-/* waive 46a-gauge: Gauge kept for genui parity, drawn as a level against a limit, never a dashboard dial. */
+/* Hallmark · shape: app screen · scope: component kit · genre: modern-minimal · theme: BB (by request: BB's own tokens) · states: 8 · v3.0.0 */
+/* critique: borrowed BB surfaces, BB's accent leads a validated series palette, display figures, one level of depth; no card in card. */
+/* waive 46a-gauge: Gauge kept for genui parity, drawn as a level against a limit; zones only from given band edges, a needle only on request. */
 
 /* Tokens. Every colour and font below this block goes through one of these. They point at BB's
-   own variables, so BB's light/dark switch and custom themes flow through unchanged. */
-:root {
+   own variables, so BB's light/dark switch and custom themes flow through unchanged. A reply with a Look
+   ([data-theme] on its block) sets BB's variables on the block; declaring the tokens there too makes them follow. */
+:root, [data-theme] {
   --bbui-font: var(--font-sans, Inter, system-ui, sans-serif);
   --bbui-mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   --bbui-ink: var(--foreground);
@@ -14,6 +15,7 @@
   --bbui-rule: var(--border);
   --bbui-field: var(--input);
   --bbui-ring: var(--ring);
+  --bbui-scrim: rgb(0 0 0 / 0.55);
   /* Data accent: marks, the current value, the selected item. The one primary action uses --bbui-action. */
   --bbui-accent: var(--color-timeline-accent, var(--primary));
   --bbui-accent-soft: color-mix(in oklch, var(--bbui-accent) 16%, transparent);
@@ -27,6 +29,25 @@
   --bbui-success-text: var(--success-foreground, oklch(53% 0.14 155));
   --bbui-warning-text: var(--warning-text, oklch(55% 0.14 50));
   --bbui-danger-text: var(--destructive-text, oklch(45% 0.19 26));
+  /* Series: one colour per category, in this order (see DESIGN.md). BB's accent leads; the rest is the dataviz
+     reference palette in an order its validator passes for blue and green accents in both modes (c4 light re-stepped
+     darker so a green accent and c4 stay apart in any pairing of the first five). Ordered data
+     (levels, steps of one measure) keeps the accent ramp instead. */
+  --bbui-c1: var(--bbui-accent);
+  --bbui-c2: #f2a600;
+  --bbui-c3: #ee7fac;
+  --bbui-c4: #00650f;
+  --bbui-c5: #6a4ce2;
+  --bbui-c6: #f47230;
+  --bbui-c7: #00b894;
+  --bbui-c8: #ec4647;
+  --bbui-c2-dark: #d28e05;
+  --bbui-c3-dark: #e24d8b;
+  --bbui-c4-dark: #0aac23;
+  --bbui-c5-dark: #9887ef;
+  --bbui-c6-dark: #e76624;
+  --bbui-c7-dark: #00a888;
+  --bbui-c8-dark: #eb6263;
 
   --bbui-s1: 4px;
   --bbui-s2: 8px;
@@ -40,7 +61,12 @@
   --bbui-small: 400 12px/1.45 var(--bbui-font);
   --bbui-tiny: 400 11px/1.4 var(--bbui-font);
   --bbui-head: 560 13px/1.35 var(--bbui-font);
-  --bbui-figure: 560 22px/1.15 var(--bbui-font);
+  /* Headline figures and titles: the display face (BB's font unless a look names one), heavier and tighter. */
+  --bbui-display: var(--bbui-font);
+  --bbui-figure: 620 24px/1.1 var(--bbui-display);
+  --bbui-tracking-figure: -0.015em;
+  /* Depth: one level, for the block itself and for raised parts inside it (never a card in a card). */
+  --bbui-depth: 0 1px 2px color-mix(in oklab, black 10%, transparent), 0 12px 28px -14px color-mix(in oklab, black 32%, transparent);
 
   --bbui-micro: 120ms;
   --bbui-short: 220ms;
@@ -48,6 +74,16 @@
   --bbui-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --bbui-ease-in: cubic-bezier(0.7, 0, 0.84, 0);
   --bbui-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+/* BB marks dark mode with .dark on the root: the series hues step for the dark surface. */
+:root.dark {
+  --bbui-c2: var(--bbui-c2-dark);
+  --bbui-c3: var(--bbui-c3-dark);
+  --bbui-c4: var(--bbui-c4-dark);
+  --bbui-c5: var(--bbui-c5-dark);
+  --bbui-c6: var(--bbui-c6-dark);
+  --bbui-c7: var(--bbui-c7-dark);
+  --bbui-c8: var(--bbui-c8-dark);
 }
 
 .bbui {
@@ -58,7 +94,10 @@
 }
 .bbui-label { font: var(--bbui-small); color: var(--bbui-muted); }
 .bbui-head { font: var(--bbui-head); color: var(--bbui-ink); text-wrap: balance; }
-.bbui-figure { font: var(--bbui-figure); color: var(--bbui-ink); font-variant-numeric: tabular-nums; }
+/* Names keep Inter's proportional figures: its tabular set also widens the hyphen ("eu - west"). Axis ticks, figures
+   and tables stay tabular. */
+.bbui-head, .bbui-numbers-name, .bbui-numbers-tick.bbui-numbers-name, .bbui-numbers-label, .bbui-graphs-legend li { font-variant-numeric: normal; }
+.bbui-figure { font: var(--bbui-figure); letter-spacing: var(--bbui-tracking-figure); color: var(--bbui-ink); font-variant-numeric: tabular-nums; }
 .bbui-mono { font-family: var(--bbui-mono); font-size: 12px; }
 .bbui-well { background: var(--bbui-well); border-radius: var(--bbui-r-well); padding: var(--bbui-s3); }
 .bbui-rule { border: 0; border-top: 1px solid var(--bbui-rule); margin: 0; }
@@ -118,6 +157,39 @@
 }
 .bbui-error { box-shadow: inset 2px 0 0 var(--bbui-danger); }
 .bbui-error .bbui-label { overflow-wrap: anywhere; }
+
+/* Counting: the final text, invisible, sizes the box; the counting copy sits on top of it. */
+.bbui-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.bbui-count { font-variant-numeric: tabular-nums; }
+.bbui-count-stack { display: inline-grid; }
+.bbui-count-stack > * { grid-area: 1 / 1; }
+.bbui-count-ghost { visibility: hidden; }
+
+/* Categorical identity (kit.tsx cat()): bbui-cat1..8 are c1..c8 in fixed order, bbui-cat0 the shared grey for the 9th and up. */
+.bbui-cat0 { --bbui-cat: color-mix(in oklch, var(--bbui-muted) 70%, transparent); }
+.bbui-cat1 { --bbui-cat: var(--bbui-c1); }
+.bbui-cat2 { --bbui-cat: var(--bbui-c2); }
+.bbui-cat3 { --bbui-cat: var(--bbui-c3); }
+.bbui-cat4 { --bbui-cat: var(--bbui-c4); }
+.bbui-cat5 { --bbui-cat: var(--bbui-c5); }
+.bbui-cat6 { --bbui-cat: var(--bbui-c6); }
+.bbui-cat7 { --bbui-cat: var(--bbui-c7); }
+.bbui-cat8 { --bbui-cat: var(--bbui-c8); }
+:where(.bbui-cat0, .bbui-cat1, .bbui-cat2, .bbui-cat3, .bbui-cat4, .bbui-cat5, .bbui-cat6, .bbui-cat7, .bbui-cat8) { background: var(--bbui-cat); fill: var(--bbui-cat); }
+
+/* Ring (kit.tsx): a track and a bar that fills once with the draw-in (bbui-enter), then eases between values. */
+.bbui-ring { position: relative; display: inline-grid; place-items: center; flex: none; }
+.bbui-ring > svg { display: block; transform: rotate(-90deg); }
+.bbui-ring-track { fill: none; stroke: var(--bbui-well); }
+.bbui-ring-bar {
+  fill: none;
+  stroke: var(--bbui-ring-tone, var(--bbui-accent));
+  stroke-linecap: round;
+  transition: stroke-dashoffset var(--bbui-short) var(--bbui-ease-out), stroke var(--bbui-short) var(--bbui-ease-out);
+  animation: bbui-ring-fill 700ms var(--bbui-ease-out) both;
+}
+.bbui-ring-mid { position: absolute; inset: 0; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
+@keyframes bbui-ring-fill { from { stroke-dashoffset: 100; } }
 
 @media (prefers-reduced-motion: reduce) {
   .bbui *, .bbui { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }

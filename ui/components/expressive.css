@@ -233,6 +233,15 @@
   border-radius: calc(var(--bbui-r-well) - 1px);
   background: var(--bbui-surface);
 }
+/* Background "mesh": three soft, static washes (accent, c2, c3) at low strength over the surface; text stays ink and muted,
+   which keep AA on a tint this light. */
+.bbui-expressive-panel[data-background="mesh"] {
+  background:
+    radial-gradient(ellipse 70% 90% at 0% 0%, color-mix(in oklch, var(--bbui-accent) 16%, transparent), transparent),
+    radial-gradient(ellipse 60% 80% at 100% 10%, color-mix(in oklch, var(--bbui-c2) 12%, transparent), transparent),
+    radial-gradient(ellipse 70% 70% at 70% 100%, color-mix(in oklch, var(--bbui-c3) 12%, transparent), transparent),
+    var(--bbui-surface);
+}
 .bbui-expressive-badge {
   padding: 2px var(--bbui-s2);
   border: 1px solid color-mix(in oklch, var(--bbui-accent) 35%, transparent);

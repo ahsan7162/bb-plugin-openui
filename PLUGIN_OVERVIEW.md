@@ -1,24 +1,29 @@
 ## How it works
 
-Agents put OpenUI Lang programs in their replies (` ```openui-lang ` blocks) wherever a picture beats a paragraph: numbers, comparisons, options, steps, a flow or a form. BB draws them inline with OpenUI's React renderer and its standard library of cards, tables, charts, tabs and forms. This plugin adds about 110 components on top, in thirteen groups.
+Agents put OpenUI Lang programs in their replies (` ```openui-lang ` blocks) wherever a picture beats a paragraph: numbers, comparisons, options, steps, a flow or a form. BB draws them inline with OpenUI's React renderer and its standard library of cards, tables, charts, tabs and forms. This plugin adds about 130 components on top, in fifteen groups, and draws OpenUI's own charts, tables, tags and callouts in a richer style with the same props.
 
 ## What you get
 
-- **Numbers and charts**: gauges, progress bars, sparklines, segmented bars, treemaps, histograms, box plots, heatmaps, calendar heatmaps, funnels, Sankey flows, 2x2 quadrants, bullet charts against targets, Venn overlaps and financial bridges, plus Mermaid diagrams drawn by BB's renderer.
+- **Answers, not just charts**: Focus marks what a chart is about (a highlighted bar, a target line, notes, a story told in steps), KPI tiles with change badges and sparks, insight cards with an Ask why button, and head-to-head comparisons. Click a point, slice, row, node or word to ask the agent about it.
+- **Numbers and charts**: gauges, progress bars, sparklines, segmented bars, treemaps, histograms, box plots, heatmaps, calendar heatmaps, funnels, Sankey flows, 2x2 quadrants, bullet charts against targets, Venn overlaps, financial bridges, waffles, activity rings, liquid gauges and candlesticks, plus Mermaid diagrams drawn by BB's renderer.
 - **Decisions you can click**: a weighted comparison whose options re-rank live as you change the weights, a carousel of options to pick from, and a plan with files, risk and estimate that you approve before work starts. Your pick goes back to the agent as your next message.
-- **Time and planning**: roadmaps with a today line, kanban boards, timelines, a month calendar, workstream status rows, three-point estimates with P50 and P90, and acceptance criteria with evidence.
+- **Time and planning**: roadmaps with a today line, kanban boards, timelines, a month calendar, workstream status rows, three-point estimates with P50 and P90, acceptance criteria with evidence, milestone paths and people with their status.
 - **Reports**: test runs with failures first and file:line, lint and review findings by file, coverage worst first, outdated and vulnerable dependencies, CI pipelines, before/after benchmarks, timing waterfalls and release provenance.
 - **Code and logs**: unified diffs, numbered file snippets that open at the line, build logs with errors and warnings counted, stack traces for six languages, JSON explorers and file trees.
 - **BB project**: the thread's changed files, its commits and its pull request with checks and review state, live, plus the status of other threads and environments.
-- **Inputs and learning**: steppers, star ratings, editable lists, colour swatches, timers, step-by-step walkthroughs, follow-up suggestions, and quizzes and flashcards that send your score back when you finish.
+- **Inputs and learning**: steppers, star ratings, editable lists, colour swatches, timers, step-by-step walkthroughs, follow-up suggestions, quizzes and flashcards that send your score back when you finish, and what-if calculators whose outputs recompute as you change the inputs.
 - **Maps, media and sandbox**: OpenStreetMap maps with numbered pins, credited Wikimedia Commons photos, pinned image hotspots, image compare, cited sources, small sandboxed HTML apps and GLSL shaders.
 - **Developer tools**: a live regex tester with match and group highlighting, a cron explainer with the next runs, HTTP requests and responses with Copy as curl, platform-aware keyboard shortcuts, code explained line by line, and a WCAG contrast checker.
-- **Everyday tools**: one meeting time across time zones with working hours, checklists with progress, tier lists you rearrange, tracked-changes edits to your writing you accept or reject, feature-by-feature comparisons, and recipes that rescale with the servings. Your proposed time, progress, tiers or accepted text go back to the agent.
-- **Graphs and ranks**: zoomable sunbursts, draggable network graphs, chord diagrams, bump charts of changing rankings and beeswarms of every data point.
+- **Everyday tools**: one meeting time across time zones with working hours, checklists with progress, tier lists you rearrange, tracked-changes edits to your writing you accept or reject, feature-by-feature comparisons, recipes that rescale with the servings, pull quotes, live countdowns and podiums. Your proposed time, progress, tiers or accepted text go back to the agent.
+- **Graphs and ranks**: zoomable sunbursts, draggable network graphs, chord diagrams, bump charts of changing rankings, beeswarms of every data point, ridgelines, streamgraphs, circle packing and word clouds.
 - **Design and layout**: bento summaries, device and browser mockups, replayable terminal sessions, an easing curve editor, type specimens and moodboards.
+- **Looks**: a reply can take a look of its own, from seven presets (aurora, sunset, mono, control-room, pastel, editorial, terminal) or its own accent, colours and fonts, with five bundled display faces loaded only when named.
+- **Build your own**: when nothing fits, the agent draws a component from boxes, text and shapes with its own CSS, scoped to the block, and can reuse it later in the thread.
 - **Expressive**: count-up figures, marquees, animated integration beams, spotlight cards, a launch hero, confetti, a typewriter and orbiting logos, for showcase moments. Motion waits for the reply to finish, loops can be paused, and reduced motion shows still end states.
 
-Agents check a block with `check_openui`, see working examples with `openui_examples`, and fetch a component's signature with `openui_components` only when they need it, so the always-on prompt stays small.
+Every finished block can be opened wide over the chat or copied as an image. Blocks you watched stream in play a short entrance once; blocks from history show their final state.
+
+Agents check a block with `check_openui`, see five designed example replies with `openui_examples`, and fetch a component's signature with `openui_components` only when they need it, so the always-on prompt stays small.
 
 The full component list, screenshots and a demo video are in the [README](https://github.com/ahsan7162/bb-plugin-openui#readme).
 
