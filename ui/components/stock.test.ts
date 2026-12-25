@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseFigure, tagTone } from "./stock";
+import { parseFigure } from "./figure";
+import { tagTone } from "./stock";
 
 test("tagTone tones whole status words, counts and details, and leaves everything else neutral", () => {
   assert.equal(tagTone("Passed"), "success");
@@ -20,6 +21,8 @@ test("parseFigure takes figures only, keeping prefix, grouping, decimals and suf
   assert.deepEqual(parseFigure("3.9%"), { prefix: "", value: 3.9, decimals: 1, grouped: false, suffix: "%" });
   assert.deepEqual(parseFigure("-0.4 pts"), { prefix: "-", value: 0.4, decimals: 1, grouped: false, suffix: " pts" });
   assert.equal(parseFigure("Launch week (sample)"), null);
+  assert.equal(parseFigure("$11567")!.grouped, true); // a sum from a file
+  assert.equal(parseFigure("2026")!.grouped, false);
   assert.equal(parseFigure("Q3 2025"), null);
   assert.equal(parseFigure("12.480,5"), null);
 });

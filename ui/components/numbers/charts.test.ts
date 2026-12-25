@@ -21,5 +21,8 @@ test("pickRows names pie slices and table rows with their values", () => {
     { label: "Web", value: "Signups 7,900, Paid 9.1%" },
     { label: "iOS", value: "Signups 4,280, Paid 11.4%" },
   ]);
+  const tag = { type: "element", typeName: "Tag", props: { text: "Late" } };
+  const go = { type: "element", typeName: "Col", props: { label: "Go", data: [tag], type: "action" } };
+  assert.deepEqual(pickRows("Table", { columns: [col("Job", ["a"]), col("State", [tag]), go] }), [{ label: "a", value: "State Late" }]); // words, never [object Object]
   assert.deepEqual(pickRows("Table", { columns: [] }), []);
 });

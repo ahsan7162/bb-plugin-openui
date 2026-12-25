@@ -11,6 +11,7 @@ import { EXTRA_GROUPS } from "./components";
 import { withCardLooks } from "./components/looks";
 import { CHART_KINDS, ChartView } from "./components/numbers/charts";
 import { ButtonsView, CalloutView, TagBlockView, withFigures } from "./components/stock";
+import { TableView } from "./components/table";
 import { CARD_LOOKS } from "./look";
 import type { ExtraGroup } from "./components/types";
 
@@ -116,13 +117,14 @@ export function buildLibrary(diagramView: DiagramRenderer, groups: ExtraGroup[] 
     current.set(name, rebuilt);
   }
 
-  // TagBlock (status words get their tone), TextContent (KPI figures), Callout (error reads as error) and Buttons (which group was clicked) keep their
-  // stock props and descriptions, so the prompt is unchanged; only the drawing differs (ui/components/stock.tsx).
+  // TagBlock (status words get their tone), TextContent (KPI figures), Callout (error reads as error), Buttons (which group was clicked) and Table (sort, search, save) keep their
+  // stock props and descriptions, so the prompt is unchanged; only the drawing differs (ui/components/stock.tsx, table.tsx).
   const draws: Record<string, (stock: never) => unknown> = {
     TagBlock: () => TagBlockView,
     TextContent: withFigures,
     Callout: () => CalloutView,
     Buttons: () => ButtonsView,
+    Table: () => TableView,
   };
   for (const [name, draw] of Object.entries(draws)) {
     const stock = current.get(name);

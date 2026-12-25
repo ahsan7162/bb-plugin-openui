@@ -7,7 +7,7 @@ import { Check } from "lucide-react";
 import { z } from "zod/v4";
 import { Button, Counting, TONES, cx, fmt, useAsk, useCardId, useStreaming, type Tone } from "../kit";
 import { barTo, Chart, Drawn, str, useWidth } from "../numbers";
-import { parseFigure } from "../stock";
+import { parseFigure } from "../figure";
 import { direction, finite, isNum, sparkPoints } from "./math";
 
 const tone = z.enum(Object.keys(TONES) as [Tone, ...Tone[]]).optional();

@@ -8,6 +8,8 @@ import { AreaChartCondensed, BarChartCondensed, LineChartCondensed } from "@open
 import { z } from "zod/v4";
 import { useScopeId } from "../../data";
 import { Button, EmptyState, Skeleton, cx, fmt, useDrawIn, useAsk, useStreaming } from "../kit";
+import { FocusedRow } from "../table";
+import { cellText } from "../table/cells";
 import { readGeometry, sameGeometry, type Geometry } from "./geometry";
 
 export const CHART_KINDS = ["BarChart", "LineChart", "AreaChart"] as const;
@@ -417,14 +419,15 @@ export function pickRows(kind: Pickable, props: Record<string, unknown>): { labe
     const values = list(props.values);
     return list(props.labels).map((label, i) => ({ label: String(label), value: fmt(num(values[i]) ?? 0) }));
   }
-  const cols = list(props.columns).filter(isNode).map((c) => ({ name: String(c.props?.label ?? ""), data: list(c.props?.data) }));
+  const cols = list(props.columns).filter((c): c is Node => isNode(c) && c.props?.type !== "action").map((c) => ({ name: String(c.props?.label ?? ""), data: list(c.props?.data) }));
   const [first, ...rest] = cols;
   if (!first) return [];
-  return first.data.map((cell, i) => ({ label: String(cell ?? ""), value: rest.map((c) => `${c.name} ${typeof c.data[i] === "number" ? fmt(c.data[i] as number) : String(c.data[i] ?? "")}`).join(", ") }));
+  return first.data.map((cell, i) => ({ label: cellText(cell), value: rest.map((c) => `${c.name} ${typeof c.data[i] === "number" ? fmt(c.data[i] as number) : cellText(c.data[i])}`).join(", ") }));
 }
 
-// Where OpenUI draws each slice and row (measured on react-ui 1.x): one <g> per slice in data order, one tr per row.
-const PICK_ITEM = { PieChart: ".openui-pie-chart-svg-wrapper svg > g > g > g", Table: "tbody tr" } as const;
+// Where each slice and row is drawn: one <g> per slice in data order (measured on react-ui 1.x), one tr per row shown,
+// which names its place in the data (table.tsx), since sorting, searching and pages move it.
+const PICK_ITEM = { PieChart: ".openui-pie-chart-svg-wrapper svg > g > g > g", Table: "tbody tr[data-row]" } as const;
 
 /** Focus over a PieChart or Table: the highlighted or picked slice or row stays, the rest fade; click or arrow keys pick one to ask about. */
 function PickView({ kind, chart, rows, story, selected, id }: { kind: Pickable; chart: ReactElement; rows: { label: string; value: string }[]; story: Emphasis; selected: unknown; id: string }) {
@@ -439,7 +442,10 @@ function PickView({ kind, chart, rows, story, selected, id }: { kind: Pickable; 
   const focus = picked ?? (story.highlight && labels.includes(story.highlight) ? story.highlight : null);
   const row = picked === null ? null : rows[labels.indexOf(picked)]!;
   const item = `[data-bbui-focus="${scope}"] ${PICK_ITEM[kind]}`;
-  const dim = focus === null ? "" : `${item}:not(:nth-child(${labels.indexOf(focus) + 1})){opacity:.35}`;
+  const place = focus === null ? null : labels.indexOf(focus);
+  const dim = place === null ? "" : `${item}:not(${kind === "Table" ? `[data-row="${place}"]` : `:nth-child(${place + 1})`}){opacity:.35}`;
+  const order = useRef<number[] | null>(null);
+  const focused = useMemo(() => ({ row: place, order }), [place]);
   const askText = story.ask && row ? fillAsk(story.ask, { label: row.label, series: row.value, value: row.value }) : null;
   const pick = (label: string | null) => {
     if (!streaming && label !== field.value) field.setValue(label);
@@ -447,15 +453,17 @@ function PickView({ kind, chart, rows, story, selected, id }: { kind: Pickable; 
   const onClick = (e: React.MouseEvent) => {
     const hit = (e.target as Element).closest(PICK_ITEM[kind]);
     if (!hit?.parentElement) return;
-    const label = labels[Array.from(hit.parentElement.children).indexOf(hit)];
+    const label = labels[kind === "Table" ? Number(hit.getAttribute("data-row")) : Array.from(hit.parentElement.children).indexOf(hit)];
     if (label !== undefined) pick(label === picked ? null : label);
   };
   const onKeyDown = (e: KeyboardEvent) => {
+    if ((e.target as Element).closest("button, a, input, select, textarea")) return; // the table's own controls
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
     if (step) {
       e.preventDefault();
-      const at = picked === null ? (step > 0 ? -1 : labels.length) : labels.indexOf(picked);
-      pick(labels[Math.min(labels.length - 1, Math.max(0, at + step))] ?? null);
+      const rows = order.current ?? labels.map((_, i) => i);
+      const at = picked === null ? (step > 0 ? -1 : rows.length) : rows.indexOf(labels.indexOf(picked));
+      pick(labels[rows[Math.min(rows.length - 1, Math.max(0, at + step))] ?? -1] ?? null);
     } else if (e.key === "Escape" && picked !== null) pick(null);
     else if (e.key === "Enter" && askText && !streaming) send(askText);
   };
@@ -472,7 +480,7 @@ function PickView({ kind, chart, rows, story, selected, id }: { kind: Pickable; 
       onKeyDown={interactive ? onKeyDown : undefined}
     >
       {dim ? <style>{dim}</style> : null}
-      {chart}
+      <FocusedRow.Provider value={focused}>{chart}</FocusedRow.Provider>
       {row && (askText || bound) ? (
         <div className="bbui-numbers-focus-ask">
           <span className="bbui-label">

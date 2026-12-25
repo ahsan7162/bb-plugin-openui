@@ -172,6 +172,10 @@ Every finished block also has these buttons on hover: **Pin**, **Open wide** sho
 | Alert | Tells you when a number passes a limit, through bb's own notifications. Works in the file of a pinned LiveFile card, checked every 15 seconds. |
 | Feed | A live card that another bb plugin offers. |
 
+### Tables
+
+Every table sorts by a click on a header (a second click turns the order round, a third brings back the original one), copies to a spreadsheet and saves as CSV. A table over 10 rows has a search box. Figures sort by what they are worth, so `$900` comes before `$1.2K`.
+
 ### Data from a file
 
 Any chart, table or figure can read its values from a CSV, TSV, JSON or JSON Lines file in the thread's workspace, its storage or `/tmp`, so the agent does not retype numbers:
