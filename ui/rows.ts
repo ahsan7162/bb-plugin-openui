@@ -9,12 +9,14 @@ export const MAX_ROWS = 10_000;
 export type Row = Record<string, unknown>;
 export type FileData = { rows: Row[] } & Record<string, unknown>;
 
-/** A column's name as a program can write it after a dot: "Order date" is Order_date. A list already has a length. */
+/** After a dot the language reads only plain letters, digits and _, and these mean something else; a list already has a length. */
+const TAKEN = /^(?:\d.*|length|true|false|null)$/;
+/** A column's name as a program can write it: "Order date" is Order_date, "Café" is Cafe, one in another script column_3. */
 export function columnNames(header: readonly string[]): string[] {
   const taken = new Set<string>();
   return header.map((raw, i) => {
-    const word = raw.trim().replace(/[^\p{L}\p{N}_]+/gu, "_").replace(/^_+|_+$/g, "") || `column_${i + 1}`;
-    const name = /^\p{N}/u.test(word) || word === "length" || word === "__proto__" ? `_${word}` : word;
+    const word = raw.normalize("NFD").replace(/\p{M}/gu, "").replace(/[^A-Za-z0-9_]+/g, "_").replace(/^_+|_+$/g, "") || `column_${i + 1}`;
+    const name = TAKEN.test(word) ? `_${word}` : word;
     let free = name;
     for (let n = 2; taken.has(free); n++) free = `${name}_${n}`;
     taken.add(free);
@@ -93,6 +95,12 @@ function fromCsv(path: string, text: string): FileData {
   const columns = header.map((_, c) => typed(lines.map((line) => line[c] ?? ""), delimiter === ";"));
   const names = columnNames(header);
   return { rows: lines.map((_, r) => Object.fromEntries(names.map((name, c) => [name, columns[c]![r]]))) };
+}
+
+/** A CSV's columns as the file writes them, beside the names its rows use. */
+export function headerOf(path: string, text: string): { name: string; label: string }[] {
+  const [header = []] = cellsOf(text.replace(/^\uFEFF/, ""), delimiterOf(path, text));
+  return columnNames(header).map((name, i) => ({ name, label: header[i]!.trim() || name }));
 }
 
 const isObject = (value: unknown): value is Row => typeof value === "object" && value !== null && !Array.isArray(value);

@@ -7,6 +7,7 @@ import "./ui/components/styles.css";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import {
   definePluginApp,
+  experimental_FilePreview as FilePreview,
   experimental_saveFile,
   useBbNavigate,
   useComposers,
@@ -15,15 +16,19 @@ import {
   useRpc,
   useSdk,
   type ExperimentalCodeFenceRendererProps,
+  type ExperimentalLiveFileTarget,
   type ExperimentalThreadContextSegmentProps,
+  type PluginFileOpenerProps,
   type PluginPendingInteractionProps,
 } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
 import { BuiltinActionType, type ActionEvent, type ElementNode } from "@openuidev/react-lang";
 import { ChevronDown, CircleCheck, PencilLine, Pin } from "lucide-react";
 import { answerLines, asksPassword, collectForms, hasPasswordInput, missingAnswers, qa, questionOf, toModelMessage } from "./ui/answers";
+import { useThreadEnv } from "./ui/components/files/ref";
 import { ErrorState, PasswordNote } from "./ui/components/kit";
 import { takeClicked } from "./ui/components/stock";
+import { PageSize } from "./ui/components/table";
 import { DiagramView } from "./ui/Diagram";
 import { FenceContext, SCOPE_ROOT } from "./ui/data";
 import { ASK_FORM } from "./ui/ask";
@@ -36,6 +41,8 @@ import { readCards } from "./ui/reading";
 import { CardsPage } from "./ui/CardsPage";
 import { setPins, usePins } from "./ui/pins";
 import { ProgramView } from "./ui/ProgramView";
+import { headerOf, readData, type FileData } from "./ui/rows";
+import { THREAD_STORAGE_PREFIX, cardFor } from "./ui/filecard";
 import { useBbTheme } from "./ui/theme";
 
 const LANGUAGES = ["openui-lang", "openui"] as const;
@@ -124,6 +131,8 @@ type ProgramProps = {
   motionKey: string;
   /** A block of a reply can be pinned; a question the agent waits on goes away by itself. */
   pinnable?: boolean;
+  /** What its Query reads, for a program made to show one file. */
+  data?: FileData;
   /** Shown instead of a program that has no root. */
   broken: ReactNode;
   /** Set by a form the agent waits on, whose Send reads the forms in it too: what the ones not submitted hold, and their required fields still empty. */
@@ -131,7 +140,7 @@ type ProgramProps = {
 };
 
 /** A program with everything around it: its look, its answers and what the user did in it. */
-function Program({ code, streaming, threadId, messageId, block, outbox, motionKey, pinnable, broken, forms }: ProgramProps) {
+function Program({ code, streaming, threadId, messageId, block, outbox, motionKey, pinnable, data, broken, forms }: ProgramProps) {
   const sdk = useSdk();
   const navigate = useBbNavigate();
   const dark = useDarkMode();
@@ -245,6 +254,7 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
           key={turn}
           response={code}
           library={library}
+          data={data}
           isStreaming={streaming}
           onAction={onAction}
           initialState={kept.initialState}
@@ -385,10 +395,75 @@ function PinDetails({ threadId, isExpanded }: ExperimentalThreadContextSegmentPr
   );
 }
 
+const NO_BOX = ownOutbox("files");
+
+/** A CSV as a table to sort and search. bb loads the text and keeps its own Raw view; a file that can't be read as rows gets bb's preview. */
+function CsvTab({ path, source, Original }: PluginFileOpenerProps) {
+  const [broken, setBroken] = useState(false);
+  const { kind, environmentId, threadId, experimental_hostId: hostId } = source;
+  const env = useThreadEnv(kind === "host" && !hostId ? threadId : null);
+  const host = hostId ?? env?.hostId;
+  const target: ExperimentalLiveFileTarget | null =
+    kind === "workspace" ? (environmentId ? { kind, environmentId, path } : null) : kind === "thread-storage" ? (threadId ? { kind, threadId, path } : null) : host ? { kind, hostId: host, path } : null;
+  if (broken || !target) return <Original />;
+  return <FilePreview target={target} renderPreview={(file) => <CsvView path={path} text={file.content} onBroken={() => setBroken(true)} />} />;
+}
+
+function CsvView({ path, text, onBroken }: { path: string; text: string; onBroken: () => void }) {
+  // bb passes the new text when the file changes; the number makes it a new Query, so the table reads it.
+  const version = useRef(0);
+  const table = useMemo(() => {
+    try {
+      const columns = headerOf(path, text).map(({ name, label }) => `Col(${JSON.stringify(label)}, file.rows.${name})`);
+      return { data: readData(path, text), code: `root = Stack([rows])\nrows = Table([${columns.join(", ")}])\nfile = Query("file", {path: "this", version: ${++version.current}})` };
+    } catch {
+      return null;
+    }
+  }, [path, text]);
+  useEffect(() => {
+    if (!table) onBroken();
+  }, [table]);
+  if (!table) return null;
+  return (
+    <div className="bbui-file">
+      <PageSize.Provider value={50}>
+        <Program code={table.code} data={table.data} streaming={false} threadId="" messageId="" block={`file:${path}`} outbox={NO_BOX.outbox} motionKey={`file:${path}`} broken={null} />
+      </PageSize.Provider>
+    </div>
+  );
+}
+
+/** Test results, coverage and OpenUI files as the card a reply shows for them. Any other XML or .info file gets bb's preview. */
+function CardTab({ path, source, Original }: PluginFileOpenerProps) {
+  const rpc = useRpc<typeof rpcContract>();
+  const { kind, threadId, environmentId } = source;
+  const env = useThreadEnv(kind === "workspace" ? threadId : null);
+  // read_file reads from the thread's own workspace: another environment's file of the same name must not be shown for this one.
+  const mine = threadId !== null && (kind !== "workspace" || (env !== null && env.environmentId === environmentId));
+  const file = kind === "thread-storage" ? THREAD_STORAGE_PREFIX + path : path;
+  const [card, setCard] = useState<string | null>(null);
+  useEffect(() => {
+    if (!mine || !threadId) return;
+    let live = true;
+    rpc.call("read_file", { threadId, path: file }).then((read) => live && setCard(read.ok === true ? cardFor(file, read.content) : null), () => {});
+    return () => {
+      live = false;
+    };
+  }, [rpc, mine, threadId, file]);
+  if (!card || !threadId) return <Original />;
+  return (
+    <div className="bbui-file">
+      <Program code={card} streaming={false} threadId={threadId} messageId="" block={`file:${file}`} outbox={outboxFor(threadId)} motionKey={`file:${file}`} broken={<Original />} />
+    </div>
+  );
+}
+
 export default definePluginApp((app) => {
   app.slots.experimental_codeFenceRenderer({ id: "openui", languages: LANGUAGES, component: OpenUiFence });
   app.slots.experimental_appOverlay({ id: "draft-watcher", component: Overlay });
   app.slots.navPanel({ id: "cards", title: "Cards", icon: "AppWindow", path: "cards", component: CardsPage });
   app.slots.experimental_threadContextSegment({ id: "pins", title: "Pinned cards", group: "3_pins", useVisible: useHasPins, summary: PinSummary, details: PinDetails });
+  app.slots.fileOpener({ id: "table", title: "Table to sort and search", extensions: ["csv"], component: CsvTab });
+  app.slots.fileOpener({ id: "card", title: "Card", extensions: ["openui", "xml", "info"], component: CardTab });
   app.slots.pendingInteraction({ id: ASK_FORM, component: Ask });
 });

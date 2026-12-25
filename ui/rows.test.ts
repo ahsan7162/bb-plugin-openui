@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createParser } from "@openuidev/lang-core";
 import { ROOT, SCHEMA } from "../generated/openui";
-import { MAX_ROWS, columnNames, columnProblems, queriesOf, readData } from "./rows";
+import { MAX_ROWS, columnNames, columnProblems, headerOf, queriesOf, readData } from "./rows";
 
 const rows = (path: string, text: string) => readData(path, text).rows;
 
@@ -11,7 +11,15 @@ test("a CSV becomes rows with names a program can write", () => {
     { Order_date: "2026-01-02", Total_net: 1200.5, total: 3 },
     { Order_date: "2026-01-03", Total_net: null, total: 4 },
   ]);
-  assert.deepEqual(columnNames(["a b", "a-b", "", "length", "2024", "Straße"]), ["a_b", "a_b_2", "column_3", "_length", "_2024", "Straße"]);
+  assert.deepEqual(headerOf("a.csv", "\uFEFFOrder date,,total\n1,2,3"), [{ name: "Order_date", label: "Order date" }, { name: "column_2", label: "column_2" }, { name: "total", label: "total" }]);
+  assert.deepEqual(columnNames(["a b", "a-b", "", "length", "2024", "Café", "合計", "null"]), ["a_b", "a_b_2", "column_3", "_length", "_2024", "Cafe", "column_7", "_null"]);
+});
+
+test("every column name survives the language's own parser", () => {
+  const names = columnNames(["Straße", "Größe (m²)", "合計", "true", "9 a", "__proto__", "x.y"]);
+  const cols = names.map((name) => `Col("", s.rows.${name})`).join(", ");
+  const { root } = createParser(SCHEMA as never, ROOT).parse(`root = Stack([t])\ns = Query("file", {path: "s.csv"})\nt = Table([${cols}])`);
+  assert.deepEqual(names.filter((name) => !JSON.stringify(root).includes(`"field":"${name}"`)), []);
 });
 
 test("quotes hold delimiters, quotes and line breaks", () => {

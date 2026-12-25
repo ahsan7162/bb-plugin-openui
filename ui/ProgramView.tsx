@@ -97,8 +97,12 @@ function Origins({ queries }: { queries: readonly FileQuery[] }) {
 }
 
 /** Draws a program. A file it can't read is said above it: without that, a chart is just missing and a sum is 0. */
-export function ProgramView({ onParseResult, ...props }: ComponentProps<typeof Renderer>) {
-  const tools = useFileTool();
+export function ProgramView({ onParseResult, data, ...props }: ComponentProps<typeof Renderer> & {
+  /** The one file the program reads, for a program made to show it (app.tsx FileTab). */
+  data?: FileData;
+}) {
+  const fileTool = useFileTool();
+  const tools = useMemo(() => (data ? { [FILE_TOOL]: async () => data } : fileTool), [data, fileTool]);
   const [failed, setFailed] = useState<string[]>([]);
   const [queries, setQueries] = useState<FileQuery[]>([]);
   return (
@@ -120,7 +124,7 @@ export function ProgramView({ onParseResult, ...props }: ComponentProps<typeof R
           setFailed((shown) => (shown.join() === messages.join() ? shown : messages));
         }}
       />
-      {queries.length > 0 ? <Origins queries={queries} /> : null}
+      {queries.length > 0 && !data ? <Origins queries={queries} /> : null}
     </>
   );
 }

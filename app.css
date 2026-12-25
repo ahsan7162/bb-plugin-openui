@@ -60,6 +60,9 @@
 .bbui-receipts button:active { transform: translateY(1px); }
 .bbui-receipts button:focus-visible { outline: 2px solid var(--bbui-ring, var(--ring)); outline-offset: 1px; }
 
+/* A file opened in its own tab as a card (app.tsx). */
+.bbui-file { padding: 12px; }
+
 /* A block with a password field (app.tsx). */
 .bbui-exposed { display: flex; gap: 8px; margin: 12px 0 0; font: 500 13px/1.4 var(--font-sans); color: var(--bbui-warning-text, var(--foreground)); }
 .bbui-exposed svg { flex: none; margin-top: 2px; }

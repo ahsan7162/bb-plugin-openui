@@ -15,7 +15,7 @@ export function useMounted(): boolean {
 const envs = new Map<string, Promise<ThreadEnv | null>>();
 
 /** The reply thread's environment (id, root path, host), fetched once per thread. */
-function useThreadEnv(threadId: string | null): ThreadEnv | null {
+export function useThreadEnv(threadId: string | null): ThreadEnv | null {
   const sdk = useSdk();
   const [env, setEnv] = useState<ThreadEnv | null>(null);
   useEffect(() => {

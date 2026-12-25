@@ -9,7 +9,8 @@ import { toast } from "sonner";
 import { useStreaming } from "./kit";
 import { delimited, shownRows, type Column, type Sort } from "./table/cells";
 
-const PAGE = 10; // OpenUI's own page
+/** Rows on a page: OpenUI's own 10 in a reply, more where a table has a tab of its own. */
+export const PageSize = createContext(10);
 
 /** From a Focus around the table: the row it points at, whose page is turned to, and where the table says which rows it shows, in order. */
 export const FocusedRow = createContext<{ row: number | null; order: RefObject<number[] | null> } | null>(null);
@@ -27,6 +28,7 @@ export const TableView: ComponentRenderer<{ columns?: unknown }> = ({ props, ren
   const loading = useIsQueryLoading();
   const streaming = useStreaming();
   const focus = useContext(FocusedRow);
+  const PAGE = useContext(PageSize);
   const [sort, setSort] = useState<Sort>(null);
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
@@ -46,7 +48,7 @@ export const TableView: ComponentRenderer<{ columns?: unknown }> = ({ props, ren
   useEffect(() => {
     const place = pointed === null ? -1 : now.current.indexOf(pointed);
     if (place >= 0) setPage(Math.floor(place / PAGE));
-  }, [pointed]);
+  }, [pointed, PAGE]);
 
   if (loading && count === 0) return <TableSkeleton rows={5} columns={Math.max(columns.length, 3)} />;
   if (columns.length === 0) return null;
