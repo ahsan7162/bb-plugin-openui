@@ -1309,7 +1309,7 @@ export const numbersGroup: ExtraGroup = {
   notes: [
     "For bar, line, area, pie, radar and scatter charts and tables use the built-ins; these cover KPI tiles, levels, shares, distributions, matrices, flows, overlaps and targets.",
     'Object arguments are written inline: Funnel([{label: "Visited", value: 1200}, {label: "Paid", value: 90}]).',
-    "Focus(chart, emphasis, $selected): highlight is a label or a series name; notes point at labels; ask fills {label}, {series} and {value} and shows a button once a point is clicked; goodWhen colours the first-to-last change; a shared $selected links charts. steps go fourth: Focus(chart, {target: 400}, null, [{title, text, highlight, notes}]).",
+    "Focus(chart, emphasis, $selected): highlight is a label or a series name; notes point at labels; ask fills {label}, {series} and {value} and shows a button once a point is clicked; goodWhen colours the first-to-last change; a shared $selected links charts. For a forecast or an estimate, range: {low: [null, null, 40, 38], high: [null, null, 52, 60], label: \"80% range\"} shades between them on a LineChart (no other chart), one value per label and null where there is no doubt. steps go fourth: Focus(chart, {target: 400}, null, [{title, text, highlight, notes}]).",
     "KPI tiles: several SparkCards in a Grid, e.g. Grid([a, b, c, d], 4).",
   ],
   components: [Progress, Gauge, Sparkline, SegmentedBar, SegmentedBarPart, CalendarHeatmap, Treemap, Histogram, BoxPlot, Heatmap, Funnel, KeyValue, Grid, Sankey, Quadrant, Bullet, Venn, Bridge, Focus, SparkCard, Insight, Waffle, Rings, LiquidGauge, Candlestick, Versus],

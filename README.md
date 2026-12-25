@@ -176,6 +176,8 @@ Every finished block also has these buttons on hover: **Pin**, **Open wide** sho
 
 Every table sorts by a click on a header (a second click turns the order round, a third brings back the original one), copies to a spreadsheet and saves as CSV. A table over 10 rows has a search box. Figures sort by what they are worth, so `$900` comes before `$1.2K`.
 
+A forecast can show its doubt: `Focus` on a line chart shades between a low and a high value. A chart that has no value for a point says so, since it draws it as 0.
+
 ### Data from a file
 
 Any chart, table or figure can read its values from a CSV, TSV, JSON or JSON Lines file in the thread's workspace, its storage or `/tmp`, so the agent does not retype numbers:

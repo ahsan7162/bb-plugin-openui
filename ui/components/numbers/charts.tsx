@@ -49,12 +49,40 @@ export function chartData(labels: unknown, series: unknown): Row[] {
   });
 }
 
+/** Where a series has no number, which OpenUI draws as 0: the label, and the series when there are several. */
+export function missingValues(data: Row[]): string[] {
+  const series = seriesOf(data);
+  return data.flatMap((row) => series.filter((name) => row[name] === null || row[name] === undefined).map((name) => (series.length > 1 ? `${row.category} (${name})` : String(row.category))));
+}
+
+const LOW = "Range low";
+const HIGH = "Range high";
+/**
+ * The chart's series with a range's two edges among them, so its scale fits the range and its tooltip names it. The
+ * places keep every real series its colour: OpenUI hands colours out from the middle of the palette (measured on
+ * react-ui 0.18), one place further out on each side for two more series. Where the range has no value it closes on the line.
+ */
+export function withRange(series: unknown, band: { low?: unknown; high?: unknown } | undefined, count: number): { series: Node[]; hidden: number[]; low: (number | null)[]; high: (number | null)[] } | null {
+  const own = list(series);
+  if (!band || own.length === 0 || !own.every(isNode)) return null;
+  const edges = Array.from({ length: count }, (_, i) => [num(list(band.low)[i]), num(list(band.high)[i])] as const);
+  const [low, high] = [0, 1].map((side) => edges.map((edge) => (edge[0] === null || edge[1] === null ? null : side === 0 ? Math.min(edge[0], edge[1]) : Math.max(edge[0], edge[1]))));
+  if (!low!.some((value) => value !== null)) return null;
+  const values = list((own[0] as Node).props?.values);
+  const edge = (category: string, side: (number | null)[]): Node => ({ type: "element", typeName: "Series", props: { category, values: side.map((value, i) => value ?? num(values[i]) ?? 0) } });
+  const [a, b] = [edge(LOW, low!), edge(HIGH, high!)];
+  const nodes = own as Node[];
+  const all = nodes.length === 2 ? [nodes[0]!, a, nodes[1]!, b] : [a, ...nodes, b];
+  return { series: all, hidden: [all.indexOf(a), all.indexOf(b)], low: low!, high: high! };
+}
+
 /** Series names in drawing order. */
 const seriesOf = (data: Row[]) => [...new Set(data.flatMap((row) => Object.keys(row).filter((k) => k !== "category")))];
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 // Bars stagger 30ms each after a 420ms grow (app.css); past this many the entrance would run over 700ms, so they appear at once.
 const MAX_STAGGERED = 9;
+const MAX_MISSING = 5;
 const MAX_POINTS = 1000; // each is its own SVG shape; a file can hold 10,000
 const IMPL = { BarChart: BarChartCondensed, LineChart: LineChartCondensed, AreaChart: AreaChartCondensed } as const;
 // The skeleton holds the chart's place (measured on OpenUI 1.x): 296px plot and its 24px legend, or a given height
@@ -73,7 +101,8 @@ export function ChartView({ kind, chart, onClick }: { kind: ChartKind; chart: Ch
   if (data.length > MAX_POINTS) return <EmptyState title={`${data.length.toLocaleString("en-US")} points are too many for a chart`} hint={`Summarise them to ${MAX_POINTS.toLocaleString("en-US")} or fewer, by day or by group.`} />;
   if (draw.hold) return <Skeleton height={skeletonHeight(chart)} />;
   const Impl = IMPL[kind] as unknown as (props: Record<string, unknown>) => ReactElement;
-  return (
+  const missing = missingValues(data);
+  const drawn = (
     <Impl
       data={data}
       categoryKey="category"
@@ -86,6 +115,13 @@ export function ChartView({ kind, chart, onClick }: { kind: ChartKind; chart: Ch
       isAnimationActive={draw.animate && (kind !== "BarChart" || data.length <= MAX_STAGGERED)}
     />
   );
+  if (missing.length === 0) return drawn;
+  return (
+    <>
+      {drawn}
+      <p className="bbui-label bbui-numbers-missing">No value, so drawn as 0: {missing.length > MAX_MISSING ? `${missing.slice(0, MAX_MISSING).join(", ")} and ${missing.length - MAX_MISSING} more` : missing.join(", ")}</p>
+    </>
+  );
 }
 
 // Focus ------------------------------------------------------------------------------------------
@@ -97,6 +133,7 @@ const emphasis = z.object({
   notes: z.array(z.object({ at: z.string(), text: z.string(), series: z.string().optional() })).optional(),
   ask: z.string().optional(),
   goodWhen: z.enum(["up", "down"]).optional(),
+  range: z.object({ low: z.array(z.number().nullable()), high: z.array(z.number().nullable()), label: z.string().optional() }).optional(),
 });
 type Emphasis = z.infer<typeof emphasis>;
 type Note = { at: string; text: string; series?: string };
@@ -179,8 +216,10 @@ function FocusView({ kind, chart, story, selected, id }: { kind: ChartKind; char
   const data = useMemo(() => chartData(chart.labels, chart.series), [chart.labels, chart.series]);
   const labels = data.map((row) => String(row.category));
   const series = seriesOf(data);
-  const stacked = kind !== "LineChart" && chart.variant === "stacked";
+  const stacked = kind === "AreaChart" || (kind === "BarChart" && chart.variant === "stacked"); // areas always stack
   const geometry = useGeometry(plot, labels, !streaming && data.length > 0);
+  const range = useMemo(() => (kind === "LineChart" ? withRange(chart.series, story.range, data.length) : null), [kind, chart.series, story.range, data.length]);
+  const drawn = range ? { ...chart, series: range.series } : chart;
 
   const bound = isReactiveAssign(selected);
   const interactive = !!story.ask || bound;
@@ -192,7 +231,7 @@ function FocusView({ kind, chart, story, selected, id }: { kind: ChartKind; char
 
   // Emphasis by fading the rest: the focused category (bars; line and area get a band) and the focused series keep
   // their own colours. OpenUI nests grouped bars by category then series, stacked bars by series then category.
-  const seriesIndex = focusSeries ? series.indexOf(focusSeries) + 1 : 0;
+  const seriesIndex = focusSeries ? (range ? range.series.findIndex((s) => s.props?.category === focusSeries) : series.indexOf(focusSeries)) + 1 : 0;
   const at = `[data-bbui-focus="${scope}"]`;
   const fade = [
     kind === "BarChart" && focusIndex >= 0 ? `${at} .openui-bar-chart-bars > ${stacked ? "g > g" : "g"}:not(:nth-child(${focusIndex + 1}))` : "",
@@ -203,7 +242,8 @@ function FocusView({ kind, chart, story, selected, id }: { kind: ChartKind; char
         : `${at} :is(.openui-line-chart-lines, .openui-area-chart-areas) > g:not(:nth-child(${seriesIndex}))`,
     seriesIndex === 0 ? "" : `${at} .openui-chart-legend-item:not(:nth-child(${seriesIndex})) .openui-chart-legend-item-indicator`,
   ].filter(Boolean);
-  const dim = fade.length ? `${fade.join(",")}{opacity:.3}` : "";
+  const hide = (range?.hidden ?? []).flatMap((i) => [`${at} .openui-line-chart-lines > g:nth-child(${i + 1})`, `${at} .openui-chart-legend-item:nth-child(${i + 1})`]);
+  const dim = (fade.length ? `${fade.join(",")}{opacity:.3}` : "") + (hide.length ? `${hide.join(",")}{display:none}` : "");
 
   const valueText = (row: Row) => {
     const name = focusSeries ?? (series.length === 1 ? series[0]! : null);
@@ -255,11 +295,16 @@ function FocusView({ kind, chart, story, selected, id }: { kind: ChartKind; char
         </p>
       ) : null}
       <div ref={plot} className="bbui-numbers-focus-plot">
-        <ChartView kind={kind} chart={chart} onClick={onClick} />
+        <ChartView kind={kind} chart={drawn} onClick={onClick} />
         {geometry && !streaming ? (
-          <Layer geometry={geometry} kind={kind} story={story} notes={notes} focusIndex={kind === "BarChart" ? -1 : focusIndex} rows={data} series={series} stacked={stacked} focusSeries={focusSeries} />
+          <Layer range={range} geometry={geometry} kind={kind} story={story} notes={notes} focusIndex={kind === "BarChart" ? -1 : focusIndex} rows={data} series={series} stacked={stacked} focusSeries={focusSeries} />
         ) : null}
       </div>
+      {range ? (
+        <p className="bbui-label bbui-numbers-range">
+          <span aria-hidden="true" /> {story.range?.label ?? "Likely range"}
+        </p>
+      ) : null}
       {!geometry && !streaming && notes.length > 0 ? (
         <ol className="bbui-numbers-focus-notes">
           {notes.map((n, i) => (
@@ -291,6 +336,18 @@ function FocusView({ kind, chart, story, selected, id }: { kind: ChartKind; char
   );
 }
 
+/** The range as one shape per stretch that has it. */
+export function rangePaths({ low, high }: { low: (number | null)[]; high: (number | null)[] }, g: Pick<Geometry, "x" | "y">): string[] {
+  const runs: number[][] = [];
+  low.forEach((value, i) => {
+    if (value === null) return;
+    if (low[i - 1] === undefined || low[i - 1] === null) runs.push([]);
+    runs.at(-1)!.push(i);
+  });
+  const point = (i: number, value: number) => `${g.x(i).toFixed(1)},${g.y(value).toFixed(1)}`;
+  return runs.map((run) => `M${[...run.map((i) => point(i, high[i]!)), ...[...run].reverse().map((i) => point(i, low[i]!))].join("L")}Z`);
+}
+
 /** The target line, notes and (line and area) the picked band, over the plot; nothing here takes the pointer. */
 function Layer({
   geometry: g,
@@ -302,7 +359,9 @@ function Layer({
   series,
   stacked,
   focusSeries,
+  range,
 }: {
+  range: { low: (number | null)[]; high: (number | null)[] } | null;
   geometry: Geometry;
   kind: ChartKind;
   story: Emphasis;
@@ -356,6 +415,7 @@ function Layer({
   }
   return (
     <svg className="bbui-numbers-focus-layer" aria-hidden="true" style={{ left: g.left, top: g.top, width: g.width, height: g.height }}>
+      {range ? rangePaths(range, g).map((d) => <path key={d} className="bbui-numbers-focus-range" d={d} />) : null}
       {focusIndex >= 0 && kind !== "BarChart" ? <rect className="bbui-numbers-focus-band" x={g.x(focusIndex) - step / 2} y={0} width={step} height={g.height} /> : null}
       {targetY !== null ? (
         <g className="bbui-numbers-focus-target">
@@ -506,7 +566,7 @@ function PickView({ kind, chart, rows, story, selected, id }: { kind: Pickable; 
 export const Focus = defineComponent({
   name: "Focus",
   description:
-    'The story of a BarChart, LineChart or AreaChart: Focus(chart, {highlight: "Wed", target: 60, notes: [{at: "Fri", text: "Deploy"}]}); steps [{title, text, highlight, target, notes}] in turns. A PieChart or Table: highlight, ask.',
+    'The story of a BarChart, LineChart or AreaChart: Focus(chart, {highlight: "Wed", target: 60, notes: [{at: "Fri", text: "Deploy"}]}); range {low, high, label} shades the doubt on a LineChart; steps [{title, text, highlight, target, notes}] in turns. A PieChart or Table: highlight, ask.',
   props: z.object({ chart: z.any(), emphasis: emphasis.optional(), selected: reactive(z.string().nullable().optional()), steps: z.array(storyStep).optional() }),
   component: ({ props, renderNode, statementId }) => {
     const node = props.chart as Node | undefined;

@@ -297,6 +297,10 @@
 .bbui-numbers-story-nav { display: flex; gap: var(--bbui-s2); flex: none; }
 .bbui-numbers-focus-layer { position: absolute; overflow: visible; pointer-events: none; }
 .bbui-numbers-focus-band { fill: var(--bbui-accent); fill-opacity: 0.12; }
+.bbui-numbers-focus-range { fill: var(--bbui-accent); fill-opacity: 0.18; stroke: var(--bbui-accent); stroke-opacity: 0.35; stroke-width: 1px; }
+.bbui-numbers-range { display: flex; align-items: center; gap: var(--bbui-s2); margin: 0; }
+.bbui-numbers-range > span { width: 14px; height: 10px; border-radius: 2px; background: color-mix(in oklch, var(--bbui-accent) 18%, transparent); border: 1px solid color-mix(in oklch, var(--bbui-accent) 35%, transparent); }
+.bbui-numbers-missing { margin: 0; }
 .bbui-numbers-focus-target line { stroke: var(--bbui-ink); stroke-opacity: 0.6; stroke-width: 1px; stroke-dasharray: 4 3; shape-rendering: crispEdges; }
 .bbui-numbers-focus-target text { font: var(--bbui-tiny); fill: var(--bbui-ink); paint-order: stroke; stroke: var(--bbui-surface); stroke-width: 3px; }
 .bbui-numbers-focus-note line { stroke: var(--bbui-muted); stroke-width: 1px; }
