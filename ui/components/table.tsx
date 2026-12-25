@@ -7,7 +7,7 @@ import { experimental_copyToClipboard, experimental_saveFile } from "@get-bb/plu
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Copy, Download, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useStreaming } from "./kit";
-import { delimited, shownRows, type Column, type Sort } from "./table/cells";
+import { delimited, grouped, shownRows, type Column, type Sort } from "./table/cells";
 
 /** Rows on a page: OpenUI's own 10 in a reply, more where a table has a tab of its own. */
 export const PageSize = createContext(10);
@@ -20,7 +20,7 @@ const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : valu
 function columnsOf(columns: unknown): Column[] {
   return list(columns).flatMap((col) => {
     const props = (col as { props?: Record<string, unknown> } | null)?.props;
-    return props ? [{ label: String(props.label ?? ""), cells: list(props.data), sortable: props.type !== "action" }] : [];
+    return props ? [{ label: String(props.label ?? ""), cells: list(props.data), sortable: props.type !== "action", number: props.type === "number" }] : [];
   });
 }
 
@@ -67,7 +67,7 @@ export const TableView: ComponentRenderer<{ columns?: unknown }> = ({ props, ren
     void experimental_saveFile({ fileName: "table.csv", blob: new Blob(["\uFEFF", delimited(columns, rows, ",")], { type: "text/csv" }) }).then(
       (outcome) => void (outcome !== "started" && toast.error("The table could not be saved")),
     );
-  const long = count > PAGE;
+  const long = count > 10;
   const usable = !streaming && count > 1;
 
   return (
@@ -123,7 +123,7 @@ export const TableView: ComponentRenderer<{ columns?: unknown }> = ({ props, ren
             <TableRow key={row} data-row={row}>
               {columns.map((c, i) => {
                 const cell = c.cells[row];
-                return <TableCell key={i}>{typeof cell === "object" && cell !== null ? renderNode(cell) : String(cell ?? "")}</TableCell>;
+                return <TableCell key={i}>{typeof cell === "object" && cell !== null ? renderNode(cell) : c.number ? grouped(cell) : String(cell ?? "")}</TableCell>;
               })}
             </TableRow>
           ))}

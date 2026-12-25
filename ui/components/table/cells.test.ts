@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cellText, delimited, shownRows, type Column } from "./cells";
+import { cellText, delimited, grouped, shownRows, type Column } from "./cells";
 
 const tag = (text: string) => ({ type: "element", typeName: "Tag", props: { text, icon: { type: "element", typeName: "Icon", props: { name: "x" } } } });
 const col = (label: string, ...cells: unknown[]): Column => ({ label, cells, sortable: true });
@@ -21,6 +21,12 @@ test("sorts figures by what they are worth, words by the alphabet, empty cells l
   assert.deepEqual(by(["v10", "V9", "b"]), ["b", "V9", "v10"]);
   assert.deepEqual(by([5, "n/a", "many"]), [5, "many", "n/a"]);
   assert.deepEqual(shownRows([col("x", 1, 1, 0)], 3, "", { column: 0, down: true }), [0, 1, 2]); // equal ones keep their order
+});
+
+test("an amount gets separators, and is found with or without them", () => {
+  assert.deepEqual([grouped(12400), grouped(-12400.55), grouped(2026), grouped(null), grouped("12400")], ["12,400", "-12,400.55", "2026", "", "12400"]);
+  const columns = [{ ...col("n", 12400, 7), number: true }];
+  assert.deepEqual([shownRows(columns, 2, "12,400", null), shownRows(columns, 2, "12400", null)], [[0], [0]]);
 });
 
 test("search finds rows that hold every word, in any column", () => {

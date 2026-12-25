@@ -1,8 +1,11 @@
 // What a Table's cells say, sort by and save as. A cell is a value or a component (a Tag, a Button). Pure; tested in cells.test.ts.
 import { parseFigure } from "../figure";
 
-/** `sortable`: holds data, not buttons. */
-export type Column = { label: string; cells: unknown[]; sortable: boolean };
+/** `sortable`: holds data, not buttons. `number`: the agent says these are amounts, not ids or years. */
+export type Column = { label: string; cells: unknown[]; sortable: boolean; number?: boolean };
+
+/** An amount with separators from five digits up: 12,400 but 2026. */
+export const grouped = (cell: unknown) => (typeof cell === "number" && Math.abs(cell) >= 10_000 ? cell.toLocaleString("en-US", { maximumFractionDigits: 20 }) : String(cell ?? ""));
 
 /** The props that hold the words a component shows. */
 const WORDS = ["text", "textMarkdown", "label", "title", "value", "name", "tags", "buttons", "children", "items"];
@@ -41,7 +44,7 @@ export function shownRows(columns: readonly Column[], count: number, query: stri
   let rows = Array.from({ length: count }, (_, i) => i);
   if (wanted.length > 0) {
     rows = rows.filter((row) => {
-      const line = columns.map((c) => cellText(c.cells[row])).join("\n").toLowerCase();
+      const line = columns.map((c) => `${cellText(c.cells[row])} ${c.number ? grouped(c.cells[row]) : ""}`).join("\n").toLowerCase();
       return wanted.every((word) => line.includes(word));
     });
   }
