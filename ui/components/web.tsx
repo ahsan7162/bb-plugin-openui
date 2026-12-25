@@ -540,7 +540,7 @@ function AppView({ html, title, state, name }: { html: string; title: string; st
 }
 
 function AppFrame({ html, title, caption, state, name }: { html: string; title: string; caption: ReactNode; state: unknown; name: string }) {
-  const ask = useAsk();
+  const { ask } = useAsk(`App:${name}`);
   const holder = useRef<HTMLElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const field = useStateField(isReactiveAssign(state) ? state.target : `app:${name}`, state);

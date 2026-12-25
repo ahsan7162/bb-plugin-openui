@@ -7,7 +7,7 @@ import { defineComponent } from "@openuidev/react-lang";
 import { Markdown } from "@get-bb/plugin-sdk/app";
 import { z } from "zod/v4";
 import { ArrowDown, ArrowUp, Check, CircleCheck, Clock, Contrast, Copy, Flag, Minus, Plus, RotateCcw, TriangleAlert, Trophy, X } from "lucide-react";
-import { Button, Counting, EmptyState, Ring, Skeleton, cat, cx, fmt, useAsk, useDrawIn, useStreaming } from "./kit";
+import { Button, Counting, EmptyState, Ring, Skeleton, cat, cx, fmt, useAsk, useCardId, useDrawIn, useKept, useStreaming } from "./kit";
 import { ImageSearchView } from "./web";
 import type { ExtraGroup } from "./types";
 import {
@@ -38,24 +38,20 @@ function Bar({ at, small }: { at: number; small?: boolean }) {
   );
 }
 
-/** One primary button that sends text once; it re-arms if the text changes afterwards. */
-function SendButton({ text, label, sentLabel, disabled }: { text: string; label: string; sentLabel: string; disabled?: boolean }) {
+/** One primary button that puts text in the user's message; it re-arms if the text changes afterwards. */
+function SendButton({ card, text, label, sentLabel, disabled }: { card: string; text: string; label: string; sentLabel: string; disabled?: boolean }) {
   const streaming = useStreaming();
-  const ask = useAsk();
-  const [sent, setSent] = useState<string | null>(null);
-  const done = sent === text;
+  const { ask, answer, sent } = useAsk(card);
+  const done = answer === text;
   return (
     <Button
       variant="primary"
       state={done ? "success" : undefined}
       disabled={streaming || disabled || done}
-      onClick={() => {
-        setSent(text);
-        ask(text);
-      }}
+      onClick={() => ask(text)}
     >
       {done ? <CircleCheck {...ICON} /> : null}
-      {done ? sentLabel : label}
+      {done ? (sent ? sentLabel : "In your message") : label}
     </Button>
   );
 }
@@ -75,8 +71,9 @@ const TimeZones = defineComponent({
     hours: z.array(z.number()).optional(),
     label: z.string().optional(),
   }),
-  component: ({ props }) => {
+  component: ({ props, statementId }) => {
     const streaming = useStreaming();
+    const card = useCardId("TimeZones", { statementId, props });
     const [now] = useState(() => Date.now());
     const [step, setStep] = useState<number | null>(null);
     const id = useId();
@@ -155,7 +152,7 @@ const TimeZones = defineComponent({
           />
         </div>
         <div className="bbui-everyday-actions">
-          <SendButton text={proposalText(ok)} label="Propose this time" sentLabel="Time proposed" disabled={!ref} />
+          <SendButton card={card} text={proposalText(ok)} label="Propose this time" sentLabel="Time proposed" disabled={!ref} />
           {step !== null && step !== STEPS / 2 ? (
             <Button disabled={streaming} onClick={() => setStep(null)}>
               <RotateCcw {...ICON} />
@@ -184,9 +181,10 @@ const Checklist = defineComponent({
     send: z.string().optional(),
     celebrate: z.boolean().optional(),
   }),
-  component: ({ props }) => {
+  component: ({ props, statementId }) => {
     const streaming = useStreaming();
-    const [ticks, setTicks] = useState<Record<number, boolean>>({});
+    const card = useCardId("Checklist", { statementId, props });
+    const [ticks, setTicks] = useKept<Record<number, boolean>>(card, "ticks", {});
     const id = useId();
     const root = useRef<HTMLElement>(null);
     const stopBurst = useRef(() => {});
@@ -239,7 +237,7 @@ const Checklist = defineComponent({
                       disabled={streaming}
                       aria-describedby={m.note ? `${id}-${m.i}-note` : undefined}
                       onChange={(e) => {
-                        setTicks((all) => ({ ...all, [m.i]: e.target.checked }));
+                        setTicks({ ...ticks, [m.i]: e.target.checked });
                         // Confetti when the user ticks the last open item (burst skips it under reduced motion).
                         if (props.celebrate && e.target.checked && count === items.length - 1 && root.current) {
                           stopBurst.current();
@@ -262,7 +260,7 @@ const Checklist = defineComponent({
           );
         })}
         <div className="bbui-everyday-actions">
-          <SendButton text={checklistSummary(items, done, label)} label={props.send?.trim() || "Send progress"} sentLabel="Progress sent" />
+          <SendButton card={card} text={checklistSummary(items, done, label)} label={props.send?.trim() || "Share progress"} sentLabel="Progress sent" />
         </div>
       </section>
     );
@@ -273,15 +271,16 @@ const Checklist = defineComponent({
 
 const TierList = defineComponent({
   name: "TierList",
-  description: "A ranking in tiers (default S, A, B, C, D) the user rearranges: select an item, move it with arrow keys, buttons or a tier menu, then Send my tiers.",
+  description: "A ranking in tiers (default S, A, B, C, D) the user rearranges: select an item, move it with arrow keys, buttons or a tier menu, then Share my tiers.",
   props: z.object({
     items: z.array(z.object({ label: z.string(), tier: z.string(), note: z.string().optional() })),
     tiers: z.array(z.string()).optional(),
     label: z.string().optional(),
   }),
-  component: ({ props }) => {
+  component: ({ props, statementId }) => {
     const streaming = useStreaming();
-    const [moved, setMoved] = useState<Record<number, string>>({});
+    const card = useCardId("TierList", { statementId, props });
+    const [moved, setMoved] = useKept<Record<number, string>>(card, "moved", {});
     const [selected, setSelected] = useState<number | null>(null);
     const [said, setSaid] = useState("");
     const chips = useRef(new Map<number, HTMLButtonElement>());
@@ -303,7 +302,7 @@ const TierList = defineComponent({
     const pick = selected !== null && selected < items.length ? selected : null;
     const move = (i: number, tier: string) => {
       if (tier === placed[i]) return;
-      setMoved((all) => ({ ...all, [i]: tier }));
+      setMoved({ ...moved, [i]: tier });
       setSaid(`${items[i]!.label} moved to ${tier}`);
       refocus.current = i;
     };
@@ -388,7 +387,7 @@ const TierList = defineComponent({
         </span>
         {changed ? (
           <div className="bbui-everyday-actions">
-            <SendButton text={tiersText(tiers, items.map((i) => i.label), placed, props.label?.trim())} label="Send my tiers" sentLabel="Tiers sent" />
+            <SendButton card={card} text={tiersText(tiers, items.map((i) => i.label), placed, props.label?.trim())} label="Share my tiers" sentLabel="Tiers sent" />
             <Button
               disabled={streaming}
               onClick={() => {
@@ -413,9 +412,10 @@ const Redline = defineComponent({
   description:
     "Suggested edits to prose as tracked changes the user accepts or rejects one by one, with Copy and Use this version. Pass the whole original and revised text; for code use Diff.",
   props: z.object({ original: z.string(), revised: z.string(), label: z.string().optional() }),
-  component: ({ props }) => {
+  component: ({ props, statementId }) => {
     const streaming = useStreaming();
-    const [rejected, setRejected] = useState<Record<number, boolean>>({});
+    const card = useCardId("Redline", { statementId, props });
+    const [rejected, setRejected] = useKept<Record<number, boolean>>(card, "rejected", {});
     const [copied, setCopied] = useState<boolean | null>(null);
     const hintId = useId();
     const original = str(props.original) ?? "";
@@ -464,7 +464,7 @@ const Redline = defineComponent({
             const i = ++n;
             const ok = accepted[i]!;
             const space = !s.del.trim() && !s.ins.trim();
-            const toggle = () => setRejected((all) => ({ ...all, [i]: ok }));
+            const toggle = () => setRejected({ ...rejected, [i]: ok });
             return (
               // A span, not a <button>: Chrome lays buttons out as inline blocks, which breaks the running text.
               <span
@@ -500,7 +500,7 @@ const Redline = defineComponent({
           })}
         </p>
         <div className="bbui-everyday-actions">
-          <SendButton text={`Use this version:\n\n${result}`} label="Use this version" sentLabel="Version sent" />
+          <SendButton card={card} text={`Use this version:\n\n${result}`} label="Use this version" sentLabel="Version sent" />
           <Button state={copied === null ? undefined : copied ? "success" : "error"} disabled={streaming} onClick={copy}>
             {copied ? <Check {...ICON} /> : <Copy {...ICON} />}
             {copied ? "Copied" : "Copy"}
@@ -669,11 +669,12 @@ const Recipe = defineComponent({
     time: z.string().optional(),
     photo: z.string().optional(),
   }),
-  component: ({ props }) => {
+  component: ({ props, statementId }) => {
     const streaming = useStreaming();
-    const [serves, setServes] = useState<number | null>(null);
-    const [got, setGot] = useState<Record<number, boolean>>({});
-    const [did, setDid] = useState<Record<number, boolean>>({});
+    const card = useCardId("Recipe", { statementId, props });
+    const [serves, setServes] = useKept<number | null>(card, "serves", null);
+    const [got, setGot] = useKept<Record<number, boolean>>(card, "got", {});
+    const [did, setDid] = useKept<Record<number, boolean>>(card, "did", {});
     const id = useId();
     const base = Math.max(1, Math.round(num(props.servings) ?? 1));
     const now = serves ?? base;
@@ -726,7 +727,7 @@ const Recipe = defineComponent({
                       type="checkbox"
                       checked={!!got[i]}
                       disabled={streaming}
-                      onChange={(e) => setGot((all) => ({ ...all, [i]: e.target.checked }))}
+                      onChange={(e) => setGot({ ...got, [i]: e.target.checked })}
                     />
                     <label htmlFor={`${id}-i${i}`} className="bbui-everyday-check-text">
                       {amount && !after ? <span className="bbui-everyday-amount">{amount} </span> : null}
@@ -755,7 +756,7 @@ const Recipe = defineComponent({
                       checked={!!did[i]}
                       disabled={streaming}
                       aria-labelledby={`${id}-s${i}`}
-                      onChange={(e) => setDid((all) => ({ ...all, [i]: e.target.checked }))}
+                      onChange={(e) => setDid({ ...did, [i]: e.target.checked })}
                     />
                   </label>
                   <div id={`${id}-s${i}`} className="bbui-everyday-check-text bbui-everyday-md">
@@ -983,7 +984,7 @@ const Podium = defineComponent({
 export const everydayGroup: ExtraGroup = {
   name: "Everyday tools",
   notes: [
-    "TimeZones (Propose this time), Checklist (Send progress), TierList (Send my tiers) and Redline (Use this version) send the user's answer as their next message.",
+    "TimeZones (Propose this time), Checklist (Share progress), TierList (Share my tiers) and Redline (Use this version) put the user's answer in their message box; they send it.",
     'Item lists are inline objects, e.g. Checklist([{text: "Passport", group: "Documents"}]). Amounts are numbers (anything else is shown as written); at is an ISO date-time.',
   ],
   components: [TimeZones, Checklist, TierList, Redline, FeatureMatrix, Recipe, Quote, Countdown, Podium],

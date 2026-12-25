@@ -6,7 +6,7 @@ import { defineComponent, reactive, useStateField } from "@openuidev/react-lang"
 import { Markdown } from "@get-bb/plugin-sdk/app";
 import { z } from "zod/v4";
 import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, Copy, CornerDownRight, Minus, Pause, Play, Plus, RotateCcw, Star, X } from "lucide-react";
-import { Button, Ring, cx, fmt, useAsk, useStreaming } from "./kit";
+import { Button, Ring, cx, fmt, useAsk, useCardId, useKept, useStreaming } from "./kit";
 import type { ExtraGroup } from "./types";
 import { clock, codeFence, halfStep, moveItem, nextStreak, quizScore, removeAt, replaceAt, starFill, stepTo, whatIfDelta } from "./inputs/logic";
 import { burst } from "./expressive/confetti";
@@ -297,12 +297,11 @@ const Swatches = defineComponent({
 
 const FollowUps = defineComponent({
   name: "FollowUps",
-  description: "Suggested next questions as a quiet list; a click sends that prompt as the user's next message.",
+  description: "Suggested next questions as a quiet list; a click puts that prompt in the user's message box.",
   props: z.object({ prompts: z.array(z.string()) }),
-  component: ({ props }) => {
+  component: ({ props, statementId }) => {
     const streaming = useStreaming();
-    const ask = useAsk();
-    const [sent, setSent] = useState<number | null>(null);
+    const { ask, answer } = useAsk(useCardId("FollowUps", { statementId, props }));
     const prompts = strings(props.prompts);
     if (prompts.length === 0) return null;
     return (
@@ -311,12 +310,9 @@ const FollowUps = defineComponent({
           {prompts.map((prompt, i) => (
             <li key={i}>
               <Button
-                className={cx("bbui-inputs-followup", sent === i && "is-sent")}
-                disabled={streaming || sent !== null}
-                onClick={() => {
-                  setSent(i);
-                  ask(prompt);
-                }}
+                className={cx("bbui-inputs-followup", answer === prompt && "is-sent")}
+                disabled={streaming || answer === prompt}
+                onClick={() => ask(prompt)}
               >
                 <CornerDownRight {...ICON} />
                 <span>{prompt}</span>
@@ -406,24 +402,25 @@ const QuizQuestion = defineComponent({
 
 const Quiz = defineComponent({
   name: "Quiz",
-  description: "A self-check quiz, one question at a time, with the score at the end and a button to send it; a perfect score gets a short confetti burst (celebrate false turns it off).",
+  description: "A self-check quiz, one question at a time, with the score at the end and a button to share it; a perfect score gets a short confetti burst (celebrate false turns it off).",
   props: z.object({ questions: z.array(QuizQuestion.ref), celebrate: z.boolean().optional() }),
-  component: ({ props }) => {
+  component: ({ props, statementId }) => {
     const streaming = useStreaming();
-    const ask = useAsk();
+    const card = useCardId("Quiz", { statementId, props });
+    const { ask, answer, sent } = useAsk(card);
     const group = useId();
-    const [at, setAt] = useState(0);
-    const [picks, setPicks] = useState<(number | null)[]>([]);
-    const [checked, setChecked] = useState(false);
-    const [sent, setSent] = useState(false);
+    const [at, setAt] = useKept(card, "at", 0);
+    const [picks, setPicks] = useKept<(number | null)[]>(card, "picks", []);
+    const [checked, setChecked] = useKept(card, "checked", false);
     const finish = useRef<HTMLDivElement>(null);
     const questions = childProps(props.questions).map((p) => ({ q: str(p.q) ?? "", options: strings(p.options), answer: num(p.answer), why: str(p.why) }));
     const answers = questions.map((q) => q.answer);
     const score = quizScore(picks, answers);
     const done = questions.length > 0 && at >= questions.length;
+    const finished = useRef(false); // by the user, now: a finished quiz read again after a reload stays quiet
     // A short burst once per perfect finish, unless celebrate is false (burst skips it under reduced motion); Try again re-arms it.
     const perfect = props.celebrate !== false && done && score === questions.length;
-    useEffect(() => (perfect && finish.current ? burst(finish.current, { duration: 700, count: 80 }) : undefined), [perfect]);
+    useEffect(() => (perfect && finished.current && finish.current ? burst(finish.current, { duration: 700, count: 80 }) : undefined), [perfect]);
     if (questions.length === 0) return null;
     // First child of both screens, so React keeps the node and the score is announced when it appears.
     const said = (
@@ -435,12 +432,12 @@ const Quiz = defineComponent({
       setAt(0);
       setPicks([]);
       setChecked(false);
-      setSent(false);
     };
 
     if (at >= questions.length) {
       const missed = questions.filter((q, i) => picks[i] !== q.answer).map((q) => q.q);
       const message = `My quiz score: ${score} of ${questions.length}.${missed.length ? ` I missed: ${missed.join(" | ")}` : ""}`;
+      const given = answer === message;
       return (
         <div ref={finish} className="bbui bbui-inputs-stack">
           {said}
@@ -451,15 +448,12 @@ const Quiz = defineComponent({
           <div className="bbui-inputs-row">
             <Button
               variant="primary"
-              state={sent ? "success" : undefined}
-              disabled={streaming || sent}
-              onClick={() => {
-                setSent(true);
-                ask(message);
-              }}
+              state={given ? "success" : undefined}
+              disabled={streaming || given}
+              onClick={() => ask(message)}
             >
-              {sent ? <Check {...ICON} /> : null}
-              {sent ? "Score sent" : "Send my score"}
+              {given ? <Check {...ICON} /> : null}
+              {given ? (sent ? "Score sent" : "In your message") : "Share my score"}
             </Button>
             <Button disabled={streaming} onClick={restart}>
               <RotateCcw {...ICON} />
@@ -491,7 +485,7 @@ const Quiz = defineComponent({
                   type="radio"
                   name={group}
                   checked={pick === i}
-                  onChange={() => setPicks((all) => Object.assign([...all], { [at]: i }))}
+                  onChange={() => setPicks(Object.assign([...picks], { [at]: i }))}
                 />
                 <span>{option}</span>
                 {isAnswer ? (
@@ -525,6 +519,7 @@ const Quiz = defineComponent({
               variant="primary"
               disabled={streaming}
               onClick={() => {
+                finished.current = at + 1 >= questions.length;
                 setAt(at + 1);
                 setChecked(false);
               }}
@@ -556,12 +551,13 @@ const Flashcards = defineComponent({
   name: "Flashcards",
   description: "A deck to practise: flip each card, mark it known or again, move back and forth; keeps a tally.",
   props: z.object({ cards: z.array(Flashcard.ref) }),
-  component: ({ props }) => {
+  component: ({ props, statementId }) => {
     const streaming = useStreaming();
-    const [at, setAt] = useState(0);
+    const id = useCardId("Flashcards", { statementId, props });
+    const [at, setAt] = useKept(id, "at", 0);
     const [flipped, setFlipped] = useState(false);
-    const [marks, setMarks] = useState<Record<number, "known" | "again">>({});
-    const [streak, setStreak] = useState(0);
+    const [marks, setMarks] = useKept<Record<number, "known" | "again">>(id, "marks", {});
+    const [streak, setStreak] = useKept(id, "streak", 0);
     const cards = childProps(props.cards).map((p) => ({ front: str(p.front) ?? "", back: str(p.back) ?? "" }));
     if (cards.length === 0) return null;
     const i = Math.min(at, cards.length - 1);
@@ -571,8 +567,8 @@ const Flashcards = defineComponent({
       setFlipped(false);
     };
     const mark = (as: "known" | "again") => {
-      setStreak((s) => nextStreak(s, marks[i], as));
-      setMarks((all) => ({ ...all, [i]: as }));
+      setStreak(nextStreak(streak, marks[i], as));
+      setMarks({ ...marks, [i]: as });
       if (i < cards.length - 1) go(i + 1);
     };
     const tally = Object.values(marks);
@@ -637,9 +633,9 @@ const Walkthrough = defineComponent({
   name: "Walkthrough",
   description: "A guide shown one step at a time with progress and previous/next; for procedures the user follows along.",
   props: z.object({ steps: z.array(WalkthroughStep.ref) }),
-  component: ({ props }) => {
+  component: ({ props, statementId }) => {
     const streaming = useStreaming();
-    const [at, setAt] = useState(0);
+    const [at, setAt] = useKept(useCardId("Walkthrough", { statementId, props }), "at", 0);
     const steps = childProps(props.steps).map((p) => ({ title: str(p.title) ?? "", body: str(p.body), code: str(p.code), language: str(p.language) }));
     if (steps.length === 0) return null;
     const i = Math.min(at, steps.length - 1);

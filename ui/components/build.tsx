@@ -3,14 +3,15 @@
 // block). Define saves a built component for later replies in the thread; Use draws it again with new data
 // (ui/define.ts, stored by server.ts). Box is ported from bb-plugin-dashboards' ui/components/elements.tsx.
 import { useContext, useEffect, useInsertionEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
-import { action, defineComponent, isReactiveAssign, reactive, Renderer, useStateField, useTriggerAction, type StateField } from "@openuidev/react-lang";
+import { action, defineComponent, isReactiveAssign, reactive, Renderer, useStateField, useTriggerAction, type ElementNode, type StateField } from "@openuidev/react-lang";
 import { useRpc } from "@get-bb/plugin-sdk/app";
 import { z } from "zod/v4";
 import type { rpcContract } from "../../server";
 import { scopedCss } from "../css";
 import { DEFINE_NAME, MAX_DEFINE_CHARS, programFor } from "../define";
+import { useProgramState } from "../keep";
 import { FenceContext, SCOPE_ROOT, ScopeContext, useScopeId, type Loaded } from "../data";
-import { EmptyState, Skeleton, cx, fmt, useStreaming } from "./kit";
+import { EmptyState, Skeleton, cx, fmt, useCardId, useStreaming } from "./kit";
 import type { ExtraGroup } from "./types";
 
 const NAME = /^[A-Za-z][\w-]{0,39}$/; // one class name; several are separated by spaces
@@ -198,7 +199,7 @@ const Use = defineComponent({
   name: "Use",
   props: z.object({ name: z.string(), data: z.any().optional() }),
   description: 'Draws a component an earlier reply in this thread saved with Define, with new data: Use("ticket", {from: "JFK", to: "SFO"}).',
-  component: ({ props }) => {
+  component: ({ props, statementId }) => {
     const fence = useContext(FenceContext);
     const scope = useContext(ScopeContext);
     const streaming = useStreaming();
@@ -220,7 +221,10 @@ const Use = defineComponent({
     }, [streaming, threadId, name, rpc]);
     const data = JSON.stringify(props.data ?? null);
     const program = useMemo(() => (source.state === "ready" && source.value ? programFor(source.value, name, JSON.parse(data)) : null), [source, name, data]);
-    const inner = useMemo(() => ({ id, depth: scope.depth + 1, theme: scope.theme }), [id, scope.depth, scope.theme]);
+    const path = `${scope.path ?? ""}${useCardId("Use", { statementId, props })}/`;
+    const inner = useMemo(() => ({ id, depth: scope.depth + 1, theme: scope.theme, path }), [id, scope.depth, scope.theme, path]);
+    const root = useRef<ElementNode | null>(null);
+    const kept = useProgramState(fence?.stateKey && `${fence.stateKey}/${path}`, root, streaming);
     if (scope.depth >= MAX_USE_DEPTH) return <EmptyState title={`"${name}" is nested too deep`} hint={`Uses go ${MAX_USE_DEPTH} levels deep at most; a component that Uses itself stops here.`} />;
     if (!name) return <EmptyState title="Use needs a component name" hint='Use("ticket", data), with a name an earlier reply gave Define.' />;
     if (streaming || source.state === "loading") return <Skeleton lines={2} />;
@@ -231,7 +235,13 @@ const Use = defineComponent({
       <div className="bbui-build-use" data-bbui-box={id}>
         <div data-bbui-css={id} style={SCOPE_ROOT}>
           <ScopeContext.Provider value={inner}>
-            <Renderer response={program} library={fence.library} onAction={fence.onAction} />
+            <Renderer
+              response={program}
+              library={fence.library}
+              onAction={(event) => fence.onAction?.(event, { path, root: root.current })}
+              onParseResult={(result) => (root.current = result?.root ?? null)}
+              {...kept}
+            />
           </ScopeContext.Provider>
         </div>
       </div>

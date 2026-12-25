@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createParser } from "@openuidev/lang-core";
 import { ROOT, SCHEMA } from "../generated/openui";
-import { answerLines, collectForms, contextLine, MAX_CONTEXT_CHARS } from "./answers";
+import { answerLines, collectForms, contextLine, keepable, MAX_CONTEXT_CHARS, questionOf, toModelMessage } from "./answers";
 
 const program = `root = Stack([form])
 form = Form("thesis", btns, [f1, f2, f3])
@@ -40,4 +40,47 @@ test("an action's context travels as one capped line under the message", () => {
   const loop: Record<string, unknown> = {};
   loop.self = loop;
   assert.equal(contextLine(loop), "");
+});
+
+const parse = (source: string) => createParser(SCHEMA as never, ROOT).parse(source).root;
+const event = (humanFriendlyMessage: string, more: object = {}) => ({ humanFriendlyMessage, params: {}, ...more });
+
+test("a field bound to a $variable answers with its value, and dates read as days", () => {
+  const trip = parse(`root = Stack([f])
+$city = "Dubai"
+f = Form("trip", Buttons([Button("Go")]), [a, b, c])
+a = FormControl("City", Input("city", "", "text", null, $city))
+b = FormControl("Day", DatePicker("day"))
+c = FormControl("Stay", DatePicker("stay", "range"))`);
+  const state = { $city: "Lahore", trip: { day: { value: new Date(2026, 11, 25) }, stay: { value: { from: new Date(2026, 0, 1), to: new Date(2026, 0, 3) } } } };
+  assert.deepEqual(answerLines(collectForms(trip), state, "trip"), ["City: Lahore", "Day: Fri, Dec 25, 2026", "Stay: Thu, Jan 1, 2026 to Sat, Jan 3, 2026"]);
+  assert.deepEqual(answerLines(collectForms(trip), { $city: "Dubai", trip: { stay: { value: { from: undefined } } } }, "trip"), ["City: Dubai", "Day: No answer", "Stay: No answer"]);
+});
+
+test("joined answers never repeat a form", () => {
+  const root = parse(program);
+  const state = { formState: { thesis: { notes: { value: "Hi" } } } };
+  assert.match(toModelMessage(event("Go", state), root), /Hi/, "a button beside a form still speaks for it");
+  assert.equal(toModelMessage(event("Go", state), root, ["thesis"]), "Go", "unless the form already answered");
+  assert.equal(toModelMessage(event("Go with X", { ...state, params: { question: "Choice:c" } }), root), "Go with X", "a card has its whole answer");
+});
+
+test("a click answers its card, its form or its group of buttons", () => {
+  assert.equal(questionOf(event("Go with X", { params: { question: "Choice:c" } }), "Buttons:a#0"), "Choice:c");
+  assert.equal(questionOf(event("Send", { formName: "x" }), "Buttons:a#0"), "form:x");
+  assert.equal(questionOf(event("Yes"), "Buttons:a#0"), "Buttons:a#0");
+  assert.equal(questionOf(event("From a list")), "button:From a list");
+});
+
+test("passwords and open popups are not kept", () => {
+  const secret = parse(`root = Stack([f])
+f = Form("k", Buttons([Button("Save")]), [FormControl("Key", Input("key", "", "password"))])`);
+  assert.equal(keepable({ k: { key: { value: "sk" } } }, secret), null);
+  const modal = parse(`root = Stack([m, c])
+$open = false
+$done = false
+$note = ""
+m = Modal("T", $open, [Input("note", "", "text", null, $note)])
+c = Callout("info", "t", "d", $done)`);
+  assert.deepEqual(keepable({ $open: true, $done: true, $note: "hi" }, modal), { $note: "hi" });
 });

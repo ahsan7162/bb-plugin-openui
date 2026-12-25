@@ -63,7 +63,7 @@ const preamble = [
 
 const additionalRules = [
   ...stockRules,
-  "@ToAssistant(text) sends text as the user's next message.",
+  "@ToAssistant(text) drafts text in the user's message box.",
   "No Query() or Mutation(): write values into the program.",
   "Check a block with the check_openui tool; see examples with openui_examples.",
   ...(index.length > 0

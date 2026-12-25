@@ -11,7 +11,7 @@ import {
   Bell, ChartLine, Clock, Cloud, Code, Cpu, Gauge as GaugeIcon, Globe, Layers, Lock, PartyPopper, Pause, Play, Rocket, RotateCcw, Shield,
   Sparkles, Users, Zap,
 } from "lucide-react";
-import { Button, useAsk, useStreaming } from "./kit";
+import { Button, useAsk, useCardId, useStreaming } from "./kit";
 import { useThreadFile } from "../data";
 import { imageSource } from "./structure/logic";
 import type { ExtraGroup } from "./types";
@@ -467,7 +467,7 @@ const Spotlight = defineComponent({
 
 const Hero = defineComponent({
   name: "Hero",
-  description: 'A launch-style heading block with an animated gradient border, for a release or milestone; each action button sends its prompt as the next message; background "mesh" adds a soft colour wash.',
+  description: 'A launch-style heading block with an animated gradient border, for a release or milestone; each action button puts its prompt in the message box; background "mesh" adds a soft colour wash.',
   props: z.object({
     title: z.string(),
     subtitle: z.string().optional(),
@@ -475,12 +475,11 @@ const Hero = defineComponent({
     actions: z.array(z.object({ label: z.string(), prompt: z.string() })).optional(),
     background: z.enum(["mesh", "plain"]).optional(),
   }),
-  component: ({ props }) => {
+  component: ({ props, statementId }) => {
     const [el, setEl] = useState<HTMLElement | null>(null);
     const { cycle, rest, replay } = useReplay(el);
     const streaming = useStreaming();
-    const ask = useAsk();
-    const [sent, setSent] = useState<number | null>(null);
+    const { ask, answer } = useAsk(useCardId("Hero", { statementId, props }));
     const title = str(props.title) ?? "";
     const actions = objects(props.actions).map((a) => ({ label: str(a.label)?.trim() ?? "", prompt: str(a.prompt)?.trim() ?? "" })).filter((a) => a.label && a.prompt);
     return (
@@ -510,12 +509,9 @@ const Hero = defineComponent({
                 <Button
                   key={i}
                   variant={i === 0 ? "primary" : undefined}
-                  state={sent === i ? "success" : undefined}
-                  disabled={streaming || sent !== null}
-                  onClick={() => {
-                    setSent(i);
-                    ask(a.prompt);
-                  }}
+                  state={answer === a.prompt ? "success" : undefined}
+                  disabled={streaming || answer === a.prompt}
+                  onClick={() => ask(a.prompt)}
                 >
                   {a.label}
                 </Button>

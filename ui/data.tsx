@@ -13,7 +13,12 @@ export const FenceContext = createContext<{
   source?: () => string;
   /** The library and action handler a Use renders its nested program with. */
   library?: import("@openuidev/react-lang").Library;
-  onAction?: (event: import("@openuidev/react-lang").ActionEvent) => void;
+  /** `from`: the nested program the click came from (a Use's). */
+  onAction?: (event: import("@openuidev/react-lang").ActionEvent, from?: { path: string; root: import("@openuidev/react-lang").ElementNode | null }) => void;
+  /** This block's answers, in the message box or sent (ui/outbox.ts). */
+  answers?: readonly import("./outbox").Answer[];
+  /** Where the block's state is kept (ui/saved.ts). */
+  stateKey?: string;
 } | null>(null);
 
 /**
@@ -21,9 +26,9 @@ export const FenceContext = createContext<{
  * data-bbui-box="id" is contained (contain: paint), so not even the scope root can paint outside it. That is the
  * block's frame, or a Use's own box. depth counts nested Uses (0 in a block); inside one a Define does not save
  * again and a Look does not restyle the outer block. theme changes with the look and bb's mode, for components that
- * read CSS variables once (App).
+ * read CSS variables once (App). path names the nested Use, so two of them never share an answer or saved input.
  */
-export const ScopeContext = createContext<{ id: string; depth: number; theme: string }>({ id: "", depth: 0, theme: "" });
+export const ScopeContext = createContext<{ id: string; depth: number; theme: string; path?: string }>({ id: "", depth: 0, theme: "" });
 
 let scopes = 0;
 /** A scope id unique in the page, even across React roots (useId can repeat there, and the id scopes CSS and themes). */

@@ -1,9 +1,9 @@
 // Renderers for OpenUI's own TagBlock, TextContent and Callout. ui/library.ts swaps them in with the stock props and
 // descriptions untouched, so the prompt doesn't change; only how they draw. Styles in stock.css.
-import { useEffect } from "react";
+import { useEffect, type MouseEvent } from "react";
 import { useStateField, type ComponentRenderer } from "@openuidev/react-lang";
-import { Callout as OpenUICallout, MarkDownRenderer, Tag as OpenUITag, TagBlock as OpenUITagBlock } from "@openuidev/react-ui";
-import { Counting } from "./kit";
+import { Buttons as OpenUIButtons, Callout as OpenUICallout, MarkDownRenderer, Tag as OpenUITag, TagBlock as OpenUITagBlock } from "@openuidev/react-ui";
+import { Counting, useCardId } from "./kit";
 
 type TagVariant = "neutral" | "info" | "success" | "warning" | "danger";
 const WORDS: Record<Exclude<TagVariant, "neutral">, string[]> = {
@@ -60,6 +60,51 @@ export function withFigures(original: ComponentRenderer<TextProps>): ComponentRe
     );
   };
 }
+
+type Clicked = { group: string; about: string };
+let clicked: Clicked | null = null;
+/** The button group of the click being handled; OpenUI's event doesn't say which button it came from. */
+export function takeClicked(): Clicked | null {
+  const last = clicked;
+  clicked = null;
+  return last;
+}
+
+/** What a group of buttons is about: the last line above it, up to the group before. */
+function heading(group: Element, block: Element): string {
+  for (let at: Element | null = group; at && at !== block; at = at.parentElement) {
+    for (let above = at.previousElementSibling; above; above = above.previousElementSibling) {
+      if (above.matches("[data-bbui-buttons]") || above.querySelector("[data-bbui-buttons]")) return "";
+      const line = (above as HTMLElement).innerText?.trim().split("\n").pop()?.trim();
+      if (line) return line.slice(0, 120);
+    }
+  }
+  return "";
+}
+
+type ButtonsProps = { buttons?: unknown; direction?: string };
+/**
+ * OpenUI's Buttons, noting which group a click came from: each group is one question. When another group has a button
+ * that reads the same (Yes and No, twice), the answer also needs to say what it is about.
+ */
+export const ButtonsView: ComponentRenderer<ButtonsProps> = ({ props, renderNode, statementId }) => {
+  const id = useCardId("Buttons", { statementId, props });
+  const note = (event: MouseEvent<HTMLElement>) => {
+    const group = event.currentTarget;
+    const label = (event.target as Element).closest("button")?.textContent;
+    const block = group.closest("[data-bbui-css]") ?? group;
+    const groups = Array.from(block.querySelectorAll<HTMLElement>("[data-bbui-buttons]"));
+    const twins = groups.filter((g) => g.dataset.bbuiButtons === id); // written inline, alike to the letter
+    const unclear = groups.some((g) => g !== group && Array.from(g.querySelectorAll("button")).some((b) => b.textContent === label));
+    clicked = { group: `${id}#${Math.max(0, twins.indexOf(group))}`, about: unclear ? heading(group, block) : "" };
+    setTimeout(() => (clicked = null)); // a click that asks nothing leaves nothing behind
+  };
+  return (
+    <OpenUIButtons variant={props.direction === "column" ? "vertical" : "horizontal"} data-bbui-buttons={id} onClickCapture={note}>
+      {renderNode(props.buttons) as never}
+    </OpenUIButtons>
+  );
+};
 
 type CalloutProps = { variant?: string; title?: string; description?: string; visible?: unknown };
 const CALLOUT_VARIANT: Record<string, "info" | "warning" | "success" | "danger" | "neutral"> = { info: "info", warning: "warning", success: "success", error: "danger", neutral: "neutral" };

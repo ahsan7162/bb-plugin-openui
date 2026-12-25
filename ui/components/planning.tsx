@@ -8,7 +8,8 @@ import {
   ArrowRight, Ban, Bug, Check, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleDashed, CircleHelp, CircleMinus, CircleX, Flag, Gavel, Info, Minus, Moon,
   Plus, Rocket, Siren, StickyNote, TriangleAlert, Trophy, Upload, Users, Wrench, type LucideIcon,
 } from "lucide-react";
-import { Button, EmptyState, TONES, cat, cx, fmt, useAsk, useStreaming, type Tone } from "./kit";
+import { Button, EmptyState, TONES, cat, cx, fmt, useAsk, useCardId, useKept, useStreaming, type Tone } from "./kit";
+import { qa } from "../answers";
 import { Chart, useWidth } from "./numbers";
 import { ticks as axisTicks } from "./numbers/math";
 import { initials } from "./expressive/logic";
@@ -587,28 +588,23 @@ const planStep = z.object({
 });
 const PlanStep = defineComponent({ name: "PlanStep", props: planStep, description: "One step: files touched, risk, estimate as written (e.g. 2h).", component: () => null });
 
-function Sendbar({ actions }: { actions: { label: string; text: string; primary?: boolean }[] }) {
+function Sendbar({ card, actions }: { card: string; actions: { label: string; text: string; primary?: boolean }[] }) {
   const streaming = useStreaming();
-  const ask = useAsk();
-  const [sent, setSent] = useState<string | null>(null);
+  const { ask, answer } = useAsk(card);
   return (
     <div className="bbui-planning-actions">
       {actions.map((a) => (
         <Button
           key={a.label}
           variant={a.primary ? "primary" : undefined}
-          state={sent === a.label ? "success" : undefined}
-          disabled={streaming || sent !== null}
-          onClick={() => {
-            setSent(a.label);
-            ask(a.text);
-          }}
+          state={answer === a.text ? "success" : undefined}
+          disabled={streaming || answer === a.text}
+          onClick={() => ask(a.text)}
         >
-          {sent === a.label ? <CircleCheck size={14} strokeWidth={1.75} aria-hidden /> : null}
+          {answer === a.text ? <CircleCheck size={14} strokeWidth={1.75} aria-hidden /> : null}
           {a.label}
         </Button>
       ))}
-      {sent ? <span className="bbui-label" role="status">Sent</span> : null}
     </div>
   );
 }
@@ -617,7 +613,8 @@ const Plan = defineComponent({
   name: "Plan",
   props: z.object({ steps: z.array(PlanStep.ref) }),
   description: "A plan the user approves before work starts: numbered steps with files, risk and estimate, then Approve or Change something.",
-  component: ({ props }) => {
+  component: ({ props, statementId }) => {
+    const card = useCardId("Plan", { statementId, props });
     const steps = rows<z.infer<typeof planStep>>(props.steps).filter((s) => s.title);
     if (steps.length === 0) return <EmptyState title="No steps yet" hint="Add PlanStep(title) entries." />;
     const high = steps.filter((s) => s.risk === "high").length;
@@ -648,6 +645,7 @@ const Plan = defineComponent({
           ))}
         </ol>
         <Sendbar
+          card={card}
           actions={[
             { label: "Approve the plan", text: "Approve the plan", primary: true },
             { label: "Change something", text: "I want to change something in the plan before you start." },
@@ -669,14 +667,14 @@ const decisionOption = z.object({
 const DecisionOption = defineComponent({ name: "DecisionOption", props: decisionOption, description: "One option: scores 1-5, one per criterion in order.", component: () => null });
 const MAX_WEIGHT = 5;
 
-function DecisionView({ options, criteria, initial }: { options: z.infer<typeof decisionOption>[]; criteria: string[]; initial: number[] }) {
+function DecisionView({ card, options, criteria, initial }: { card: string; options: z.infer<typeof decisionOption>[]; criteria: string[]; initial: number[] }) {
   const streaming = useStreaming();
-  const ask = useAsk();
-  const [tuned, setTuned] = useState<number[] | null>(null);
-  const [sent, setSent] = useState(false);
+  const { ask, answer } = useAsk(card);
+  const [tuned, setTuned] = useKept<number[] | null>(card, "weights", null);
   const weights = criteria.map((_, i) => tuned?.[i] ?? initial[i] ?? 3);
   const order = rank(options, weights);
   const leader = options[order[0]!]!;
+  const pick = `Go with ${leader.name} (weights: ${criteria.map((c, i) => `${c} ${weights[i]}`).join(", ")})`;
   // FLIP: after a re-rank, rows that changed place slide from where they were. offsetTop ignores page scroll.
   const rowEls = useRef(new Map<string, HTMLTableRowElement>());
   const last = useRef<{ names: string[]; tops: Map<string, number> } | null>(null);
@@ -771,16 +769,12 @@ function DecisionView({ options, criteria, initial }: { options: z.infer<typeof 
       <div className="bbui-planning-actions">
         <Button
           variant="primary"
-          state={sent ? "success" : undefined}
-          disabled={streaming || sent}
-          onClick={() => {
-            setSent(true);
-            ask(`Go with ${leader.name} (weights: ${criteria.map((c, i) => `${c} ${weights[i]}`).join(", ")})`);
-          }}
+          state={answer === pick ? "success" : undefined}
+          disabled={streaming || answer === pick}
+          onClick={() => ask(pick)}
         >
           Go with {leader.name}
         </Button>
-        {sent ? <span className="bbui-label" role="status">Sent</span> : null}
         <span className="bbui-sr" aria-live="polite">{streaming ? "" : `${leader.name} leads`}</span>
       </div>
     </section>
@@ -790,14 +784,15 @@ function DecisionView({ options, criteria, initial }: { options: z.infer<typeof 
 const Decision = defineComponent({
   name: "Decision",
   props: z.object({ options: z.array(DecisionOption.ref), criteria: z.array(z.string()), weights: z.array(z.number()).optional() }),
-  description: "Weighted comparison the user tunes: weights (0-5, default 3) per criterion re-rank options live; Go with X sends the pick.",
-  component: ({ props }) => {
+  description: "Weighted comparison the user tunes: weights (0-5, default 3) per criterion re-rank options live; Go with X puts the pick in their message.",
+  component: ({ props, statementId }) => {
+    const card = useCardId("Decision", { statementId, props });
     const options = rows<z.infer<typeof decisionOption>>(props.options)
       .filter((o) => o.name)
       .map((o) => ({ ...o, name: o.name!, scores: (Array.isArray(o.scores) ? o.scores : []).map(Number) }));
     const criteria = strings(props.criteria);
     if (options.length === 0 || criteria.length === 0) return <EmptyState title="Nothing to compare yet" hint="Add DecisionOption(name, scores) and a list of criteria." />;
-    return <DecisionView options={options} criteria={criteria} initial={(props.weights ?? []).map(Number)} />;
+    return <DecisionView card={card} options={options} criteria={criteria} initial={(props.weights ?? []).map(Number)} />;
   },
 });
 
@@ -829,18 +824,16 @@ function ChoiceImage({ src, alt }: { src: string; alt: string }) {
   );
 }
 
-function ChoiceView({ options, question, other }: { options: z.infer<typeof choiceOption>[]; question?: string; other?: string }) {
+function ChoiceView({ card, options, question, other }: { card: string; options: z.infer<typeof choiceOption>[]; question?: string; other?: string }) {
   const streaming = useStreaming();
-  const ask = useAsk();
-  const [picked, setPicked] = useState<string | null>(null);
-  const [draft, setDraft] = useState("");
+  const { ask, answer } = useAsk(card);
+  const [draft, setDraft] = useKept(card, "other", "");
+  // The question goes with the pick: next to other answers in one message, "Go with Postgres" alone may not say what for.
+  const say = (o: { title: string }) => qa(question ?? "", `Go with ${o.title}`);
+  const picked = options.find((o) => say(o) === answer)?.title;
+  const typed = qa(question ?? "", draft.trim());
   const track = useRef<HTMLUListElement>(null);
   const [active, setActive] = useState(0);
-  const done = streaming || picked !== null;
-  const send = (choice: string, text: string) => {
-    setPicked(choice);
-    ask(text);
-  };
   const go = (i: number) => {
     const list = track.current;
     const slide = list?.children[Math.max(0, Math.min(options.length - 1, i))] as HTMLElement | undefined;
@@ -908,9 +901,9 @@ function ChoiceView({ options, question, other }: { options: z.infer<typeof choi
               <Button
                 variant={o.recommended ? "primary" : undefined}
                 state={picked === o.title ? "success" : undefined}
-                disabled={done}
+                disabled={streaming || picked === o.title}
                 aria-label={`Choose ${o.title}`}
-                onClick={() => send(o.title, `Go with ${o.title}`)}
+                onClick={() => ask(say(o))}
               >
                 {picked === o.title ? <><CircleCheck size={14} strokeWidth={1.75} aria-hidden /> {o.title}</> : o.title}
               </Button>
@@ -930,7 +923,7 @@ function ChoiceView({ options, question, other }: { options: z.infer<typeof choi
           className="bbui-planning-actions"
           onSubmit={(event) => {
             event.preventDefault();
-            if (draft.trim()) send("", draft.trim());
+            if (draft.trim()) ask(typed);
           }}
         >
           <input
@@ -939,12 +932,11 @@ function ChoiceView({ options, question, other }: { options: z.infer<typeof choi
             onChange={(event) => setDraft(event.target.value)}
             placeholder={other || "Something else…"}
             aria-label={other || "Something else"}
-            disabled={done}
+            disabled={streaming}
           />
-          <Button type="submit" disabled={done || !draft.trim()}>Send</Button>
+          <Button type="submit" disabled={streaming || !draft.trim() || answer === typed}>Answer</Button>
         </form>
       ) : null}
-      {picked !== null ? <span className="bbui-label" role="status">Sent</span> : null}
     </section>
   );
 }
@@ -953,13 +945,14 @@ const Choice = defineComponent({
   name: "Choice",
   props: z.object({ options: z.array(ChoiceOption.ref), question: z.string().optional(), other: z.string().optional() }),
   description:
-    'Options the user picks from, one large slide each in a carousel (arrows, dots, swipe): directions, designs, approaches. Each slide shows its image full width, then the points and a button labelled with the title that sends "Go with <title>". other (a placeholder, "" for the default) adds a free-text answer box.',
-  component: ({ props }) => {
+    'Options the user picks from, one large slide each in a carousel (arrows, dots, swipe): directions, designs, approaches. Each slide shows its image full width, then the points and a button labelled with the title that answers "Go with <title>". other (a placeholder, "" for the default) adds a free-text answer box.',
+  component: ({ props, statementId }) => {
+    const card = useCardId("Choice", { statementId, props });
     const options = rows<z.infer<typeof choiceOption>>(props.options)
       .filter((o) => o.title)
       .map((o) => ({ ...o, title: o.title! }));
     if (options.length === 0) return <EmptyState title="No options yet" hint="Add ChoiceOption(title, points)." />;
-    return <ChoiceView options={options} question={props.question || undefined} other={typeof props.other === "string" ? props.other : undefined} />;
+    return <ChoiceView card={card} options={options} question={props.question || undefined} other={typeof props.other === "string" ? props.other : undefined} />;
   },
 });
 
@@ -1399,7 +1392,7 @@ export const planningGroup: ExtraGroup = {
   name: "Time and planning",
   notes: [
     "Dates are yyyy-mm-dd; months yyyy-mm.",
-    "Plan, Decision and Choice send the user's answer as their next message; put one per reply, last.",
+    "Plan, Decision and Choice put the user's answer in their message box; several in one reply are answered in one message.",
     "Offering options to pick from (directions, designs, approaches)? Use Choice, not prose plus Buttons; use Decision only when options score against criteria.",
   ],
   components: [

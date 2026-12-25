@@ -26,6 +26,19 @@
 .openui-fence[data-wide]:focus { outline: none; }
 .bbui-wide-backdrop { position: fixed; inset: 0; z-index: 900; background: var(--bbui-scrim); }
 
+/* The block's answers: waiting in the message box, or sent (app.tsx Receipts). Always there, so screen readers hear one arrive. */
+.bbui-receipts { display: grid; gap: 6px; margin: 0; padding: 0; font: 500 13px/1.4 var(--font-sans); color: var(--muted-foreground); }
+.bbui-receipts:not(:empty) { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.bbui-receipts > div { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.bbui-receipts svg { flex: none; }
+.bbui-receipts > div[data-sent] svg { color: var(--bbui-success); }
+.bbui-receipts-state { flex: none; color: var(--card-foreground); }
+.bbui-receipts-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bbui-receipts button { flex: none; margin-left: auto; padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; background: none; color: var(--card-foreground); font: inherit; cursor: pointer; }
+@media (hover: hover) { .bbui-receipts button:hover { background: var(--muted); } }
+.bbui-receipts button:active { transform: translateY(1px); }
+.bbui-receipts button:focus-visible { outline: 2px solid var(--bbui-ring, var(--ring)); outline-offset: 1px; }
+
 /* A reply with a Look (ui/look.ts): its frame, density and mode. The look's colours arrive as BB's own variables on
    the block, so everything above and every component inside follows them. */
 .openui-fence[data-mode="dark"] { color-scheme: dark; }

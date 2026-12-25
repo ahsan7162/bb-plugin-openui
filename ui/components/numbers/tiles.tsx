@@ -5,7 +5,7 @@ import { useId, useMemo, useState, type CSSProperties } from "react";
 import { defineComponent } from "@openuidev/react-lang";
 import { Check } from "lucide-react";
 import { z } from "zod/v4";
-import { Button, Counting, TONES, cx, fmt, useAsk, useStreaming, type Tone } from "../kit";
+import { Button, Counting, TONES, cx, fmt, useAsk, useCardId, useStreaming, type Tone } from "../kit";
 import { barTo, Chart, Drawn, str, useWidth } from "../numbers";
 import { parseFigure } from "../stock";
 import { direction, finite, isNum, sparkPoints } from "./math";
@@ -184,12 +184,11 @@ export const Insight = defineComponent({
     chart: z.enum(["line", "bars"]).optional(),
     button: z.string().optional(),
   }),
-  component: ({ props }) => {
+  component: ({ props, statementId }) => {
     const id = `bbui-insight-${uid(useId())}`;
     const [ref, width] = useWidth(200);
-    const ask = useAsk();
+    const { ask, answer, sent } = useAsk(useCardId("Insight", { statementId, props }));
     const streaming = useStreaming();
-    const [sent, setSent] = useState<string | null>(null);
     const finding = str(props.finding).trim();
     const label = str(props.label);
     const button = str(props.button).trim() || "Ask why";
@@ -201,7 +200,7 @@ export const Insight = defineComponent({
     const at = number === undefined || values.lastIndexOf(number) < 0 ? values.length - 1 : values.lastIndexOf(number);
     // The question carries the finding and its figure, so the agent knows what "why" is about.
     const message = `${button === "Ask why" ? "Why?" : `${button}:`} ${finding}${shown ? ` (${label ? `${label}: ` : ""}${shown})` : ""}`;
-    const done = sent === message;
+    const done = answer === message;
     const enough = values.length > (bars ? 0 : 1);
     const summary = enough ? `${label || "Values"}: ${values.length} values from ${fmt(values[0]!)} to ${fmt(values[values.length - 1]!)}` : `${label || "Values"}: none yet`;
     return (
@@ -230,13 +229,10 @@ export const Insight = defineComponent({
             <Button
               state={done ? "success" : undefined}
               disabled={streaming || done || !finding}
-              onClick={() => {
-                setSent(message);
-                ask(message);
-              }}
+              onClick={() => ask(message)}
             >
               {done ? <Check {...ICON} /> : null}
-              {done ? "Sent" : button}
+              {done ? (sent ? "Sent" : "In your message") : button}
             </Button>
           </div>
         </div>

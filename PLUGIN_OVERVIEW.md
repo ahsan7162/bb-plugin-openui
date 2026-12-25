@@ -6,7 +6,7 @@ Agents put OpenUI Lang blocks in their replies wherever a picture beats a paragr
 
 - **Answers, not just charts**: Focus marks what a chart is about (a highlight, a target line, notes, a story in steps), with KPI tiles, insight cards and head-to-head comparisons. Click a point, slice, row, node or word to ask the agent about it.
 - **Numbers and graphs**: gauges, sparklines, treemaps, heatmaps, funnels, Sankey flows, waffles, rings, candlesticks, sunbursts, network graphs, ridgelines, word clouds and Mermaid diagrams.
-- **Decisions you can click**: weighted comparisons that re-rank live, options to pick from, and plans you approve before work starts. Your answer goes back to the agent as your next message.
+- **Decisions you can click**: weighted comparisons that re-rank live, options to pick from, and plans you approve before work starts. Your answer goes into your message box, together with any others, and you send it when ready.
 - **Planning and reports**: roadmaps, kanban boards, timelines, estimates, milestones, test runs failures first, findings, coverage, CI pipelines, benchmarks and waterfalls.
 - **Code and BB project**: diffs, file snippets that open at the line, logs, stack traces, and the thread's changed files, commits and pull request, live.
 - **Tools and learning**: what-if calculators, quizzes, flashcards, checklists, time zones, tracked-changes edits, a regex tester, a cron explainer, maps and sandboxed HTML apps.
@@ -24,5 +24,6 @@ The full component list and screenshots are in the [README](https://github.com/a
 - No OpenUI Gateway and no API key. Gateway's error correction is not used, so a block with no renderable root shows as code.
 - Web lookups, on by default: Map sends place names to Photon and loads OpenStreetMap tiles, and Map and ImageSearch query Wikipedia and Wikimedia Commons. These services see your IP address and the request. Turn off the Web lookups setting and nothing is fetched.
 - Blocks load the image URLs the agent writes, and source components load site icons from Google's favicon service. These see your IP address and the domains shown.
-- Form input is not saved: it resets when the reply scrolls out of view or the thread reloads.
+- A click writes the answer into your message box; nothing goes to the agent until you send it. Where the thread has no message box on screen, the click sends it.
+- What you type, tick and answer in a block is kept in this browser, for the last 300 blocks, and does not follow you to another device. A block with a password field keeps nothing and hides its answer under the block, but the answer still goes into your message, where bb and the agent see it: do not type secrets there. EditableTable edits are kept once you press Save.
 - Running it together with genui gives agents two UI languages and both prompts. Turn one off.

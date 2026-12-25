@@ -1,6 +1,6 @@
 # OpenUI Live Replies
 
-A [bb](https://getbb.app) plugin that lets agents answer with live UI: [OpenUI Lang](https://www.openui.com) blocks drawn inline in chat as cards, charts, tables, forms and more. Buttons and forms send the user's answer back into the thread.
+A [bb](https://getbb.app) plugin that lets agents answer with live UI: [OpenUI Lang](https://www.openui.com) blocks drawn inline in chat as cards, charts, tables, forms and more. Buttons and forms write the user's answer into the message box: answer several cards, add a note, undo a wrong click, then send it all as one message.
 
 See [PLUGIN_OVERVIEW.md](PLUGIN_OVERVIEW.md) for what it does, its requirements, and its costs.
 
@@ -28,7 +28,7 @@ Everything below is the plugin's own rendering, on bb's dark theme.
 
 <img width="3200" height="2000" alt="04-diagram" src="https://github.com/user-attachments/assets/ef8cdc80-4085-4f57-a3bb-023eb78e925e" />
 
-**Decisions you can click**: re-weight criteria live, then send the pick back to the agent.
+**Decisions you can click**: re-weight criteria live, then put the pick in your message.
 
 <img width="3200" height="2000" alt="05-decision" src="https://github.com/user-attachments/assets/7c08b128-d8b8-4bb5-9185-41f748531a09" />
 
@@ -68,7 +68,7 @@ Everything below is the plugin's own rendering, on bb's dark theme.
 
 ## Components
 
-On top of OpenUI's standard library (cards, tables, charts, forms, tabs and more), this plugin adds the components below. Agents fetch their signatures with the `openui_components` tool when they need them, so the always-on prompt stays small. Plan, Decision, Choice, Quiz, FollowUps, TimeZones, Checklist, TierList and Redline send the user's answer back into the thread as their next message; Focus, Insight, NetworkGraph and WordCloud ask about what the user clicks.
+On top of OpenUI's standard library (cards, tables, charts, forms, tabs and more), this plugin adds the components below. Agents fetch their signatures with the `openui_components` tool when they need them, so the always-on prompt stays small. Plan, Decision, Choice, Quiz, FollowUps, TimeZones, Checklist, TierList and Redline put the user's answer in the message box, and the block shows what is waiting there and what was sent; Focus, Insight, NetworkGraph and WordCloud ask about what the user clicks.
 
 Every finished block also has two buttons on hover: **Open wide** shows it over the chat at up to 1400px (Escape closes it, inputs keep their values) and **Copy as image** puts a PNG on the clipboard, or saves it when the clipboard refuses. Blocks the user watched stream in play a short entrance once (bars grow, lines trace, figures count up); blocks from history and reduced motion show the final state.
 
@@ -111,9 +111,9 @@ Every finished block also has two buttons on hover: **Open wide** shows it over 
 | Rating | 1 to max stars (default 5) picked by click or arrow keys. |
 | ListEditor | An editable list of short strings: add, edit, reorder and remove (labels, steps, names). |
 | Swatches | CSS colours, plain or {value, name}. |
-| FollowUps | Suggested next questions as a quiet list; a click sends that prompt as the user's next message. |
+| FollowUps | Suggested next questions as a quiet list; a click puts that prompt in the message box. |
 | Timer | A countdown from seconds with start, pause and reset; a stopwatch when seconds is omitted. |
-| Quiz | A self-check quiz, one question at a time, with the score at the end and a button to send it. |
+| Quiz | A self-check quiz, one question at a time, with the score at the end and a button to share it. |
 | Flashcards | A deck to practise: flip each card, mark it known or again, move back and forth; keeps a tally. |
 | Walkthrough | A guide shown one step at a time with progress and previous/next; for procedures the user follows along. |
 | WhatIf | A calculator with no code: steppers or sliders bound to variables, outputs computed from them with their change from the start. |
@@ -128,7 +128,7 @@ Every finished block also has two buttons on hover: **Open wide** shows it over 
 | Board | Kanban board: one column per status with counts. |
 | Status | Workstream health rows: worded status, progress, owner, due and a note. |
 | Plan | A plan the user approves before work starts: numbered steps with files, risk and estimate, then Approve or Change something. |
-| Decision | Weighted comparison the user tunes: weights (0-5, default 3) per criterion re-rank options live; Go with X sends the pick. |
+| Decision | Weighted comparison the user tunes: weights (0-5, default 3) per criterion re-rank options live; Go with X puts the pick in the message box. |
 | Choice | Options the user picks from, one large slide each in a carousel (arrows, dots, swipe): directions, designs, approaches. |
 | Estimate | Three-point estimates: a range bar and PERT mean per task, total P50 and P90. |
 | Acceptance | Is it really done: criteria with worded status and evidence, summary counts. |
@@ -205,8 +205,8 @@ Every finished block also has two buttons on hover: **Open wide** shows it over 
 
 | Component | What it does |
 | --- | --- |
-| TimeZones | One moment across cities with working hours shaded and a shared scrubber; Propose this time sends it. |
-| Checklist | A list the user ticks off, in sections with progress; Send progress sends what is done. |
+| TimeZones | One moment across cities with working hours shaded and a shared scrubber; Propose this time puts it in the message box. |
+| Checklist | A list the user ticks off, in sections with progress; Share progress puts what is done in the message box. |
 | TierList | A ranking in tiers (S, A, B...) the user can rearrange and send back. |
 | Redline | Suggested edits to prose as tracked changes the user accepts or rejects one by one, then uses. |
 | FeatureMatrix | Products or plans compared feature by feature, with an Only differences toggle. |

@@ -1,9 +1,9 @@
 // Shared pieces every component group uses: the loading, empty and error
 // states, the button, number formatting and sending a message to the agent.
 // Styles and tokens are in kit.css (see DESIGN.md); CSS is loaded by styles.css, never imported here.
-import { useEffect, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
-import { useIsStreaming, useTriggerAction } from "@openuidev/react-lang";
-import type { Loaded } from "../data";
+import { useContext, useEffect, useMemo, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
+import { BuiltinActionType, useIsStreaming, useStateField, useTriggerAction } from "@openuidev/react-lang";
+import { FenceContext, ScopeContext, type Loaded } from "../data";
 import { useMotion } from "../motion";
 
 export function cx(...names: (string | false | null | undefined)[]): string {
@@ -86,10 +86,35 @@ export function Button({
   return <button type={type} className={cx("bbui-btn", className)} data-variant={variant} data-state={state} {...rest} />;
 }
 
-/** Sends text to the agent as the user's next message (OpenUI's continue_conversation). */
-export function useAsk(): (text: string) => void {
+/** A card's name within its block, the same after a reload: its statement, or for one written inline what it shows. */
+export function useCardId(name: string, { statementId, props }: { statementId?: string; props: object }): string {
+  return useMemo(() => {
+    if (statementId) return `${name}:${statementId}`;
+    let hash = 5381;
+    for (const char of JSON.stringify(props)) hash = (Math.imul(hash, 33) + char.codePointAt(0)!) | 0;
+    return `${name}:~${(hash >>> 0).toString(36)}`;
+  }, [name, statementId, props]);
+}
+
+/** useState for what the user did in a card (ticks, picks, weights): kept when the reply scrolls away or reloads (ui/keep.ts). */
+export function useKept<T>(card: string, what: string, initial: T): [T, (next: T) => void] {
+  const field = useStateField(`${card}:${what}`, initial);
+  return [(field.value as T | null | undefined) ?? initial, field.setValue as (next: T) => void];
+}
+
+/**
+ * A question to the user: `ask` puts the answer in their message box, in place of an earlier answer to the same card
+ * (OpenUI's continue_conversation). `answer` is what they answered, waiting there or `sent`.
+ */
+export function useAsk(card: string): { ask: (text: string) => void; answer: string | null; sent: boolean } {
   const trigger = useTriggerAction();
-  return (text) => void trigger(text);
+  const question = (useContext(ScopeContext).path ?? "") + card;
+  const given = useContext(FenceContext)?.answers?.find((a) => a.question === question);
+  return {
+    ask: (text) => void trigger(text, undefined, { type: BuiltinActionType.ContinueConversation, params: { question } }),
+    answer: given?.text ?? null,
+    sent: given?.sent ?? false,
+  };
 }
 
 /** True while the reply is still streaming: hold interactions and chart drawing until it ends. */

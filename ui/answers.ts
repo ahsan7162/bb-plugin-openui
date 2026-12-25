@@ -1,7 +1,7 @@
 // Turns a submitted form into the chat message a person would write: one
 // "question answer" line per field, in the form's order, with option labels
 // instead of values and each field's default when it was never touched.
-import type { ElementNode } from "@openuidev/react-lang";
+import type { ActionEvent, ElementNode } from "@openuidev/react-lang";
 
 type Field = {
   name: string;
@@ -10,6 +10,8 @@ type Field = {
   /** value (or item name for multi) -> label */
   options: Map<string, string>;
   fallback: unknown;
+  /** The $variable the field writes instead of the form ("$city"); its value is in the program's state. */
+  bound?: string;
 };
 
 const isElement = (value: unknown): value is ElementNode =>
@@ -23,7 +25,16 @@ function children(node: unknown): unknown[] {
 
 const text = (value: unknown) => (typeof value === "string" ? value : undefined);
 
+/** The $variable a prop is bound to in the parsed program. */
+const variable = (prop: unknown) => ((prop as { k?: unknown } | undefined)?.k === "StateRef" ? text((prop as { n?: unknown }).n) : undefined);
+
 function fieldOf(question: string, input: ElementNode): Field | null {
+  const bound = variable(input.props.value);
+  const field = readField(question, bound ? { ...input, props: { ...input.props, value: undefined } } : input);
+  return field && bound ? { ...field, bound } : field;
+}
+
+function readField(question: string, input: ElementNode): Field | null {
   const props = input.props;
   const name = text(props.name);
   if (!name) return null;
@@ -69,6 +80,56 @@ export function collectForms(root: ElementNode | null): Map<string, Field[]> {
   return forms;
 }
 
+/** "Question? Answer", or "Question: Answer" when it doesn't end as one. */
+export function qa(question: string, answer: string): string {
+  const asked = question.trim();
+  if (!asked) return answer;
+  return /[?:]$/.test(asked) ? `${asked} ${answer}` : `${asked}: ${answer}`;
+}
+
+/** What the user sends on a click: the button's message, one line per form field, then its context. `answered`: forms already on their way in an answer of their own. */
+export function toModelMessage(event: Pick<ActionEvent, "formName" | "formState" | "humanFriendlyMessage" | "params">, root: ElementNode | null, answered: readonly string[] = []): string {
+  // A card of this plugin's asks with its whole answer in words; only stock buttons speak for the forms around them.
+  const own = typeof event.params?.question === "string";
+  const forms = collectForms(root);
+  if (event.formName === undefined) for (const name of answered) forms.delete(name);
+  const lines = !own && (event.formName !== undefined || event.formState) ? answerLines(forms, event.formState, event.formName) : [];
+  const context = contextLine(event.params?.context);
+  return [event.humanFriendlyMessage, ...lines, ...(context ? ["", context] : [])].join("\n");
+}
+
+/** Which question a click answers, so a second answer replaces the first: a card's own, its form, or its group of buttons. */
+export function questionOf(event: Pick<ActionEvent, "formName" | "humanFriendlyMessage" | "params">, group?: string): string {
+  if (typeof event.params?.question === "string") return event.params.question;
+  if (event.formName !== undefined) return `form:${event.formName}`;
+  return group ?? `button:${event.humanFriendlyMessage}`;
+}
+
+/** Whether a program asks for a password. Any mention counts: better to keep too little. */
+export const asksPassword = (root: ElementNode | null) => (JSON.stringify(root) ?? "").includes('"password"');
+
+/**
+ * The part of a block's state worth keeping. Nothing from a block with a password field: what is typed there must not
+ * reach the disk. Not whether a Modal or Callout shows: it would pop up when the thread opens.
+ */
+export function keepable(state: Record<string, unknown>, root: ElementNode | null): Record<string, unknown> | null {
+  if (asksPassword(root)) return null;
+  const kept = { ...state };
+  const walk = (node: unknown) => {
+    if (isElement(node)) {
+      const shown = node.typeName === "Modal" ? node.props.open : node.typeName === "Callout" ? node.props.visible : undefined;
+      const name = variable(shown);
+      if (name) delete kept[name];
+    }
+    children(node).forEach(walk);
+  };
+  walk(root);
+  return kept;
+}
+
+/** A picked day, e.g. "Fri, Dec 25, 2026": the day the user saw, whatever their time zone. */
+const day = (date: Date) => date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+
 function answerOf(field: Field, raw: unknown): string {
   const value = raw ?? field.fallback;
   if (field.kind === "multi") {
@@ -77,9 +138,14 @@ function answerOf(field: Field, raw: unknown): string {
     return picked.length > 0 ? picked.join(", ") : "None";
   }
   if (value === undefined || value === null || value === "") return "No answer";
+  if (value instanceof Date) return day(value);
+  if (typeof value === "object" && "from" in value) return [value.from, (value as { to?: unknown }).to].flatMap((d) => (d instanceof Date ? [day(d)] : [])).join(" to ") || "No answer";
   if (Array.isArray(value)) return value.map((v) => field.options.get(String(v)) ?? String(v)).join(", ");
   return field.options.get(String(value)) ?? String(value);
 }
+
+/** A state entry's value: form inputs wrap theirs with the component's type. */
+const plain = (entry: unknown) => (typeof entry === "object" && entry !== null && "value" in entry ? entry.value : entry);
 
 /** "Question? Answer" lines for one form (or every form when formName is absent). */
 export function answerLines(
@@ -91,9 +157,7 @@ export function answerLines(
   return names.flatMap((form) => {
     const state = (formState?.[form] ?? {}) as Record<string, { value?: unknown } | undefined>;
     return (forms.get(form) ?? []).map((field) => {
-      const answer = answerOf(field, state[field.name]?.value);
-      const question = field.question.trim() || field.name;
-      return /[?:]$/.test(question) ? `${question} ${answer}` : `${question}: ${answer}`;
+      return qa(field.question.trim() || field.name, answerOf(field, field.bound ? plain(formState?.[field.bound]) : state[field.name]?.value));
     });
   });
 }

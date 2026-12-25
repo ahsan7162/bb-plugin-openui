@@ -5,7 +5,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Keyb
 import { defineComponent } from "@openuidev/react-lang";
 import { ChevronLeft } from "lucide-react";
 import { z } from "zod/v4";
-import { Button, cat, clamp, cx, fmt, useAsk, useStreaming } from "./kit";
+import { Button, cat, clamp, cx, fmt, useAsk, useCardId, useStreaming } from "./kit";
 import type { ExtraGroup } from "./types";
 import { Chart, Drawn, hover, list, pct, short, str, textWidth, useWidth } from "./numbers";
 import { buildTree, childOf, finite, isNum, nudge, quantile, ticks, type Point, type TreeNode } from "./numbers/math";
@@ -176,10 +176,10 @@ const NetworkGraph = defineComponent({
     label: z.string().optional(),
     ask: z.string().optional(),
   }),
-  component: ({ props }) => {
+  component: ({ props, statementId }) => {
     const uid = `bbui-net-${useId().replace(/[^\w-]/g, "")}`;
     const ask = str(props.ask);
-    const send = useAsk();
+    const { ask: send } = useAsk(useCardId("NetworkGraph", { statementId, props }));
     // The node clicked (or Entered) last: hover changes active, so the Ask button follows the pick, not the pointer.
     const [picked, setPicked] = useState<string | null>(null);
     const [ref, width] = useWidth();
@@ -1176,10 +1176,10 @@ const WordCloud = defineComponent({
     label: z.string().optional(),
     ask: z.string().optional(),
   }),
-  component: ({ props }) => {
+  component: ({ props, statementId }) => {
     const [ref, width] = useWidth();
     const ready = !useStreaming();
-    const send = useAsk();
+    const { ask: send } = useAsk(useCardId("WordCloud", { statementId, props }));
     const [active, setActive] = useState<Key>(null);
     const [font, setFont] = useState("");
     const [fonts, setFonts] = useState(0);

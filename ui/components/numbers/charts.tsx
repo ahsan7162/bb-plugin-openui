@@ -3,11 +3,11 @@
 // a highlighted bar or series, a target line, notes on points, the change coloured by goodWhen, and click to ask.
 // Over OpenUI's PieChart or Table, Focus highlights a slice or row and asks about the one clicked (PickView).
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement, type RefObject } from "react";
-import { defineComponent, isReactiveAssign, reactive, useStateField, useTriggerAction, type StateField } from "@openuidev/react-lang";
+import { defineComponent, isReactiveAssign, reactive, useStateField, type StateField } from "@openuidev/react-lang";
 import { AreaChartCondensed, BarChartCondensed, LineChartCondensed } from "@openuidev/react-ui";
 import { z } from "zod/v4";
 import { useScopeId } from "../../data";
-import { Button, Skeleton, cx, fmt, useDrawIn, useStreaming } from "../kit";
+import { Button, Skeleton, cx, fmt, useDrawIn, useAsk, useStreaming } from "../kit";
 import { readGeometry, sameGeometry, type Geometry } from "./geometry";
 
 export const CHART_KINDS = ["BarChart", "LineChart", "AreaChart"] as const;
@@ -167,7 +167,7 @@ function valueAt(row: Row, series: string[], name: string | null, stacked: boole
 
 function FocusView({ kind, chart, story, selected, id }: { kind: ChartKind; chart: ChartProps; story: Emphasis; selected: unknown; id: string }) {
   const field = useStateField(isReactiveAssign(selected) ? selected.target : `focus:${id}`, selected) as StateField<string | null>;
-  const trigger = useTriggerAction();
+  const { ask: send } = useAsk(`Focus:${id}`);
   const streaming = useStreaming();
   const scope = useScopeId("fx");
   const plot = useRef<HTMLDivElement>(null);
@@ -208,7 +208,7 @@ function FocusView({ kind, chart, story, selected, id }: { kind: ChartKind; char
   const askText = story.ask && pickedRow ? fillAsk(story.ask, { label: picked!, series: focusSeries ?? series.join(", "), value: valueText(pickedRow) }) : null;
   const ask = () => {
     if (!askText || !pickedRow || streaming) return;
-    void trigger(askText); // the filled question already names the point; no context line needed
+    send(askText); // the filled question already names the point; no context line needed
   };
   const pick = (label: string | null) => {
     if (streaming || label === field.value) return;
@@ -426,7 +426,7 @@ const PICK_ITEM = { PieChart: ".openui-pie-chart-svg-wrapper svg > g > g > g", T
 /** Focus over a PieChart or Table: the highlighted or picked slice or row stays, the rest fade; click or arrow keys pick one to ask about. */
 function PickView({ kind, chart, rows, story, selected, id }: { kind: Pickable; chart: ReactElement; rows: { label: string; value: string }[]; story: Emphasis; selected: unknown; id: string }) {
   const field = useStateField(isReactiveAssign(selected) ? selected.target : `focus:${id}`, selected) as StateField<string | null>;
-  const trigger = useTriggerAction();
+  const { ask: send } = useAsk(`Focus:${id}`);
   const streaming = useStreaming();
   const scope = useScopeId("fx");
   const labels = rows.map((r) => r.label);
@@ -454,7 +454,7 @@ function PickView({ kind, chart, rows, story, selected, id }: { kind: Pickable; 
       const at = picked === null ? (step > 0 ? -1 : labels.length) : labels.indexOf(picked);
       pick(labels[Math.min(labels.length - 1, Math.max(0, at + step))] ?? null);
     } else if (e.key === "Escape" && picked !== null) pick(null);
-    else if (e.key === "Enter" && askText && !streaming) void trigger(askText);
+    else if (e.key === "Enter" && askText && !streaming) send(askText);
   };
   const what = kind === "PieChart" ? "slice" : "row";
   return (
@@ -476,7 +476,7 @@ function PickView({ kind, chart, rows, story, selected, id }: { kind: Pickable; 
             {row.label}: {row.value}
           </span>
           {askText ? (
-            <Button variant="primary" onClick={() => void trigger(askText)} disabled={streaming}>
+            <Button variant="primary" onClick={() => send(askText)} disabled={streaming}>
               {askText}
             </Button>
           ) : null}
