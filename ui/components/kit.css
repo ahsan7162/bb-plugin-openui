@@ -199,6 +199,28 @@
 .bbui-ring-mid { position: absolute; inset: 0; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
 @keyframes bbui-ring-fill { from { stroke-dashoffset: 100; } }
 
+/* A picture that opens in bb's viewer (viewer.tsx). */
+.bbui-zoombox { display: block; min-width: 0; max-width: 100%; }
+.bbui-zoom {
+  appearance: none;
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--bbui-r-well);
+  background: none;
+  cursor: zoom-in;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: opacity var(--bbui-micro) var(--bbui-ease-out);
+}
+@media (hover: hover) {
+  .bbui-zoom:hover { opacity: 0.92; }
+}
+.bbui-zoom:focus-visible { outline-color: var(--bbui-ring); transition: none; }
+.bbui-zoom-stock { flex: 1 1 0; }
+.bbui-zoom-stock > .bbui-zoom { display: flex; width: 100%; }
+
 @media (prefers-reduced-motion: reduce) {
   .bbui *, .bbui { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
   .bbui-skeleton > span { animation: none; }

@@ -7,6 +7,7 @@ import { ArrowUpRight, Building2, ChevronRight, Link2, MapPin, Package, User } f
 import { z } from "zod/v4";
 import { Button, LoadedView, Skeleton, clamp, cx, fmt, useStreaming } from "./kit";
 import { useThreadFile, type Loaded } from "../data";
+import { Zoom } from "./viewer";
 import type { ExtraGroup } from "./types";
 import {
   buildTree,
@@ -274,7 +275,11 @@ function Picture({ loaded, alt, height = 180 }: { loaded: Loaded<string>; alt: s
       errorTitle={`${alt || "The image"} could not be shown`}
       skeleton={<Skeleton height={height} />}
     >
-      {(src) => <img className="bbui-structure-img" src={src} alt={alt} draggable={false} />}
+      {(src) => (
+        <Zoom alt={alt} className="bbui-structure-zoom">
+          <img className="bbui-structure-img" src={src} alt={alt} draggable={false} />
+        </Zoom>
+      )}
     </LoadedView>
   );
 }

@@ -5,11 +5,12 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { defineComponent } from "@openuidev/react-lang";
 import { Markdown, experimental_copyToClipboard } from "@get-bb/plugin-sdk/app";
-import { Check, ChevronLeft, ChevronRight, Copy, Pause, Play, RotateCcw, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Copy, Pause, Play, RotateCcw } from "lucide-react";
 import { z } from "zod/v4";
 import { Button, EmptyState, ErrorState, LoadedView, Skeleton, clamp, cx, fmt, useStreaming } from "./kit";
 import { useThreadFile, type Loaded } from "../data";
 import type { ExtraGroup } from "./types";
+import { Zoom } from "./viewer";
 import { imageSource } from "./structure/logic";
 import { ansiRuns } from "./files/logs";
 import {
@@ -93,7 +94,7 @@ function Picture({ src, alt, what, className, height = 180, children }: {
   what?: string;
   className?: string;
   height?: number;
-  children?: (img: ReactNode, url: string) => ReactNode;
+  children?: (img: ReactNode) => ReactNode;
 }) {
   const loaded = useImage(src);
   const [broken, setBroken] = useState<string | null>(null);
@@ -104,7 +105,7 @@ function Picture({ src, alt, what, className, height = 180, children }: {
     <LoadedView loaded={loaded} parse={(s) => s} empty={{ title: "No image" }} errorTitle={errorTitle} skeleton={<Skeleton height={height} />}>
       {(url) => {
         const img = <img className={className} src={url} alt={alt} draggable={false} onError={() => setBroken(url)} />;
-        return children ? children(img, url) : img;
+        return children ? children(img) : img;
       }}
     </LoadedView>
   );
@@ -627,17 +628,13 @@ const TypeSpecimen = defineComponent({
 
 // ---------------------------------------------------------------- Moodboard
 
-function MoodTile({ src, caption, index, disabled, onOpen }: { src: string; caption: string; index: number; disabled: boolean; onOpen: (url: string) => void }) {
+function MoodTile({ src, caption, index }: { src: string; caption: string; index: number }) {
   const name = caption || `Image ${index + 1}`;
   return (
     <li className="bbui-design-piece">
       <figure>
         <Picture src={src} alt={name} className="bbui-design-photo" height={140}>
-          {(img, url) => (
-            <button type="button" className="bbui-design-open" aria-label={`Open ${name} larger`} disabled={disabled} onClick={() => onOpen(url)}>
-              {img}
-            </button>
-          )}
+          {(img) => <Zoom alt={name} className="bbui-design-open">{img}</Zoom>}
         </Picture>
         {caption ? <figcaption className="bbui-label">{caption}</figcaption> : null}
       </figure>
@@ -653,12 +650,7 @@ function MoodboardView({ images, colors, words, title, note }: {
   note: string;
 }) {
   const streaming = useStreaming();
-  const [open, setOpen] = useState<{ url: string; caption: string } | null>(null);
   const [copied, setCopied] = useState<{ at: number; ok: boolean } | null>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (open && dialog.current && !dialog.current.open) dialog.current.showModal();
-  }, [open]);
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(null), 1600);
@@ -676,7 +668,7 @@ function MoodboardView({ images, colors, words, title, note }: {
       {images.length > 0 ? (
         <ul className="bbui-design-collage">
           {images.map((image, i) => (
-            <MoodTile key={i} index={i} src={image.src} caption={image.caption} disabled={streaming} onOpen={(url) => setOpen({ url, caption: image.caption || `Image ${i + 1}` })} />
+            <MoodTile key={i} index={i} src={image.src} caption={image.caption} />
           ))}
         </ul>
       ) : null}
@@ -713,26 +705,6 @@ function MoodboardView({ images, colors, words, title, note }: {
           <Markdown content={note} />
         </div>
       ) : null}
-      <dialog
-        ref={dialog}
-        className="bbui bbui-design-dialog"
-        aria-label={open?.caption ?? "Image"}
-        onClose={() => setOpen(null)}
-        onClick={(event) => event.target === event.currentTarget && dialog.current?.close()}
-      >
-        {open ? (
-          <figure>
-            <img src={open.url} alt={open.caption} />
-            <figcaption className="bbui-design-row">
-              <span className="bbui-label">{open.caption}</span>
-              <Button onClick={() => dialog.current?.close()}>
-                <X {...ICON} />
-                Close
-              </Button>
-            </figcaption>
-          </figure>
-        ) : null}
-      </dialog>
     </section>
   );
 }

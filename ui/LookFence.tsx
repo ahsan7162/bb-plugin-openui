@@ -168,7 +168,8 @@ export function LookFence({
       aria-label={wide ? "Wide view" : undefined}
       tabIndex={wide ? -1 : undefined}
       onKeyDown={wide ? (e) => {
-        if (e.key === "Escape" && !e.defaultPrevented) {
+        // A picture's viewer or a popup is outside the block, but React passes its keys on: that Escape is theirs.
+        if (e.key === "Escape" && !e.defaultPrevented && e.currentTarget.contains(e.target as Node)) {
           e.stopPropagation();
           setWide(false);
         }

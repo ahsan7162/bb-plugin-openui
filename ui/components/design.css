@@ -276,26 +276,7 @@
 .bbui-design-collage { margin: 0; padding: 0; list-style: none; columns: 3 150px; column-gap: var(--bbui-s2); }
 .bbui-design-piece { margin-bottom: var(--bbui-s2); break-inside: avoid; }
 .bbui-design-piece figure { display: grid; gap: var(--bbui-s1); margin: 0; }
-.bbui-design-open {
-  appearance: none;
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: var(--bbui-r-well);
-  background: var(--bbui-well);
-  overflow: hidden;
-  cursor: zoom-in;
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-  transition: opacity var(--bbui-micro) var(--bbui-ease-out), transform var(--bbui-micro) var(--bbui-ease-out);
-}
-@media (hover: hover) {
-  .bbui-design-open:hover:not(:disabled) { opacity: 0.88; }
-}
-.bbui-design-open:focus-visible { outline-color: var(--bbui-ring); transition: none; }
-.bbui-design-open:active:not(:disabled) { transform: translateY(1px); }
-.bbui-design-open:disabled { opacity: 0.55; cursor: not-allowed; }
+.bbui-design-open, .bbui-design-open > .bbui-zoom { width: 100%; }
 .bbui-design-photo { display: block; width: 100%; height: auto; }
 
 .bbui-design-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: var(--bbui-s2); margin: 0; padding: 0; list-style: none; }
@@ -309,19 +290,6 @@
 .bbui-design-note > :first-child { margin-top: 0; }
 .bbui-design-note > :last-child { margin-bottom: 0; }
 
-.bbui-design-dialog {
-  max-width: min(92vw, 960px);
-  max-height: 92vh;
-  padding: 0;
-  border: 1px solid var(--bbui-rule);
-  border-radius: var(--bbui-r-well);
-  background: var(--bbui-surface);
-  color: var(--bbui-ink);
-}
-.bbui-design-dialog::backdrop { background: color-mix(in oklch, var(--bbui-ink) 45%, transparent); }
-.bbui-design-dialog figure { display: grid; gap: var(--bbui-s2); margin: 0; padding: var(--bbui-s3); }
-.bbui-design-dialog img { display: block; max-width: 100%; max-height: calc(92vh - 96px); margin: 0 auto; border-radius: var(--bbui-r-control); object-fit: contain; }
-
 @media (prefers-reduced-motion: reduce) {
-  .bbui-design-lanes[data-run] .bbui-design-mover, .bbui-design-chip, .bbui-design-handle, .bbui-design-open { transition: none; }
+  .bbui-design-lanes[data-run] .bbui-design-mover, .bbui-design-chip, .bbui-design-handle { transition: none; }
 }

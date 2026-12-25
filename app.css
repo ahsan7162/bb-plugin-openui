@@ -24,6 +24,8 @@
 /* Wide: the same block, moved to <body>, centred over a scrim; OpenUI's popups (z-index 1000 and up) stay above it. */
 .openui-fence[data-wide] { box-sizing: border-box; position: fixed; inset: 24px; z-index: 901; max-width: 1400px; height: fit-content; max-height: calc(100% - 48px); margin: auto; overflow: auto; overscroll-behavior: contain; padding-top: 44px; }
 .openui-fence[data-wide]:focus { outline: none; }
+/* bb's picture viewer, opened from a wide block or a window (viewer.tsx): above both, and clickable while a window locks the page. */
+html[data-bbui-viewer] > body > [role="dialog"][aria-modal="true"] { z-index: 10001; pointer-events: auto; }
 .bbui-wide-backdrop { position: fixed; inset: 0; z-index: 900; background: var(--bbui-scrim); }
 
 /* Pinned cards: a chip in bb's row above the message box, and the cards under it while it is open (app.tsx). */

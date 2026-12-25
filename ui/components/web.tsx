@@ -14,6 +14,7 @@ import { ScopeContext } from "../data";
 import { fontFace, fontsIn } from "../fonts";
 import { Button, EmptyState, ErrorState, Skeleton, cat, cx, useAsk, useStreaming } from "./kit";
 import type { ExtraGroup } from "./types";
+import { Zoom } from "./viewer";
 
 type Rpc = ReturnType<typeof useRpc<typeof rpcContract>>;
 type Photo = { src: string; width: number; height: number; title: string; artist: string; licence: string; licenceUrl: string | null; pageUrl: string };
@@ -348,7 +349,9 @@ function PhotoFigure({ photo, alt, aspect }: { photo: Photo; alt: string; aspect
   return (
     <figure className="bbui bbui-web-photo" data-aspect={aspect}>
       <div className="bbui-web-photo-frame">
-        <img src={photo.src} alt={alt} width={photo.width || undefined} height={photo.height || undefined} />
+        <Zoom alt={alt}>
+          <img src={photo.src} alt={alt} width={photo.width || undefined} height={photo.height || undefined} />
+        </Zoom>
       </div>
       <figcaption className="bbui-web-credit">
         {photo.title}. Photo: {photo.artist},{" "}

@@ -80,7 +80,7 @@ Answers go to the agent, so don't type a key or password into a block. `ask_open
 
 **The Cards page** in the sidebar lists the cards of every thread opened since the page was added, so you can find an old one.
 
-Every finished block also has these buttons on hover: **Pin**, **Open wide** shows it over the chat at up to 1400px (Escape closes it, inputs keep their values) and **Copy as image** puts a PNG on the clipboard, or saves it when the clipboard refuses. Blocks the user watched stream in play a short entrance once (bars grow, lines trace, figures count up); blocks from history and reduced motion show the final state.
+Every finished block also has these buttons on hover: **Pin**, **Open wide** shows it over the chat at up to 1400px (Escape closes it, inputs keep their values) and **Copy as image** puts a PNG on the clipboard, or saves it when the clipboard refuses. A picture opens in bb's viewer: zoom, drag, and step to the other pictures of the block. Blocks the user watched stream in play a short entrance once (bars grow, lines trace, figures count up); blocks from history and reduced motion show the final state.
 
 ### Numbers and charts
 

@@ -20,6 +20,7 @@ import { exitWords, parseLog, type Log, type Run } from "./files/logs";
 import { fence, framePath, isPath, languageOf, sliceLines, splitPath } from "./files/paths";
 import { FileRef, useMounted } from "./files/ref";
 import { LANGUAGE_NAMES, frameRows, parseTrace, type Frame, type Relation, type Trace } from "./files/stack";
+import { Zoom } from "./viewer";
 import { compare, wordsFromJson, wordsFromText, type Word } from "./files/transcript";
 
 const ICON = { size: 14, strokeWidth: 1.75, "aria-hidden": true } as const;
@@ -143,14 +144,16 @@ const Snippet = defineComponent({
 function ImageView({ src, alt }: { src: string; alt: string }) {
   const size = imageSize(src);
   return (
-    <img
-      className="bbui-files-img"
-      src={src}
-      alt={alt}
-      width={size?.width}
-      height={size?.height}
-      style={size ? { aspectRatio: `${size.width} / ${size.height}` } : undefined}
-    />
+    <Zoom alt={alt}>
+      <img
+        className="bbui-files-img"
+        src={src}
+        alt={alt}
+        width={size?.width}
+        height={size?.height}
+        style={size ? { aspectRatio: `${size.width} / ${size.height}` } : undefined}
+      />
+    </Zoom>
   );
 }
 
@@ -684,6 +687,7 @@ export const filesGroup: ExtraGroup = {
     "Alert(title, value, when, limit) goes in the program of a LiveFile that is pinned, its numbers written there, not worked out: bb notifies the user once each time value passes limit. To notify them yourself, run `bb push-notifications send --title <text> --thread $BB_THREAD_ID`.",
     "Feed(plugin, name) draws the card a plugin offers through its openui.feed.v1 method; `bb plugin rpc list` shows which plugins have one. No other method can be called from a card.",
     "Logs and StackTrace take a file path or the text itself; long logs open at their tail.",
+    "Pictures open in a viewer with zoom, and step to the others in the block. For a gallery, put a few FileImage in a row: Stack([a, b, c], \"row\").",
   ],
   components: [Snippet, File, FileImage, Logs, StackTrace, Transcript, TranscriptTrack, LiveFile, Alert, Feed],
   examples: {
