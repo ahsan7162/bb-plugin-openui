@@ -95,6 +95,8 @@
   background: var(--bbui-well);
 }
 .bbui-files-imgskeleton { max-width: 100%; }
+.bbui-files-video { display: block; width: 100%; max-height: 480px; aspect-ratio: auto 16 / 9; object-fit: contain; border-radius: var(--bbui-r-well); background: var(--bbui-well); }
+.bbui-files-audio { display: block; width: 100%; height: 54px; }
 
 /* Logs */
 .bbui-files-command { color: var(--bbui-ink); overflow-wrap: anywhere; }

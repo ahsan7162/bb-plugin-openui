@@ -69,3 +69,14 @@ export function useThreadFile(path: string | null | undefined, { media = false }
   };
   return useRead(path && threadId ? `${threadId}|${media}|${path}` : null, read, media ? null : FILE_MS);
 }
+
+/** Where a player can stream a recording of the thread from. The addresses stop working after an hour: a new `turn` asks again. */
+export function useThreadMedia(path: string | null, turn: number): Loaded<string[]> {
+  const threadId = useContext(FenceContext)?.threadId;
+  const rpc = useRpc<typeof rpcContract>();
+  const read = async (): Promise<Read<string[]>> => {
+    const found = await rpc.call("media_urls", { threadId: threadId!, path: path! });
+    return found.ok ? { ok: true, value: found.urls } : found;
+  };
+  return useRead(path && threadId ? `${threadId}|${turn}|${path}` : null, read, null, true);
+}

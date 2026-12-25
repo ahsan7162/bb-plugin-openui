@@ -101,3 +101,10 @@ export function fence(content: string, language: string): string {
   const ticks = "`".repeat(longest + 1);
   return `${ticks}${language}\n${content}\n${ticks}`;
 }
+
+/** What plays the file or address: a video, sound, or neither. */
+export function mediaKind(src: string): "video" | "audio" | null {
+  const type = /\.([a-z0-9]+)(?:[?#].*)?$/i.exec(src.trim())?.[1]?.toLowerCase() ?? "";
+  if (["mp4", "m4v", "mov", "webm", "ogv"].includes(type)) return "video";
+  return ["mp3", "m4a", "wav", "ogg", "oga", "opus", "aac", "flac"].includes(type) ? "audio" : null;
+}

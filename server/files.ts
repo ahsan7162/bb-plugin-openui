@@ -83,3 +83,32 @@ export async function readThreadFile(bb: BbPluginApi, threadId: string, requeste
   }
   return first!;
 }
+
+/** How long an address from mediaUrls works: the longest bb allows. */
+export const MEDIA_MS = 60 * 60 * 1000;
+
+/**
+ * Addresses a player can stream a file of the thread from, in parts and at any size (read_file sends all of it at
+ * once). bb's previews serve only what is inside the root, which is checked here first. A player tries them in order.
+ */
+export async function mediaUrls(bb: BbPluginApi, threadId: string, requested: string): Promise<{ ok: true; urls: string[] } | { ok: false; error: string }> {
+  try {
+    const attempts = resolveAttempts(requested, await threadRoots(bb, threadId));
+    if (attempts.length === 0) return { ok: false, error: "only files in this thread's workspace, its thread storage or /tmp can be played" };
+    // A preview's root can't be a link, and on macOS /tmp is one: try the folder it points to as well.
+    const roots = attempts.flatMap(({ root, target }) =>
+      [...(root.path === "/tmp" ? [{ root: { ...root, path: "/private/tmp" }, target: `/private${target}` }] : []), { root, target }],
+    );
+    return {
+      ok: true,
+      urls: await Promise.all(
+        roots.map(async ({ root, target }) => {
+          const { baseUrl } = await bb.sdk.files.createPreview({ rootPath: root.path, hostId: root.hostId, ttlMs: MEDIA_MS });
+          return `${baseUrl}/${path.relative(root.path, target).split(path.sep).map(encodeURIComponent).join("/")}`;
+        }),
+      ),
+    };
+  } catch (cause) {
+    return { ok: false, error: cause instanceof Error ? cause.message : String(cause) };
+  }
+}

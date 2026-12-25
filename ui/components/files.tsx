@@ -8,7 +8,7 @@ import { defineComponent } from "@openuidev/react-lang";
 import { Bell, BellRing, ChevronRight, CircleCheck, CircleX, FileText } from "lucide-react";
 import { z } from "zod/v4";
 import type { rpcContract } from "../../server";
-import { FILE_MS, FenceContext, ScopeContext, useThreadFile } from "../data";
+import { FILE_MS, FenceContext, ScopeContext, useThreadFile, useThreadMedia } from "../data";
 import { MAX_USE_DEPTH } from "../define";
 import { useRead } from "../live";
 import { usePins } from "../pins";
@@ -16,8 +16,9 @@ import { Nested } from "./build";
 import { Button, EmptyState, ErrorState, LoadedView, Skeleton, Stale, cx, fmt, useCardId, useStreaming } from "./kit";
 import type { ExtraGroup } from "./types";
 import { imageSize } from "./files/image";
+import { imageSource } from "./structure/logic";
 import { exitWords, parseLog, type Log, type Run } from "./files/logs";
-import { fence, framePath, isPath, languageOf, sliceLines, splitPath } from "./files/paths";
+import { fence, framePath, isPath, languageOf, mediaKind, sliceLines, splitPath } from "./files/paths";
 import { FileRef, useMounted } from "./files/ref";
 import { LANGUAGE_NAMES, frameRows, parseTrace, type Frame, type Relation, type Trace } from "./files/stack";
 import { Zoom } from "./viewer";
@@ -181,6 +182,108 @@ const FileImage = defineComponent({
           <FileRef path={path} className="bbui-files-fileref bbui-label">
             <PathLabel path={path} />
           </FileRef>
+        </figcaption>
+      </figure>
+    );
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Video
+
+/** bb lets go of an address after an hour; from here on a player that stops asks for a new one. */
+const OLD_MS = 55 * 60 * 1000;
+
+function Player({ kind, urls, label, resume, onStop }: {
+  kind: "video" | "audio";
+  urls: string[];
+  label: string;
+  /** Where a player whose address ran out left off. */
+  resume: { time: number; playing: boolean } | null;
+  onStop: (at: { time: number; playing: boolean }) => void;
+}) {
+  const player = useRef<HTMLVideoElement>(null);
+  const stop = () => onStop({ time: player.current?.currentTime ?? 0, playing: player.current?.paused === false });
+  const Tag = kind as "video";
+  return (
+    <Tag
+      ref={player}
+      className={`bbui-files-${kind}`}
+      controls
+      playsInline
+      preload="metadata"
+      aria-label={label}
+      onError={(event) => event.target === event.currentTarget && stop()} // React passes a source's error up: the next one may play
+      onLoadedMetadata={() => {
+        if (!resume || !player.current) return;
+        player.current.currentTime = resume.time;
+        if (resume.playing) void player.current.play().catch(() => {});
+      }}
+    >
+      {urls.map((url, i) => (
+        <source key={url} src={url} onError={i === urls.length - 1 ? stop : undefined} />
+      ))}
+    </Tag>
+  );
+}
+
+function ThreadPlayer({ kind, path, label }: { kind: "video" | "audio"; path: string; label: string }) {
+  const [turn, setTurn] = useState(0);
+  const [error, setError] = useState("");
+  const [resume, setResume] = useState<{ time: number; playing: boolean } | null>(null);
+  const loaded = useThreadMedia(path, turn);
+  const since = useRef(0);
+  const urls = loaded.state === "ready" ? loaded.value : null;
+  useEffect(() => {
+    since.current = Date.now();
+  }, [urls]);
+  if (loaded.state === "error" || error) return <ErrorState title={`This ${kind} could not be played`} detail={loaded.state === "error" ? loaded.error : error} />;
+  if (!urls) return <Skeleton height={kind === "video" ? 240 : 54} />;
+  const stopped = async (at: { time: number; playing: boolean }) => {
+    if (Date.now() - since.current > OLD_MS) {
+      setResume(at);
+      setTurn(turn + 1);
+      return;
+    }
+    const there = await Promise.all(urls.map((url) => fetch(url, { method: "HEAD" }).then((r) => r.ok, () => false)));
+    setError(there.some(Boolean) ? "The file is there, but this app can't play its format. WebM and MP4 (H.264) work." : "file not found");
+  };
+  return <Player key={urls[0]} kind={kind} urls={urls} label={label} resume={resume} onStop={(at) => void stopped(at)} />;
+}
+
+const Video = defineComponent({
+  name: "Video",
+  description: "A video or audio recording to play and seek (mp4, webm, mov, mp3, wav, m4a, ogg): src is a file of this thread or an https URL, e.g. a test run you recorded.",
+  props: z.object({ src: z.string(), caption: z.string().optional() }),
+  component: ({ props }) => {
+    const mounted = useMounted();
+    const streaming = useStreaming();
+    const [broken, setBroken] = useState(false);
+    const src = text(props.src).trim();
+    const caption = text(props.caption);
+    const from = imageSource(src);
+    const kind = mediaKind(src);
+    const label = caption || splitPath(src).base;
+    return (
+      <figure className="bbui bbui-files bbui-files-image">
+        {streaming || !mounted ? (
+          <Skeleton height={kind === "audio" ? 54 : 240} />
+        ) : !kind || !from ? (
+          <ErrorState title="This is not a recording Video can play" detail="Give an mp4, webm, mov, mp3, wav, m4a or ogg file of this thread, or an https URL of one." />
+        ) : from.kind === "file" ? (
+          <ThreadPlayer key={from.path} kind={kind} path={from.path} label={label} />
+        ) : broken ? (
+          <ErrorState title={`This ${kind} could not be played`} detail="The address did not return a recording. Check the URL, or save the file in this thread and give its path." />
+        ) : (
+          <Player kind={kind} urls={[from.url]} label={label} resume={null} onStop={() => setBroken(true)} />
+        )}
+        <figcaption className="bbui-files-head">
+          {caption ? <span>{caption}</span> : null}
+          {from?.kind === "file" ? (
+            <FileRef path={from.path} className="bbui-files-fileref bbui-label">
+              <PathLabel path={from.path} />
+            </FileRef>
+          ) : null}
         </figcaption>
       </figure>
     );
@@ -689,7 +792,7 @@ export const filesGroup: ExtraGroup = {
     "Logs and StackTrace take a file path or the text itself; long logs open at their tail.",
     "Pictures open in a viewer with zoom, and step to the others in the block. For a gallery, put a few FileImage in a row: Stack([a, b, c], \"row\").",
   ],
-  components: [Snippet, File, FileImage, Logs, StackTrace, Transcript, TranscriptTrack, LiveFile, Alert, Feed],
+  components: [Snippet, File, FileImage, Video, Logs, StackTrace, Transcript, TranscriptTrack, LiveFile, Alert, Feed],
   examples: {
     Feed: 'root = Stack([intro, feed])\nintro = TextContent("What the deploy plugin says right now:")\nfeed = Feed("deploy-board", "today")',
     Alert: 'root = Stack([head, alert])\nerrors = 3\nhead = CardHeader("Import", "Errors so far: 3")\nalert = Alert("Too many import errors", errors, "above", 10)',
@@ -705,6 +808,8 @@ a = File("src/worker/queue.ts", 42)
 b = File("$BB_THREAD_STORAGE/notes/plan.md")`,
     FileImage: `root = Stack([shot])
 shot = FileImage("$BB_THREAD_STORAGE/screenshots/checkout.png", "Checkout page after the fix")`,
+    Video: `root = Stack([run])
+run = Video("$BB_THREAD_STORAGE/recordings/checkout.webm", "The checkout test, start to finish")`,
     Logs: `root = Stack([log])
 log = Logs("> shop@1.4.0 build\\n> tsc && vite build\\n\\nvite v5.4.2 building for production...\\n[warn] src/cart.ts: 'formatEur' is deprecated, use 'money()'\\ntransforming (212) src/pages/checkout.tsx\\nsrc/pricing.ts(10,23): error TS2339: Property 'toEur' does not exist on type 'Price'.\\nFound 1 error in src/pricing.ts:10", "npm run build", 1)`,
     StackTrace: `root = Stack([trace])

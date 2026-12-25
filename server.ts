@@ -19,7 +19,7 @@ import { createCards } from "./server/cards";
 import { createCli } from "./server/cli";
 import { createDefines } from "./server/defines";
 import { readFeed } from "./server/feeds";
-import { MAX_MEDIA_BYTES, MAX_TEXT_BYTES, readThreadFile } from "./server/files";
+import { MAX_MEDIA_BYTES, MAX_TEXT_BYTES, mediaUrls, readThreadFile } from "./server/files";
 import { createPins } from "./server/pins";
 import { createReads } from "./server/reads";
 import { createWeb, WEB_SETTING, webMethods } from "./server/web";
@@ -45,6 +45,11 @@ export const rpcContract = defineRpcContract({
     // media: images and other binaries, allowed up to the larger limit.
     input: z.object({ threadId: z.string().min(1).max(64), path: z.string().min(1).max(1024), media: z.boolean().optional(), known: z.string().max(64).optional() }),
     output: fileResult,
+  },
+  // Video: where a player can stream a recording from.
+  media_urls: {
+    input: z.object({ threadId: z.string().min(1).max(64), path: z.string().min(1).max(1024) }),
+    output: z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), urls: z.array(z.string()) }), z.object({ ok: z.literal(false), error: z.string() })]),
   },
   // Cards kept above the message box (server/pins.ts).
   pins_list: {
@@ -357,6 +362,7 @@ export default (bb: BbPluginApi) => {
   const web = createWeb(bb.settings.define(WEB_SETTING));
   bb.rpc.register(rpcContract, {
     read_file: ({ threadId, path, media, known }) => readThreadFile(bb, threadId, path, media ? MAX_MEDIA_BYTES : MAX_TEXT_BYTES, known),
+    media_urls: ({ threadId, path }) => mediaUrls(bb, threadId, path),
     read_program: ({ threadId, path, known }) => readProgram(threadId, path, known),
     read_feed: async ({ threadId, plugin, name, known }) => {
       const feed = await readFeed(bb.sdk, { threadId, plugin, name });

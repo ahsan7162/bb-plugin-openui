@@ -56,7 +56,16 @@ async function pageCss(families: Set<string>): Promise<string> {
   return sheets.join("\n");
 }
 
-/** What the clone doesn't carry over: typed input, ticked boxes and canvas pixels. Collects the font families in use. */
+/** The frame a video shows now. */
+function frameOf(video: HTMLVideoElement): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext("2d")?.drawImage(video, 0, 0);
+  return canvas;
+}
+
+/** What the clone doesn't carry over: typed input, ticked boxes, canvas pixels and a video's frame. Collects the font families in use. */
 function carryOver(from: Element, to: Element, families: Set<string>) {
   if (from instanceof HTMLElement) {
     for (const f of getComputedStyle(from).fontFamily.split(",")) families.add(f.replace(/["']/g, "").trim().toLowerCase());
@@ -68,10 +77,10 @@ function carryOver(from: Element, to: Element, families: Set<string>) {
     to.textContent = from.value;
   } else if (from instanceof HTMLSelectElement && to instanceof HTMLSelectElement) {
     to.querySelectorAll("option").forEach((o, i) => (i === from.selectedIndex ? o.setAttribute("selected", "") : o.removeAttribute("selected")));
-  } else if (from instanceof HTMLCanvasElement) {
+  } else if (from instanceof HTMLCanvasElement || from instanceof HTMLVideoElement) {
     const img = document.createElement("img");
     try {
-      img.src = from.toDataURL();
+      img.src = (from instanceof HTMLVideoElement ? frameOf(from) : from).toDataURL();
     } catch {
       // a tainted canvas stays blank
     }

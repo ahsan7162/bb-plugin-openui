@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ansiRuns, exitWords, parseLog, recordLine, stripAnsi, textLevel } from "./files/logs";
-import { fence, fileTarget, framePath, isPath, languageOf, sliceLines } from "./files/paths";
+import { fence, fileTarget, framePath, isPath, languageOf, sliceLines, mediaKind } from "./files/paths";
 import { frameRows, parseTrace } from "./files/stack";
 import { align, compare, normalize, score, wordsFromJson, wordsFromText } from "./files/transcript";
 import { imageSize } from "./files/image";
@@ -261,4 +261,8 @@ test("image: sizes from data URL heads", () => {
   assert.deepEqual(imageSize(svg), { width: 120, height: 40 });
   assert.equal(imageSize("data:image/png;base64,AAAA"), null);
   assert.equal(imageSize("not a url"), null);
+});
+
+test("Video knows a recording by its name, on disk or on the web", () => {
+  assert.deepEqual(["run.webm", "$BB_THREAD_STORAGE/a.MP4", "https://x.dev/a.mov?sig=1.txt", "note.wav", "a.png", "mp4"].map(mediaKind), ["video", "video", "video", "audio", null, null]);
 });
