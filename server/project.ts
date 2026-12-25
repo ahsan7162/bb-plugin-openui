@@ -406,6 +406,30 @@ export async function readEnvironments(sdk: Sdk, threadId: string): Promise<Envi
   }
 }
 
+/** `usage` null: the agent has not reported any yet. */
+export type ContextResult = { ok: true; usage: { used: number; window: number; compactAt: number | null; estimated: boolean; parts: { label: string; tokens: number }[] } | null } | Failure;
+
+/** How full the agent's memory is: totals only, not the files and messages in it. */
+export async function readContext(sdk: Sdk, threadId: string): Promise<ContextResult> {
+  try {
+    const { usage } = await sdk.threads.context({ threadId });
+    if (usage === null) return { ok: true, usage: null };
+    const parts = (usage.snapshot?.categories ?? []).filter((c) => c.kind === "used" && c.tokens > 0);
+    return {
+      ok: true,
+      usage: {
+        used: usage.usedTokens,
+        window: usage.modelContextWindow,
+        compactAt: usage.snapshot?.autoCompactAtTokens ?? null,
+        estimated: usage.estimated,
+        parts: parts.map(({ label, tokens }) => ({ label, tokens })).sort((a, b) => b.tokens - a.tokens).slice(0, 5),
+      },
+    };
+  } catch (cause) {
+    return fail(`BB couldn't read the context: ${message(cause)}`);
+  }
+}
+
 // The rpc contract entries server.ts spreads into its rpcContract; inputs validated here.
 const threadId = z.string().min(1).max(64);
 export const projectMethods = {
@@ -429,5 +453,6 @@ export const projectMethods = {
   },
   project_commits: { input: z.object({ threadId, limit: z.number().int().min(1).max(100).optional() }), output: z.custom<CommitsResult>() },
   project_pull_request: { input: z.object({ threadId }), output: z.custom<PullRequestResult>() },
+  project_context: { input: z.object({ threadId }), output: z.custom<ContextResult>() },
   project_environments: { input: z.object({ threadId }), output: z.custom<EnvironmentsResult>() },
 };

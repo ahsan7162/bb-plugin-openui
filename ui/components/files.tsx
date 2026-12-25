@@ -5,12 +5,13 @@
 import { useContext, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Markdown, experimental_FileLink as FileLink, useRpc, useSdk } from "@get-bb/plugin-sdk/app";
 import { defineComponent } from "@openuidev/react-lang";
-import { ChevronRight, CircleCheck, CircleX, FileText } from "lucide-react";
+import { Bell, BellRing, ChevronRight, CircleCheck, CircleX, FileText } from "lucide-react";
 import { z } from "zod/v4";
 import type { rpcContract } from "../../server";
 import { FILE_MS, FenceContext, ScopeContext, useThreadFile } from "../data";
 import { MAX_USE_DEPTH } from "../define";
 import { useRead } from "../live";
+import { usePins } from "../pins";
 import { Nested } from "./build";
 import { Button, EmptyState, ErrorState, LoadedView, Skeleton, Stale, cx, fmt, useCardId, useStreaming } from "./kit";
 import type { ExtraGroup } from "./types";
@@ -641,44 +642,103 @@ tiny = TranscriptTrack("whisper tiny.en", "Yes I can here you. Great we have twe
 
 // LiveFile
 
+type Rpc = ReturnType<typeof useRpc<typeof rpcContract>>;
+type LiveProgramProps = {
+  /** The card's name in its block. */
+  id: string;
+  /** Where its program is, in words; empty: not known yet. */
+  from: string;
+  every: number;
+  read: (rpc: Rpc, input: { threadId: string; known?: string }) => ReturnType<typeof rpcContract.read_program.output.parseAsync>;
+};
+
+/** A program that lives outside the reply, drawn again when it changes. */
+function LiveProgram({ id, from, every, read }: LiveProgramProps) {
+  const { threadId, answers } = useContext(FenceContext) ?? {};
+  const scope = useContext(ScopeContext);
+  const rpc = useRpc<typeof rpcContract>();
+  const streaming = useStreaming();
+  const card = `${scope.path ?? ""}${id}`;
+  const deep = scope.depth >= MAX_USE_DEPTH;
+  const known = useRef<string | undefined>(undefined);
+  const loaded = useRead(
+    streaming || deep || !threadId || !from ? null : `${threadId}|${from}`,
+    async (again) => {
+      const file = await read(rpc, { threadId: threadId!, ...(again && known.current ? { known: known.current } : {}) });
+      if (file.ok === "same") return null;
+      if (!file.ok) return file;
+      known.current = file.sha256;
+      return { ok: true, value: { program: file.program, version: file.sha256 } };
+    },
+    every,
+  );
+  if (deep) return <EmptyState title={`${from} is nested too deep`} hint={`Cards inside cards go ${MAX_USE_DEPTH} levels deep at most.`} />;
+  if (loaded.state === "loading") return <Skeleton />;
+  if (loaded.state === "error") return <ErrorState title="This card can't be shown yet" detail={loaded.error} />;
+  const { program, version } = loaded.value;
+  // A new version asks again: an approval of the old plan is not one of the new.
+  const now = `${card}@${version.slice(0, 12)}/`;
+  const outdated = answers?.some((a) => !a.sent && a.question.startsWith(`${card}@`) && !a.question.startsWith(now));
+  return (
+    <>
+      <Nested program={program} path={now} keep={`${card}/`} />
+      {outdated ? <p className="bbui-label bbui-stale" role="status">This changed after you answered. Check your message before you send it.</p> : null}
+      {loaded.stale ? <Stale /> : null}
+    </>
+  );
+}
+
 const LiveFile = defineComponent({
   name: "LiveFile",
   description: "A card whose program is in a file: it changes in place when you edit the file. For a status, a plan, or a card kept in the project.",
   props: z.object({ file: z.string() }),
   component: ({ props, statementId }) => {
-    const { threadId, answers } = useContext(FenceContext) ?? {};
-    const scope = useContext(ScopeContext);
-    const rpc = useRpc<typeof rpcContract>();
+    const id = useCardId("LiveFile", { statementId, props });
     const streaming = useStreaming();
     const path = typeof props.file === "string" ? props.file.trim() : "";
-    const card = `${scope.path ?? ""}${useCardId("LiveFile", { statementId, props })}`;
-    const deep = scope.depth >= MAX_USE_DEPTH;
-    const known = useRef<string | undefined>(undefined);
-    const loaded = useRead(
-      streaming || deep || !threadId || !path ? null : `${threadId}|${path}`,
-      async (again) => {
-        const file = await rpc.call("read_program", { threadId: threadId!, path, ...(again && known.current ? { known: known.current } : {}) });
-        if (file.ok === "same") return null;
-        if (!file.ok) return file;
-        known.current = file.sha256;
-        return { ok: true, value: { program: file.program, version: file.sha256 } };
-      },
-      FILE_MS,
-    );
-    if (deep) return <EmptyState title={`${path} is nested too deep`} hint={`Cards from files go ${MAX_USE_DEPTH} levels deep at most.`} />;
     if (!path && !streaming) return <EmptyState title="LiveFile needs a file" hint='LiveFile("$BB_THREAD_STORAGE/status.openui")' />;
-    if (loaded.state === "loading") return <Skeleton />;
-    if (loaded.state === "error") return <ErrorState title="This card can't be shown yet" detail={loaded.error} />;
-    const { program, version } = loaded.value;
-    // A new version asks again: an approval of the old plan is not one of the new.
-    const now = `${card}@${version.slice(0, 12)}/`;
-    const outdated = answers?.some((a) => !a.sent && a.question.startsWith(`${card}@`) && !a.question.startsWith(now));
+    return <LiveProgram id={id} from={path} every={FILE_MS} read={(rpc, input) => rpc.call("read_program", { ...input, path })} />;
+  },
+});
+
+const FEED_MS = 10_000;
+
+const Feed = defineComponent({
+  name: "Feed",
+  description: "A live card that another bb plugin offers.",
+  props: z.object({ plugin: z.string(), name: z.string().optional() }),
+  component: ({ props, statementId }) => {
+    const id = useCardId("Feed", { statementId, props });
+    const streaming = useStreaming();
+    const plugin = typeof props.plugin === "string" ? props.plugin.trim() : "";
+    const name = typeof props.name === "string" ? props.name.trim() : "";
+    if (!plugin && !streaming) return <EmptyState title="Feed needs a plugin" hint='Feed("plugin-id", "name")' />;
+    return <LiveProgram id={id} from={plugin && `${plugin} ${name}`.trim()} every={FEED_MS} read={(rpc, input) => rpc.call("read_feed", { ...input, plugin, name })} />;
+  },
+});
+
+// Alert (sent by server/alerts.ts)
+
+const Alert = defineComponent({
+  name: "Alert",
+  description: "Notifies the user when value passes limit, wherever they are. Works in a LiveFile's file while that card is pinned.",
+  props: z.object({ title: z.string(), value: z.number(), when: z.enum(["above", "below"]), limit: z.number() }),
+  component: ({ props }) => {
+    const fence = useContext(FenceContext);
+    const pins = usePins(fence?.threadId ?? "");
+    const pinned = pins?.some((pin) => fence?.stateKey === `state:${fence?.threadId}:${pin.block}`) ?? false;
+    const { value, limit } = props;
+    const when = props.when === "below" ? "below" : "above";
+    if (!Number.isFinite(value) || !Number.isFinite(limit)) return <EmptyState title="Alert needs two numbers" hint='Alert("Too many errors", 3, "above", 10)' />;
+    const over = when === "below" ? value < limit : value > limit;
+    const Icon = over ? BellRing : Bell;
     return (
-      <>
-        <Nested program={program} path={now} keep={`${card}/`} />
-        {outdated ? <p className="bbui-label bbui-stale" role="status">This changed after you answered. Check your message before you send it.</p> : null}
-        {loaded.stale ? <Stale /> : null}
-      </>
+      <p className="bbui-files-alert bbui-label" data-over={over || undefined}>
+        <Icon size={14} strokeWidth={1.75} aria-hidden={true} />
+        <span>
+          <strong>{props.title}</strong> {over ? `${fmt(value)}, ${when} the limit of ${fmt(limit)}.` : `${fmt(value)} now. Tells you ${when} ${fmt(limit)}${pinned ? "" : ", once this card is pinned"}.`}
+        </span>
+      </p>
     );
   },
 });
@@ -688,10 +748,14 @@ export const filesGroup: ExtraGroup = {
   notes: [
     'Paths are workspace-relative, "$BB_THREAD_STORAGE/..." or "/tmp/..."; write the file first, then show it.',
     'LiveFile is a card you update in place, for a plan that changes or the status of a long job: write an openui-lang program (root = Stack([...]), no ``` fence) to "$BB_THREAD_STORAGE/status.openui" and show it once. Then edit that file, only the lines that change; the card follows within seconds. A workspace path keeps the card in git. check_openui on a LiveFile block checks the file too. A changed file asks its questions again, so keep questions out of a file you edit often; what is typed in it stays. For a long job, `bb openui pin <file>` keeps the card above the message box (`bb openui unpin <file>` when it is done).',
+    "Alert(title, value, when, limit) goes in the program of a LiveFile that is pinned, its numbers written there: bb notifies the user once each time value passes limit. To notify them yourself, run `bb push-notifications send --title <text> --thread $BB_THREAD_ID`.",
+    "Feed(plugin, name) draws the card a plugin offers through its openui.feed.v1 method; `bb plugin rpc list` shows which plugins have one. No other method can be called from a card.",
     "Logs and StackTrace take a file path or the text itself; long logs open at their tail.",
   ],
-  components: [Snippet, File, FileImage, Logs, StackTrace, Transcript, TranscriptTrack, LiveFile],
+  components: [Snippet, File, FileImage, Logs, StackTrace, Transcript, TranscriptTrack, LiveFile, Alert, Feed],
   examples: {
+    Feed: 'root = Stack([intro, feed])\nintro = TextContent("What the deploy plugin says right now:")\nfeed = Feed("deploy-board", "today")',
+    Alert: 'root = Stack([head, alert])\nerrors = 3\nhead = CardHeader("Import", "Errors so far: 3")\nalert = Alert("Too many import errors", errors, "above", 10)',
     LiveFile: `root = Stack([intro, status])
 intro = TextContent("The import runs in the background. This card follows it:")
 status = LiveFile("$BB_THREAD_STORAGE/import-status.openui")`,

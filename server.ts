@@ -3,6 +3,7 @@
 // ```openui-lang blocks, which app.tsx renders. Adds four optional tools:
 // check_openui (parse a block), openui_examples, openui_components (docs for
 // components the prompt only names) and ask_openui (a block the agent waits on).
+import { createHash } from "node:crypto";
 import { defineRpcContract, type BbPluginApi } from "@get-bb/plugin-sdk";
 import { createParser } from "@openuidev/lang-core";
 import { z } from "zod";
@@ -12,18 +13,26 @@ import { hasPasswordInput } from "./ui/answers";
 import { ASK_FORM, ASK_TIMEOUT_MS, answerText, label, outcome } from "./ui/ask";
 import { DEFINE_NAME, MAX_DEFINE_CHARS, MAX_USE_DEPTH, callArgs, definedNames } from "./ui/define";
 import { MAX_TITLE, titleOf } from "./ui/title";
+import { ALERT_EVERY_MS, alertKey, alertsIn, checkAlerts } from "./server/alerts";
 import { createCli } from "./server/cli";
 import { createDefines } from "./server/defines";
+import { readFeed } from "./server/feeds";
 import { MAX_MEDIA_BYTES, MAX_TEXT_BYTES, readThreadFile } from "./server/files";
 import { createPins } from "./server/pins";
 import { createReads } from "./server/reads";
 import { createWeb, WEB_SETTING, webMethods } from "./server/web";
-import { projectMethods, readChanges, readCommits, readEnvironments, readPatch, readPullRequest } from "./server/project";
+import { projectMethods, readChanges, readCommits, readContext, readEnvironments, readPatch, readPullRequest } from "./server/project";
 
 const MAX_SPEC_CHARS = 60_000;
 
 const fileResult = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(true), content: z.string(), encoding: z.enum(["utf8", "base64"]), sha256: z.string() }),
+  z.object({ ok: z.literal("same") }),
+  z.object({ ok: z.literal(false), error: z.string() }),
+]);
+
+const programResult = z.union([
+  z.object({ ok: z.literal(true), program: z.string(), sha256: z.string() }),
   z.object({ ok: z.literal("same") }),
   z.object({ ok: z.literal(false), error: z.string() }),
 ]);
@@ -58,11 +67,12 @@ export const rpcContract = defineRpcContract({
   // LiveFile: a program kept in a file, held back while it is cut off or half edited.
   read_program: {
     input: z.object({ threadId: z.string().min(1).max(64), path: z.string().min(1).max(1024), known: z.string().max(64).optional() }),
-    output: z.union([
-      z.object({ ok: z.literal(true), program: z.string(), sha256: z.string() }),
-      z.object({ ok: z.literal("same") }),
-      z.object({ ok: z.literal(false), error: z.string() }),
-    ]),
+    output: programResult,
+  },
+  // Feed: a program another plugin offers (server/feeds.ts).
+  read_feed: {
+    input: z.object({ threadId: z.string().min(1).max(64), plugin: z.string().min(1).max(100), name: z.string().max(200), known: z.string().max(64).optional() }),
+    output: programResult,
   },
   // Map and ImageSearch lookups (server/web.ts), behind the webLookups setting.
   ...webMethods,
@@ -142,17 +152,21 @@ export function componentDocs(names: string[]): { text: string; ok: boolean } {
   return { text: parts.join("\n\n"), ok: unknown.length === 0 };
 }
 
+function wholeProgram(from: string, program: string, sha256: string) {
+  const problem = program.length > MAX_SPEC_CHARS ? `it is over ${MAX_SPEC_CHARS} characters` : unfinished(program);
+  return problem ? { ok: false as const, error: `${from} is not a whole OpenUI program: ${problem}` } : { ok: true as const, program, sha256 };
+}
+
 export default (bb: BbPluginApi) => {
   const defines = createDefines(bb.storage.kv);
   const pins = createPins(bb.storage.kv, (threadId) => bb.realtime.publish("pins", { threadId }));
   const reads = createReads((request) => bb.realtime.publish("read_cards", request));
-  bb.events.on("thread.deleted", ({ thread }) => void Promise.allSettled([defines.forget(thread.id), pins.forget(thread.id)]));
+  bb.events.on("thread.deleted", ({ thread }) => void Promise.allSettled([defines.forget(thread.id), pins.forget(thread.id), bb.storage.kv.delete(alertKey(thread.id))]));
 
   const readProgram = async (threadId: string, path: string, known?: string) => {
     const file = await readThreadFile(bb, threadId, path, MAX_SPEC_CHARS * 4, known);
     if (file.ok !== true) return file;
-    const problem = file.content.length > MAX_SPEC_CHARS ? `it is over ${MAX_SPEC_CHARS} characters` : unfinished(file.content);
-    return problem ? { ok: false as const, error: `${path} is not a whole OpenUI program: ${problem}` } : { ok: true as const, program: file.content, sha256: file.sha256 };
+    return wholeProgram(path, file.content, file.sha256);
   };
 
   /** What is wrong with a block, and with the files it shows as cards. */
@@ -182,6 +196,47 @@ export default (bb: BbPluginApi) => {
     const file = await readProgram(threadId, path);
     return (file.ok === true && titleOf(parse(file.program).root)) || path.split("/").at(-1)!.slice(0, MAX_TITLE) || "Card";
   };
+
+  /** bb's own notifications: open windows with permission, and phones. False when nobody was reached. */
+  const notify = async (threadId: string, title: string, body: string): Promise<boolean> => {
+    try {
+      const { channels } = await bb.sdk.plugins.callRpc({
+        pluginId: "push-notifications",
+        method: "notifications.send",
+        input: { title, body, threadId },
+        outputSchema: z.object({ channels: z.array(z.string()) }),
+      });
+      return channels.length > 0;
+    } catch {
+      return false; // that plugin is off
+    }
+  };
+  bb.background.service("alerts", {
+    async start(signal) {
+      while (!signal.aborted) {
+        await checkAlerts({
+          kv: bb.storage.kv,
+          pins: pins.all,
+          // shortcut: only the file a pinned card shows, not a file inside that file; follow those too if a card needs it.
+          alertsOf: async (threadId, { program }) => {
+            const path = callArgs(program, "LiveFile")[0];
+            const file = path === undefined ? undefined : await readProgram(threadId, path);
+            return file === undefined ? [] : file.ok === true ? alertsIn(parse(file.program).root) : null;
+          },
+          send: (threadId, { title, value, when, limit }) => notify(threadId, title, `${value} is ${when} the limit of ${limit}`),
+        }).catch((cause: unknown) => bb.log.warn(`alerts: ${cause instanceof Error ? cause.message : String(cause)}`));
+        await new Promise<void>((done) => {
+          const timer = setTimeout(end, ALERT_EVERY_MS);
+          function end() {
+            clearTimeout(timer);
+            signal.removeEventListener("abort", end);
+            done();
+          }
+          signal.addEventListener("abort", end);
+        });
+      }
+    },
+  });
 
   bb.cli.register(createCli({ pins, reads, problemsOf, titleFor }));
 
@@ -256,6 +311,13 @@ export default (bb: BbPluginApi) => {
   bb.rpc.register(rpcContract, {
     read_file: ({ threadId, path, media, known }) => readThreadFile(bb, threadId, path, media ? MAX_MEDIA_BYTES : MAX_TEXT_BYTES, known),
     read_program: ({ threadId, path, known }) => readProgram(threadId, path, known),
+    read_feed: async ({ threadId, plugin, name, known }) => {
+      const feed = await readFeed(bb.sdk, { threadId, plugin, name });
+      if (!feed.ok) return feed;
+      const sha256 = createHash("sha256").update(feed.content).digest("hex");
+      return sha256 === known ? { ok: "same" as const } : wholeProgram(`The card from ${plugin}`, feed.content, sha256);
+    },
+    project_context: ({ threadId }) => readContext(bb.sdk, threadId),
     web_geocode: (input) => web.geocode(input),
     web_tile: (input) => web.tile(input),
     web_image_search: (input) => web.imageSearch(input),

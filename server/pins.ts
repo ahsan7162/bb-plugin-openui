@@ -15,6 +15,11 @@ export function createPins(kv: Kv, changed: (threadId: string) => void, now: () 
   };
   return {
     list,
+    /** Every thread's pins, by thread. */
+    async all(): Promise<Map<string, Pin[]>> {
+      const ids = new Set((await kv.list("pin:")).map((key) => key.slice(4, key.indexOf(":", 4))));
+      return new Map(await Promise.all([...ids].map(async (id) => [id, await list(id)] as const)));
+    },
     /** Pins a card, or updates it in its place. */
     async add(threadId: string, card: Omit<Pin, "at">): Promise<{ ok: true } | { ok: false; error: string }> {
       const pins = await list(threadId);

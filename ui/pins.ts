@@ -15,4 +15,7 @@ export function setPins(threadId: string, pins: readonly Pin[]): void {
 }
 
 /** Null where no row shows them: there a card can't be pinned. */
-export const usePins = (threadId: string): readonly Pin[] | null => useSyncExternalStore(subscribe, () => threads.get(threadId) ?? null);
+export function usePins(threadId: string): readonly Pin[] | null {
+  const read = () => threads.get(threadId) ?? null;
+  return useSyncExternalStore(subscribe, read, read);
+}

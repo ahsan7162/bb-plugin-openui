@@ -21,6 +21,7 @@ test("pins keep their order, stop at the limit and go with their thread", async 
   assert.deepEqual((await pins.list("t1")).map((pin) => pin.title), ["renamed", "d", "c", "b", "a"]);
   await pins.remove("t1", "d");
   assert.equal(changes.length, MAX_PINS + 3);
+  assert.deepEqual([...(await pins.all())].map(([id, all]) => [id, all.length]), [["t10", 1], ["t1", 4]]);
   await pins.forget("t1");
   assert.deepEqual([(await pins.list("t1")).length, (await pins.list("t10")).length], [0, 1]);
 });

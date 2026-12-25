@@ -224,3 +224,9 @@
 @media (prefers-reduced-motion: reduce) {
   .bbui-files-link, .bbui-files-chevron { transition: none; }
 }
+
+/* Alert: quiet until the number passes its limit. */
+.bbui-files-alert { display: flex; align-items: flex-start; gap: var(--bbui-s2); margin: 0; }
+.bbui-files-alert > svg { flex: none; margin-top: 2px; }
+.bbui-files-alert strong { font-weight: 560; color: var(--bbui-ink); }
+.bbui-files-alert[data-over] > svg { color: var(--bbui-danger); }

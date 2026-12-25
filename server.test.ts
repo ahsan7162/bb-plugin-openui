@@ -135,3 +135,82 @@ test("bb openui read passes on what an open window answers, or says that none di
   assert.deepEqual([alone.exitCode, alone.stderr], [1, "No card of this thread is on screen in an open bb window.\n"]);
   await harness.dispose();
 });
+
+/** A host whose files, plugins and context usage the test sets. */
+function hostWith({ files = {}, callRpc, usage = null }: { files?: Record<string, string>; callRpc?: (args: { pluginId: string; method: string; input: unknown }) => Promise<unknown>; usage?: unknown }) {
+  return createFakePluginHost({
+    sdk: {
+      threads: {
+        get: async () => ({ environment: { path: "/work", hostId: "h" } }),
+        storageLocation: async () => ({ storageRootPath: "/store", hostId: "h" }),
+        context: async () => ({ usage }),
+      },
+      files: {
+        read: async ({ path }: { path: string }) => {
+          const content = files[path.replace("/work/", "")]!;
+          return { content, contentEncoding: "utf8", sizeBytes: content.length, sha256: content };
+        },
+      },
+      plugins: { callRpc },
+    } as never,
+  });
+}
+
+test("an alert in a pinned card's file is sent through bb's notifications, once", async () => {
+  const files = { "job.openui": 'root = Stack([a])\nerrors = 12\na = Alert("Too many errors", errors, "above", 10)' };
+  const calls: unknown[] = [];
+  const { bb, harness } = hostWith({ files, callRpc: async ({ pluginId, method, input }) => (calls.push([pluginId, method, input]), { ok: true, channels: ["desktop"] }) });
+  await plugin(bb);
+  const look = async () => {
+    const { controller, done } = harness.runService("alerts");
+    await new Promise((next) => setTimeout(next, 20));
+    controller.abort();
+    await done;
+  };
+  await look();
+  assert.deepEqual(calls, []); // nothing pinned
+  await harness.runCli(["pin", "job.openui"], { threadId: "t", cwd: "/work" });
+  await look();
+  await look();
+  assert.deepEqual(calls, [["push-notifications", "notifications.send", { title: "Too many errors", body: "12 is above the limit of 10", threadId: "t" }]]);
+  await harness.dispose();
+});
+
+test("a feed reads only the one method a plugin offers for it, and holds back what doesn't draw", async () => {
+  const methods: string[] = [];
+  const programs: Record<string, string> = { good: 'root = Stack([a])\na = TextContent("hi")', broken: "root = Stack([a" };
+  const { bb, harness } = hostWith({
+    callRpc: async ({ method, input }) => {
+      methods.push(method);
+      const program = programs[(input as { name: string }).name];
+      if (!program) throw new Error("no such card");
+      return { program };
+    },
+  });
+  await plugin(bb);
+  const read = (name: string, known?: string) => harness.callRpc("read_feed", { threadId: "t", plugin: "other", name, ...(known ? { known } : {}) }) as Promise<{ ok: unknown; program?: string; sha256?: string; error?: string }>;
+  const good = await read("good");
+  assert.equal(good.program, programs.good);
+  assert.deepEqual(await read("good", good.sha256), { ok: "same" });
+  assert.match((await read("broken")).error!, /not a whole OpenUI program/);
+  assert.match((await read("none")).error!, /no such card/);
+  assert.deepEqual([...new Set(methods)], ["openui.feed.v1"]);
+  await harness.dispose();
+});
+
+test("context usage passes on totals, never what is in them", async () => {
+  const category = (label: string, tokens: number, kind = "used") => ({ id: label, label, kind, tokens, entries: [{ id: "x", label: "/secret/path", tokens }] });
+  const { bb, harness } = hostWith({
+    usage: { usedTokens: 90, modelContextWindow: 1000, estimated: true, snapshot: { autoCompactAtTokens: 900, categories: [category("Tools", 10), category("Messages", 80), category("Free", 910, "free")] } },
+  });
+  await plugin(bb);
+  assert.deepEqual(await harness.callRpc("project_context", { threadId: "t" }), {
+    ok: true,
+    usage: { used: 90, window: 1000, compactAt: 900, estimated: true, parts: [{ label: "Messages", tokens: 80 }, { label: "Tools", tokens: 10 }] },
+  });
+  await harness.dispose();
+  const none = hostWith({});
+  await plugin(none.bb);
+  assert.deepEqual(await none.harness.callRpc("project_context", { threadId: "t" }), { ok: true, usage: null });
+  await none.harness.dispose();
+});

@@ -16,9 +16,9 @@ import {
   UrlLink,
   type PluginSidebarThread,
 } from "@get-bb/plugin-sdk/app";
-import { ChevronRight, FolderGit2, GitCommitHorizontal, GitPullRequest, ListTree, GitBranch, Square } from "lucide-react";
+import { ChevronRight, FolderGit2, Gauge, GitCommitHorizontal, GitPullRequest, ListTree, GitBranch, Square } from "lucide-react";
 import type { rpcContract } from "../../server";
-import type { ChangeRow, ChangesResult, CommitsResult, EnvironmentsResult, GitTarget, PatchResult, PullRequestResult, PullRequestView } from "../../server/project";
+import type { ChangeRow, ChangesResult, CommitsResult, ContextResult, EnvironmentsResult, GitTarget, PatchResult, PullRequestResult, PullRequestView } from "../../server/project";
 import { FenceContext, type Loaded } from "../data";
 import { useRead } from "../live";
 import { Button, EmptyState, ErrorState, fmt, Skeleton, Stale, useStreaming } from "./kit";
@@ -606,13 +606,49 @@ const Environments = defineComponent({
   },
 });
 
+// ContextUsage
+
+const CONTEXT_MS = 10_000;
+const tokens = (n: number) => fmt(n, { compact: true });
+
+const ContextUsage = defineComponent({
+  name: "ContextUsage",
+  description: "How full this thread's context window is, live: tokens used, where it compacts, the largest parts. No arguments.",
+  props: z.object({}),
+  component: () => {
+    const loaded = useLive<ContextResult>("context", (rpc, threadId) => rpc.call("project_context", { threadId }), CONTEXT_MS);
+    return (
+      <Block icon={<Gauge {...ICON} />} title="Context" meta={loaded.state === "ready" && loaded.value.usage?.estimated ? "estimated" : ""} label="Context">
+        <Region loaded={loaded} failed="The context could not be read">
+          {({ usage }) => {
+            if (!usage || usage.window <= 0) return <EmptyState title="No usage yet" hint="The agent reports it after its first answer." />;
+            const { used, window, compactAt, parts } = usage;
+            const words = `${tokens(used)} of ${tokens(window)} tokens, ${Math.round((used / window) * 100)}%`;
+            return (
+              <div className="bbui-project-context">
+                <p>{words}</p>
+                <div className="bbui-numbers-track" role="progressbar" aria-label="Context used" aria-valuemin={0} aria-valuemax={window} aria-valuenow={Math.min(used, window)} aria-valuetext={words}>
+                  <span className="bbui-numbers-bar" style={{ width: `${Math.min(1, used / window) * 100}%` }} />
+                  {compactAt !== null && compactAt < window ? <span className="bbui-numbers-mile" style={{ left: `${(compactAt / window) * 100}%` }} data-tip={`Compacts at ${tokens(compactAt)}`} /> : null}
+                </div>
+                {parts.length > 0 ? <p className="bbui-label">{parts.map((part) => `${part.label} ${tokens(part.tokens)}`).join(" · ")}</p> : null}
+              </div>
+            );
+          }}
+        </Region>
+      </Block>
+    );
+  },
+});
+
 export const projectGroup: ExtraGroup = {
   name: "BB project",
   notes: [
     "These read this thread's live state from BB when shown: pass no data, only the arguments listed. They follow changes while on screen. Prefer them to listing files, commits or statuses by hand.",
   ],
-  components: [Changes, Commits, PullRequest, Threads, Environments],
+  components: [Changes, Commits, PullRequest, Threads, Environments, ContextUsage],
   examples: {
+    ContextUsage: 'root = Stack([intro, usage])\nintro = TextContent("This is how full my context is:")\nusage = ContextUsage()',
     Changes: 'root = Stack([intro, changes])\nintro = TextContent("Here is everything this branch changes in the parser so far.")\nchanges = Changes(null, ["src/parser", "*.md"])',
     Commits: 'root = Stack([intro, commits])\nintro = TextContent("The last ten commits on this branch:")\ncommits = Commits(10)',
     PullRequest: 'root = Stack([intro, pr])\nintro = TextContent("The pull request is up; its checks are below.")\npr = PullRequest()',

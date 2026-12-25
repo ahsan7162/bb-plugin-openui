@@ -74,7 +74,7 @@ const additionalRules = [
   "Check a block with the check_openui tool; see examples with openui_examples.",
   ...(index.length > 0
     ? [
-        `More components, by group. Before using any, call openui_components with their names for signatures, notes and examples (several per call). Put the plugin's own components (Numbers and charts onward) in a Stack; Card accepts Stack. ${index.join("; ")}.`,
+        `More components, by group. Before using any, get their docs from openui_components (several per call). Put the plugin's own components (Numbers and charts onward) in a Stack; Card accepts Stack. ${index.join("; ")}.`,
       ]
     : []),
 ];

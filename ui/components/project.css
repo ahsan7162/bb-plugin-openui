@@ -166,3 +166,6 @@
 @media (prefers-reduced-motion: reduce) {
   .bbui-project-row, .bbui-project-chevron, .bbui-project-link { transition: none; }
 }
+
+.bbui-project-context { --bbui-numbers-fill: var(--bbui-accent); display: grid; gap: var(--bbui-s2); }
+.bbui-project-context p { margin: 0; }
