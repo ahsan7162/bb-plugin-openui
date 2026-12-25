@@ -39,6 +39,10 @@
 .bbui-receipts button:active { transform: translateY(1px); }
 .bbui-receipts button:focus-visible { outline: 2px solid var(--bbui-ring, var(--ring)); outline-offset: 1px; }
 
+/* A block with a password field (app.tsx). */
+.bbui-exposed { display: flex; gap: 8px; margin: 12px 0 0; font: 500 13px/1.4 var(--font-sans); color: var(--bbui-warning-text, var(--foreground)); }
+.bbui-exposed svg { flex: none; margin-top: 2px; }
+
 /* The end of a form the agent waits on (app.tsx AskForm). bb's panel scrolls, so nothing here does. */
 .bbui-ask-end { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px 2px 2px; font: 500 13px/1.4 var(--font-sans); }
 .bbui-ask-end > span { flex: 1; min-width: 0; color: var(--destructive); }

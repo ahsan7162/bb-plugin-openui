@@ -15,8 +15,8 @@ import {
   type PluginPendingInteractionProps,
 } from "@get-bb/plugin-sdk/app";
 import { BuiltinActionType, Renderer, type ActionEvent, type ElementNode } from "@openuidev/react-lang";
-import { CircleCheck, PencilLine } from "lucide-react";
-import { answerLines, asksPassword, collectForms, qa, questionOf, toModelMessage } from "./ui/answers";
+import { CircleCheck, PencilLine, ShieldAlert } from "lucide-react";
+import { answerLines, asksPassword, collectForms, hasPasswordInput, qa, questionOf, toModelMessage } from "./ui/answers";
 import { ErrorState } from "./ui/components/kit";
 import { takeClicked } from "./ui/components/stock";
 import { DiagramView } from "./ui/Diagram";
@@ -111,6 +111,7 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
   const theme = useBbTheme(dark);
   const { look, setLook } = useLook(dark);
   const [failed, setFailed] = useState(false);
+  const [password, setPassword] = useState(false);
   const root = useRef<ElementNode | null>(null);
   // The program's $variables, which a form's event leaves out: its bound fields are answered from here.
   const declared = useRef<Record<string, unknown>>({});
@@ -191,9 +192,16 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
           onParseResult={(result) => {
             root.current = result?.root ?? null;
             declared.current = { ...result?.stateDeclarations, ...kept.initialState };
+            setPassword(hasPasswordInput(root.current));
             setFailed(result === null || result.root === null);
           }}
         />
+        {password ? (
+          <p className="bbui-exposed" role="note">
+            <ShieldAlert size={14} strokeWidth={1.75} aria-hidden={true} />
+            The agent can read what you type in the password field. Don't put a real key or password there: ask it to use bb's secret form.
+          </p>
+        ) : null}
         <Receipts answers={answers} waiting={forms ? "Your answer" : "In your message"} onUndo={(question) => outbox.undo(block, question)} />
       </LookFence>
     </FenceContext.Provider>

@@ -18,6 +18,13 @@ test("reports undefined names", () => {
   assert.match(checkProgram("root = Stack([missing])"), /Undefined names: missing/);
 });
 
+test("a password field is reported with bb's own way to ask; a choice about passwords is not", () => {
+  const form = (input: string) => `root = Stack([f])\nf = Form("k", Buttons([Button("Save")]), [FormControl("Sign in", ${input})])`;
+  assert.match(checkProgram(form('Input("key", "sk-", "password")')), /bb secret request/);
+  assert.match(checkProgram('root = Stack([d])\nd = Define("key", Input("key", "", "password"))'), /bb secret request/);
+  assert.equal(checkProgram(form('RadioGroup("how", [RadioItem("Password", "x", "password")])')), "");
+});
+
 test("Diagram is accepted inside containers; dropped components are unknown", () => {
   const diagram = 'd = Diagram("flowchart LR\\n  A --> B")';
   assert.equal(checkProgram(`root = Stack([card])\ncard = Card([d])\n${diagram}`), "");

@@ -110,7 +110,11 @@ export function questionOf(event: Pick<ActionEvent, "formName" | "humanFriendlyM
   return group ?? `button:${event.humanFriendlyMessage}`;
 }
 
-/** Whether a program asks for a password. Any mention counts: better to keep too little. */
+/** Whether a program has a password field: what is typed there goes to the agent like any answer. */
+export const hasPasswordInput = (node: unknown): boolean =>
+  (isElement(node) && node.typeName === "Input" && node.props.type === "password") || children(node).some(hasPasswordInput);
+
+/** Whether a program mentions a password. Any mention counts: better to keep too little. */
 export const asksPassword = (root: ElementNode | null) => (JSON.stringify(root) ?? "").includes('"password"');
 
 /**

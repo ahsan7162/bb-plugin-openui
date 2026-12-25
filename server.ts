@@ -8,6 +8,7 @@ import { createParser } from "@openuidev/lang-core";
 import { z } from "zod";
 import { DOCS, EXAMPLES, PROMPT, ROOT, SCHEMA } from "./generated/openui";
 import { cssProblems } from "./ui/css";
+import { hasPasswordInput } from "./ui/answers";
 import { ASK_FORM, ASK_TIMEOUT_MS, answerText, label, outcome } from "./ui/ask";
 import { DEFINE_NAME, MAX_DEFINE_CHARS, callArgs, definedNames } from "./ui/define";
 import { createDefines } from "./server/defines";
@@ -60,6 +61,11 @@ export function checkProgram(spec: string): string {
   }
   if (result.meta.unresolved.length > 0) problems.push(`Undefined names: ${result.meta.unresolved.join(", ")}`);
   if (result.meta.orphaned.length > 0) problems.push(`Not reachable from root (won't render): ${result.meta.orphaned.join(", ")}`);
+  if (hasPasswordInput(result.root)) {
+    problems.push(
+      'Password Input: what the user types would land in the chat, where you can read it. Ask for keys and passwords with `bb secret request NAME --purpose "..." --describe NAME "..." --write-env <file>` instead: bb shows its own form and writes the file, and you never see the value.',
+    );
+  }
   if (spec.length > MAX_DEFINE_CHARS && definedNames(spec).length > 0) {
     problems.push(`Define won't save: the block is ${spec.length} characters, over the ${MAX_DEFINE_CHARS}-character limit for a defining block`);
   }

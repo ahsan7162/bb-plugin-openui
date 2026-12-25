@@ -52,6 +52,11 @@ const stockRules = (openuiPromptOptions.additionalRules ?? []).filter((rule) => 
   }
   return true;
 });
+// Every answer goes to the agent, a password too (server.ts checkProgram says so again).
+movedNotes.set("Input", [
+  ...(movedNotes.get("Input") ?? []),
+  "- Don't use type password: the answer goes into the chat. Ask for keys and passwords with `bb secret request` (it writes them to a file you don't read).",
+]);
 
 const preamble = [
   "You can add live UI to your replies with OpenUI Lang, a declarative UI language this chat renders.",
