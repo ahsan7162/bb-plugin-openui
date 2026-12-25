@@ -70,6 +70,8 @@ Everything below is the plugin's own rendering, on bb's dark theme.
 
 On top of OpenUI's standard library (cards, tables, charts, forms, tabs and more), this plugin adds the components below. Agents fetch their signatures with the `openui_components` tool when they need them, so the always-on prompt stays small. Plan, Decision, Choice, Quiz, FollowUps, TimeZones, Checklist, TierList and Redline put the user's answer in the message box, and the block shows what is waiting there and what was sent; Focus, Insight, NetworkGraph and WordCloud ask about what the user clicks.
 
+When an agent can't go on without an answer, its `ask_openui` tool opens a block as a form above the message box, with Send and Skip. The agent waits and gets the answer as soon as the form is sent; the draft in the message box stays as it was.
+
 Every finished block also has two buttons on hover: **Open wide** shows it over the chat at up to 1400px (Escape closes it, inputs keep their values) and **Copy as image** puts a PNG on the clipboard, or saves it when the clipboard refuses. Blocks the user watched stream in play a short entrance once (bars grow, lines trace, figures count up); blocks from history and reduced motion show the final state.
 
 ### Numbers and charts

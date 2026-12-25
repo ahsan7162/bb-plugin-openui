@@ -1,13 +1,14 @@
 // bb-plugin-openui backend. Teaches agents OpenUI Lang (the prompt generated
 // from ui/library.ts by scripts/generate.ts) so their replies can carry
-// ```openui-lang blocks, which app.tsx renders. Adds three optional tools:
-// check_openui (parse a block), openui_examples and
-// openui_components (docs for components the prompt only names).
+// ```openui-lang blocks, which app.tsx renders. Adds four optional tools:
+// check_openui (parse a block), openui_examples, openui_components (docs for
+// components the prompt only names) and ask_openui (a block the agent waits on).
 import { defineRpcContract, type BbPluginApi } from "@get-bb/plugin-sdk";
 import { createParser } from "@openuidev/lang-core";
 import { z } from "zod";
 import { DOCS, EXAMPLES, PROMPT, ROOT, SCHEMA } from "./generated/openui";
 import { cssProblems } from "./ui/css";
+import { ASK_FORM, ASK_TIMEOUT_MS, answerText, label, outcome } from "./ui/ask";
 import { DEFINE_NAME, MAX_DEFINE_CHARS, callArgs, definedNames } from "./ui/define";
 import { createDefines } from "./server/defines";
 import { MAX_MEDIA_BYTES, MAX_TEXT_BYTES, readThreadFile } from "./server/files";
@@ -95,6 +96,15 @@ export default (bb: BbPluginApi) => {
   const defines = createDefines(bb.storage.kv);
   bb.events.on("thread.deleted", ({ thread }) => void defines.forget(thread.id).catch(() => {}));
 
+  const problemsOf = async (spec: string, threadId: string): Promise<string> => {
+    const problems = [checkProgram(spec)];
+    if (spec.includes("Use(")) {
+      const missing = missingUses(spec, await defines.names(threadId).catch(() => []));
+      if (missing.length > 0) problems.push(`No Define in this thread for Use: ${missing.join(", ")}`);
+    }
+    return problems.filter(Boolean).join("\n");
+  };
+
   bb.agents.registerTool({
     name: "openui_components",
     description:
@@ -118,13 +128,37 @@ export default (bb: BbPluginApi) => {
     }),
     presentation: { label: { pending: "Checking OpenUI", completed: "Checked OpenUI" }, suppress: true },
     async execute({ spec }, context) {
-      const problems = [checkProgram(spec)];
-      if (spec.includes("Use(")) {
-        const missing = missingUses(spec, await defines.names(context.threadId).catch(() => []));
-        if (missing.length > 0) problems.push(`No Define in this thread for Use: ${missing.join(", ")}`);
-      }
-      const text = problems.filter(Boolean).join("\n");
+      const text = await problemsOf(spec, context.threadId);
       return { content: [{ type: "text", text: text || "OK: the block parses and renders." }], isError: text !== "" };
+    },
+  });
+
+  bb.agents.registerTool({
+    name: "ask_openui",
+    description:
+      "Shows the user an OpenUI Lang block as a form and gives you their answer. Use it when you can't go on without the answer; otherwise ask in your reply. Ask with Choice, Buttons or a Form; Send and Skip are added.",
+    parameters: z.object({
+      title: z.string().trim().min(1).max(200).describe("The question in a few words"),
+      spec: z.string().min(1).max(MAX_SPEC_CHARS).describe("The block's content, without the ``` fence lines"),
+    }),
+    presentation: { label: { pending: "Asking you", completed: "Asked you" }, suppress: true },
+    async execute({ title, spec }, context) {
+      const problems = await problemsOf(spec, context.threadId);
+      if (problems) return { content: [{ type: "text", text: `Not shown to the user. Fix the block and ask again:\n${problems}` }], isError: true };
+      const result = await bb.ui.requestInput(
+        {
+          threadId: context.threadId,
+          rendererId: ASK_FORM,
+          title: label(title),
+          payload: { spec },
+          timeoutMs: ASK_TIMEOUT_MS,
+          presentation: { label: { pending: label(`Waiting for you: ${title}`), completed: label(`Answered: ${title}`) } },
+          describeSubmission: (value) => ({ detail: (answerText(value) ?? "").slice(0, 2000) }),
+        },
+        { signal: context.signal },
+      );
+      const { text, isError } = outcome(result);
+      return { content: [{ type: "text", text }], isError };
     },
   });
 
@@ -162,6 +196,6 @@ export default (bb: BbPluginApi) => {
       (context.thread.parentThreadId === null &&
         (context.origin.pluginId === null || context.origin.pluginId === "side-chat"));
     if (!forPerson) return { tools: [], skills: [] };
-    return { tools: ["check_openui", "openui_examples", "openui_components"], skills: [], instructions: PROMPT };
+    return { tools: ["ask_openui", "check_openui", "openui_examples", "openui_components"], skills: [], instructions: PROMPT };
   });
 };

@@ -4,7 +4,7 @@
 import "@openuidev/react-ui/layered/styles/index.css";
 import "./app.css";
 import "./ui/components/styles.css";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import {
   definePluginApp,
   experimental_saveFile,
@@ -12,17 +12,20 @@ import {
   useComposers,
   useSdk,
   type ExperimentalCodeFenceRendererProps,
+  type PluginPendingInteractionProps,
 } from "@get-bb/plugin-sdk/app";
 import { BuiltinActionType, Renderer, type ActionEvent, type ElementNode } from "@openuidev/react-lang";
 import { CircleCheck, PencilLine } from "lucide-react";
-import { asksPassword, qa, questionOf, toModelMessage } from "./ui/answers";
+import { answerLines, asksPassword, collectForms, qa, questionOf, toModelMessage } from "./ui/answers";
+import { ErrorState } from "./ui/components/kit";
 import { takeClicked } from "./ui/components/stock";
 import { DiagramView } from "./ui/Diagram";
 import { FenceContext } from "./ui/data";
+import { ASK_FORM } from "./ui/ask";
 import { useProgramState } from "./ui/keep";
 import { LookFence, useLook } from "./ui/LookFence";
 import { buildLibrary } from "./ui/library";
-import { outboxFor, shown, type Answer } from "./ui/outbox";
+import { outboxFor, ownOutbox, shown, type Answer, type Outbox } from "./ui/outbox";
 import { useBbTheme } from "./ui/theme";
 
 const LANGUAGES = ["openui-lang", "openui"] as const;
@@ -50,13 +53,13 @@ function useDarkMode(): boolean {
  * The block's answers under it: what waits in the message box, with Undo, and what was sent. One line for every kind of
  * card, OpenUI's own buttons and forms included.
  */
-function Receipts({ answers, onUndo }: { answers: readonly Answer[]; onUndo: (question: string) => void }) {
+function Receipts({ answers, waiting, onUndo }: { answers: readonly Answer[]; waiting: string; onUndo: (question: string) => void }) {
   return (
     <div className="bbui-receipts" role="status" aria-label="Your answers" data-bbui-toolbar="">
       {answers.map((a) => (
         <div key={a.question} data-sent={a.sent || undefined}>
           {a.sent ? <CircleCheck size={14} strokeWidth={1.75} aria-hidden={true} /> : <PencilLine size={14} strokeWidth={1.75} aria-hidden={true} />}
-          <span className="bbui-receipts-state">{a.sent ? "Sent" : "In your message"}</span>
+          <span className="bbui-receipts-state">{a.sent ? "Sent" : waiting}</span>
           <span className="bbui-receipts-text" title={shown(a)}>{shown(a).replace(/\s*\n\s*/g, " · ")}</span>
           {a.sent ? null : (
             <button type="button" aria-label={`Undo: take "${shown(a).split("\n")[0]}" out of your message`} onClick={() => onUndo(a.question)}>
@@ -84,7 +87,24 @@ function DraftWatcher() {
   return null;
 }
 
-function OpenUiFence({ code, language, status, message, index, Original }: ExperimentalCodeFenceRendererProps) {
+type ProgramProps = {
+  code: string;
+  streaming: boolean;
+  threadId: string;
+  messageId: string;
+  /** The block's name: its answers and what was typed in it are found by it again. */
+  block: string;
+  /** Where its answers wait. */
+  outbox: Outbox;
+  motionKey: string;
+  /** Shown instead of a program that has no root. */
+  broken: ReactNode;
+  /** Set by a form the agent waits on, whose Send reads the forms in it too: their answers so far, submitted or not. */
+  forms?: RefObject<(() => string) | null>;
+};
+
+/** A program with everything around it: its look, its answers and what the user did in it. */
+function Program({ code, streaming, threadId, messageId, block, outbox, motionKey, broken, forms }: ProgramProps) {
   const sdk = useSdk();
   const navigate = useBbNavigate();
   const dark = useDarkMode();
@@ -100,12 +120,18 @@ function OpenUiFence({ code, language, status, message, index, Original }: Exper
   latest.current = code;
   const source = useCallback(() => latest.current, []);
 
-  // The language is in it because index counts each language's blocks on its own.
-  const block = `${message.id}#${language}#${index}`;
-  const stateKey = `state:${message.threadId}:${block}`;
-  const outbox = outboxFor(message.threadId);
+  const stateKey = `state:${threadId}:${block}`;
   const answers = useSyncExternalStore(outbox.subscribe, () => outbox.of(block));
-  const kept = useProgramState(stateKey, root, status === "streaming");
+  const kept = useProgramState(stateKey, root, streaming);
+
+  if (forms) {
+    // shortcut: a form inside a Use counts only once submitted with its own button; read nested programs too if agents ask that way.
+    forms.current = () => {
+      const all = collectForms(root.current);
+      for (const { form } of outbox.of(block)) if (form) all.delete(form.name);
+      return answerLines(all, { ...declared.current, ...vars.current }).join("\n");
+    };
+  }
 
   const onAction = useCallback(
     (event: ActionEvent, from?: { path: string; root: ElementNode | null }) => {
@@ -114,8 +140,8 @@ function OpenUiFence({ code, language, status, message, index, Original }: Exper
         const program = from ? from.root : root.current;
         const own = typeof event.params?.question === "string"; // a card names itself, path included (kit.tsx useAsk)
         const question = (own || !from ? "" : from.path) + questionOf(event, clicked?.group);
-        const forms = outbox.of(block).flatMap((a) => (a.form ? [a.form.name] : []));
-        const words = toModelMessage(from ? event : { ...event, formState: { ...declared.current, ...vars.current, ...event.formState } }, program, forms).trim();
+        const answered = forms && !from ? [...collectForms(program).keys()] : outbox.of(block).flatMap((a) => (a.form ? [a.form.name] : []));
+        const words = toModelMessage(from ? event : { ...event, formState: { ...declared.current, ...vars.current, ...event.formState } }, program, answered).trim();
         if (!words) return;
         const text = event.formName === undefined && !own ? qa(clicked?.about ?? "", words) : words;
         const secret = asksPassword(program);
@@ -124,12 +150,12 @@ function OpenUiFence({ code, language, status, message, index, Original }: Exper
         const form = event.formName !== undefined && !from ? { name: event.formName, label: event.humanFriendlyMessage, context: event.params?.context } : undefined;
         if (outbox.put({ block, question, text, form, secret })) return;
         // No message box for this thread on screen: send it at once.
-        void sdk.threads.send({ threadId: message.threadId, mode: "queue-if-active", input: [{ type: "text", text, mentions: [] }] });
+        void sdk.threads.send({ threadId, mode: "queue-if-active", input: [{ type: "text", text, mentions: [] }] });
       } else if (event.type === BuiltinActionType.OpenUrl && typeof event.params?.url === "string") {
         navigate.openUrl(event.params.url);
       }
     },
-    [sdk, navigate, message.threadId, outbox, block],
+    [sdk, navigate, threadId, outbox, block, forms],
   );
   const onStateUpdate = useCallback(
     (state: Record<string, unknown>) => {
@@ -147,19 +173,18 @@ function OpenUiFence({ code, language, status, message, index, Original }: Exper
     [kept.onStateUpdate, outbox, block],
   );
   const fence = useMemo(
-    () => ({ threadId: message.threadId, messageId: message.id, setLook, source, library, onAction, answers, stateKey }),
-    [message.threadId, message.id, setLook, source, onAction, answers, stateKey],
+    () => ({ threadId, messageId, setLook, source, library, onAction, answers, stateKey }),
+    [threadId, messageId, setLook, source, onAction, answers, stateKey],
   );
 
-  // A program with no renderable root (bad output, or an interrupted reply) shows as code.
-  if (failed && status !== "streaming") return <Original />;
+  if (failed && !streaming) return broken;
   return (
     <FenceContext.Provider value={fence}>
-      <LookFence look={look} dark={dark} theme={theme} motionKey={`${message.id}#${index}`} streaming={status === "streaming"} onSave={save}>
+      <LookFence look={look} dark={dark} theme={theme} motionKey={motionKey} streaming={streaming} onSave={save}>
         <Renderer
           response={code}
           library={library}
-          isStreaming={status === "streaming"}
+          isStreaming={streaming}
           onAction={onAction}
           initialState={kept.initialState}
           onStateUpdate={onStateUpdate}
@@ -169,13 +194,73 @@ function OpenUiFence({ code, language, status, message, index, Original }: Exper
             setFailed(result === null || result.root === null);
           }}
         />
-        <Receipts answers={answers} onUndo={(question) => outbox.undo(block, question)} />
+        <Receipts answers={answers} waiting={forms ? "Your answer" : "In your message"} onUndo={(question) => outbox.undo(block, question)} />
       </LookFence>
     </FenceContext.Provider>
+  );
+}
+
+function OpenUiFence({ code, language, status, message, index, Original }: ExperimentalCodeFenceRendererProps) {
+  return (
+    <Program
+      code={code}
+      streaming={status === "streaming"}
+      threadId={message.threadId}
+      messageId={message.id}
+      // The language is in it because index counts each language's blocks on its own.
+      block={`${message.id}#${language}#${index}`}
+      outbox={outboxFor(message.threadId)}
+      motionKey={`${message.id}#${index}`}
+      // A program with no renderable root (bad output, or an interrupted reply) shows as code.
+      broken={<Original />}
+    />
+  );
+}
+
+/** What ask_openui opens above the message box: the agent waits until the user sends or skips it. */
+function AskForm({ interaction, submit, cancel }: PluginPendingInteractionProps) {
+  const spec = (interaction.payload as { spec?: unknown } | null)?.spec;
+  const [box] = useState(() => ownOutbox(`asked:${interaction.id}`));
+  const forms = useRef<(() => string) | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const end = (finish: () => Promise<void>) => {
+    setBusy(true);
+    setProblem("");
+    finish().catch(() => {
+      setBusy(false);
+      setProblem("That did not reach bb. Your answers are still here: try again.");
+    });
+  };
+  const send = () => {
+    const text = [box.text(), forms.current?.() ?? ""].filter((part) => part.trim()).join("\n\n");
+    if (!text) return setProblem("Answer something first, or skip the question.");
+    end(() => submit({ text }));
+  };
+  return (
+    <section className="bbui-ask" aria-label={interaction.title}>
+      <Program
+        code={typeof spec === "string" ? spec : ""}
+        streaming={false}
+        threadId={interaction.threadId}
+        messageId={interaction.id}
+        block={interaction.id}
+        outbox={box.outbox}
+        motionKey={interaction.id}
+        broken={<ErrorState title="This question could not be shown" detail="Skip it, and the agent will know it got no answer." />}
+        forms={forms}
+      />
+      <div className="bbui-ask-end">
+        <span role="alert">{problem}</span>
+        <button type="button" disabled={busy} onClick={() => end(cancel)}>Skip</button>
+        <button type="button" disabled={busy} data-variant="primary" onClick={send}>Send</button>
+      </div>
+    </section>
   );
 }
 
 export default definePluginApp((app) => {
   app.slots.experimental_codeFenceRenderer({ id: "openui", languages: LANGUAGES, component: OpenUiFence });
   app.slots.experimental_appOverlay({ id: "draft-watcher", component: DraftWatcher });
+  app.slots.pendingInteraction({ id: ASK_FORM, component: AskForm });
 });

@@ -39,6 +39,16 @@
 .bbui-receipts button:active { transform: translateY(1px); }
 .bbui-receipts button:focus-visible { outline: 2px solid var(--bbui-ring, var(--ring)); outline-offset: 1px; }
 
+/* The end of a form the agent waits on (app.tsx AskForm). bb's panel scrolls, so nothing here does. */
+.bbui-ask-end { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px 2px 2px; font: 500 13px/1.4 var(--font-sans); }
+.bbui-ask-end > span { flex: 1; min-width: 0; color: var(--destructive); }
+.bbui-ask-end button { min-height: 32px; padding: 4px 14px; border: 1px solid var(--border); border-radius: 8px; background: none; color: var(--foreground); font: inherit; cursor: pointer; }
+.bbui-ask-end button[data-variant="primary"] { border-color: transparent; background: var(--primary); color: var(--primary-foreground); }
+.bbui-ask-end button:disabled { opacity: .5; cursor: default; }
+@media (hover: hover) { .bbui-ask-end button:not([data-variant]):not(:disabled):hover { background: var(--muted); } }
+.bbui-ask-end button:active:not(:disabled) { transform: translateY(1px); }
+.bbui-ask-end button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
 /* A reply with a Look (ui/look.ts): its frame, density and mode. The look's colours arrive as BB's own variables on
    the block, so everything above and every component inside follows them. */
 .openui-fence[data-mode="dark"] { color-scheme: dark; }

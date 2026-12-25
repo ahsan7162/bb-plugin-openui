@@ -189,3 +189,31 @@ export function outboxFor(threadId: string): Outbox {
   if (!outbox) outboxes.set(threadId, (outbox = createOutbox(`answers:${threadId}`)));
   return outbox;
 }
+
+/**
+ * An outbox whose message holds nothing but its answers: a form the agent waits on collects them itself, and leaves the
+ * thread's message box and what the user wrote there alone.
+ */
+export function ownOutbox(key: string): { outbox: Outbox; text: () => string } {
+  const outbox = createOutbox(key);
+  const kept = load(`${key}:text`);
+  let draft: Draft = { text: typeof kept === "string" ? kept : "", mentions: [] };
+  const composer = {
+    key,
+    isSubmitting: false,
+    get draft() {
+      return draft;
+    },
+    get isEmpty() {
+      return draft.text === "";
+    },
+    replace(next: (current: Draft) => Draft) {
+      draft = next(draft);
+      save(`${key}:text`, draft.text);
+    },
+    onSubmitted: () => () => {},
+  } as unknown as Composer;
+  outbox.attach(composer);
+  outbox.observe(composer);
+  return { outbox, text: () => draft.text };
+}
