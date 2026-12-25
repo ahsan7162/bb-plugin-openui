@@ -74,7 +74,13 @@ When an agent can't go on without an answer, its `ask_openui` tool opens a block
 
 Answers go to the agent, so don't type a key or password into a block. `ask_openui` refuses a password field, `check_openui` reports it, and a block that still shows one carries a warning. For secrets there is `bb secret request`, bb's own form that writes the value to a file the agent does not read.
 
-Every finished block also has two buttons on hover: **Open wide** shows it over the chat at up to 1400px (Escape closes it, inputs keep their values) and **Copy as image** puts a PNG on the clipboard, or saves it when the clipboard refuses. Blocks the user watched stream in play a short entrance once (bars grow, lines trace, figures count up); blocks from history and reduced motion show the final state.
+**Pinned cards.** The pin button keeps a card in the row above the message box, up to five per thread. It is the same card: answers and what you type show in both places. An agent can pin a card kept in a file with `bb openui pin <file>`, which suits the status of a long job.
+
+**What the agent can read.** `bb openui read` tells the agent what you have filled in, picked and answered on the cards on screen, sent or not. It asks the open bb windows when it runs and stores nothing; you see a note each time, and a card with a password field is left out. It can't fill anything in.
+
+**The Cards page** in the sidebar lists the cards of every thread opened since the page was added, so you can find an old one.
+
+Every finished block also has these buttons on hover: **Pin**, **Open wide** shows it over the chat at up to 1400px (Escape closes it, inputs keep their values) and **Copy as image** puts a PNG on the clipboard, or saves it when the clipboard refuses. Blocks the user watched stream in play a short entrance once (bars grow, lines trace, figures count up); blocks from history and reduced motion show the final state.
 
 ### Numbers and charts
 
@@ -163,6 +169,8 @@ Every finished block also has two buttons on hover: **Open wide** shows it over 
 | StackTrace | An error and its stack (JS/TS, Python, Java/Kotlin, Go, Rust, Ruby): trace is the printed text or a file path. |
 | Transcript | Transcripts compared word by word: the first track is the reference; each other track gets its word error rate and its substitutions, deletions and insertions marked. |
 | LiveFile | A card whose program is in a file: the agent edits the file and the same card changes in place, keeping what you typed. For a status, a plan, or a card kept in git. |
+| Alert | Tells you when a number passes a limit, through bb's own notifications. Works in the file of a pinned LiveFile card, checked every 15 seconds. |
+| Feed | A live card that another bb plugin offers. |
 
 ### Reports
 
@@ -186,6 +194,7 @@ Every finished block also has two buttons on hover: **Open wide** shows it over 
 | PullRequest | This thread's branch's GitHub pull request, live: title and link, state, checks, review and merge state. |
 | Threads | Live status of BB threads: title, status, opens the thread, and Stop (with a second click to confirm) on a working one. |
 | Environments | This project's environments (checkouts and worktrees): branch, its live threads, uncommitted and ahead counts, pull request. |
+| ContextUsage | How full the thread's context window is, live: tokens used, where it compacts, the largest parts. |
 
 ### Maps, media and sandbox
 
@@ -294,6 +303,10 @@ Or install it directly:
 ```sh
 bb plugin install git:github.com/ahsan7162/bb-plugin-openui@main
 ```
+
+## Offer a card from your plugin
+
+Register an RPC method named `openui.feed.v1`, discoverable, with input `{ threadId, name }` and output `{ program }`: a whole openui-lang program. `Feed("your-plugin-id", "name")` draws it and asks again every 10 seconds while it is on screen. The method must change nothing; it is the only one a card can call.
 
 ## Develop
 

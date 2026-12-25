@@ -14,6 +14,7 @@ import { ASK_FORM, ASK_TIMEOUT_MS, answerText, label, outcome } from "./ui/ask";
 import { DEFINE_NAME, MAX_DEFINE_CHARS, MAX_USE_DEPTH, callArgs, definedNames } from "./ui/define";
 import { MAX_TITLE, titleOf } from "./ui/title";
 import { ALERT_EVERY_MS, alertKey, alertsIn, checkAlerts } from "./server/alerts";
+import { createCards } from "./server/cards";
 import { createCli } from "./server/cli";
 import { createDefines } from "./server/defines";
 import { readFeed } from "./server/feeds";
@@ -63,6 +64,15 @@ export const rpcContract = defineRpcContract({
   cards_read: {
     input: z.object({ id: z.string().max(64), cards: z.array(z.object({ title: z.string().max(200), text: z.string().max(5000) })).max(50) }),
     output: z.object({ ok: z.literal(true) }),
+  },
+  // The Cards page (server/cards.ts).
+  card_seen: {
+    input: z.object({ threadId: z.string().min(1).max(64), block: z.string().min(1).max(256), program: z.string().min(1).max(MAX_SPEC_CHARS) }),
+    output: z.object({ ok: z.literal(true) }),
+  },
+  cards_list: {
+    input: z.object({}),
+    output: z.array(z.object({ threadId: z.string(), block: z.string(), title: z.string(), at: z.number(), pinned: z.boolean() })),
   },
   // LiveFile: a program kept in a file, held back while it is cut off or half edited.
   read_program: {
@@ -160,8 +170,12 @@ function wholeProgram(from: string, program: string, sha256: string) {
 export default (bb: BbPluginApi) => {
   const defines = createDefines(bb.storage.kv);
   const pins = createPins(bb.storage.kv, (threadId) => bb.realtime.publish("pins", { threadId }));
+  const cards = createCards(bb.storage);
   const reads = createReads((request) => bb.realtime.publish("read_cards", request));
-  bb.events.on("thread.deleted", ({ thread }) => void Promise.allSettled([defines.forget(thread.id), pins.forget(thread.id), bb.storage.kv.delete(alertKey(thread.id))]));
+  bb.events.on("thread.deleted", ({ thread }) => {
+    cards.forget(thread.id);
+    void Promise.allSettled([defines.forget(thread.id), pins.forget(thread.id), bb.storage.kv.delete(alertKey(thread.id))]);
+  });
 
   const readProgram = async (threadId: string, path: string, known?: string) => {
     const file = await readThreadFile(bb, threadId, path, MAX_SPEC_CHARS * 4, known);
@@ -332,6 +346,14 @@ export default (bb: BbPluginApi) => {
     pin_remove: async ({ threadId, block }) => {
       await pins.remove(threadId, block);
       return { ok: true as const };
+    },
+    card_seen: async ({ threadId, block, program }) => {
+      if (!unfinished(program)) cards.seen(threadId, block, await titleFor(program, threadId));
+      return { ok: true as const };
+    },
+    cards_list: async () => {
+      const pinned = new Set([...(await pins.all())].flatMap(([threadId, own]) => own.map((pin) => `${threadId} ${pin.block}`)));
+      return cards.list().map((card) => ({ ...card, pinned: pinned.has(`${card.threadId} ${card.block}`) }));
     },
     cards_read: async ({ id, cards }) => {
       reads.answer(id, cards);

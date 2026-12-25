@@ -33,6 +33,7 @@ import { LookFence, useLook } from "./ui/LookFence";
 import { buildLibrary } from "./ui/library";
 import { outboxFor, ownOutbox, shown, type Answer, type Outbox } from "./ui/outbox";
 import { readCards } from "./ui/reading";
+import { CardsPage } from "./ui/CardsPage";
 import { setPins, usePins } from "./ui/pins";
 import { useBbTheme } from "./ui/theme";
 
@@ -107,6 +108,9 @@ function Overlay() {
   return null;
 }
 
+/** Blocks already listed on the Cards page by this window. */
+const listed = new Set<string>();
+
 type ProgramProps = {
   code: string;
   streaming: boolean;
@@ -152,6 +156,12 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
 
   const rpc = useRpc<typeof rpcContract>();
   const pins = usePins(threadId);
+  useEffect(() => {
+    const name = `${threadId} ${block}`;
+    if (!pinnable || streaming || !code || listed.has(name)) return;
+    listed.add(name);
+    rpc.call("card_seen", { threadId, block, program: code }).catch(() => listed.delete(name));
+  }, [pinnable, streaming, code, threadId, block, rpc]);
   const pinned = pins?.some((pin) => pin.block === block) ?? false;
   const pin = pinnable && pins ? {
     on: pinned,
@@ -373,6 +383,7 @@ function PinDetails({ threadId, isExpanded }: ExperimentalThreadContextSegmentPr
 export default definePluginApp((app) => {
   app.slots.experimental_codeFenceRenderer({ id: "openui", languages: LANGUAGES, component: OpenUiFence });
   app.slots.experimental_appOverlay({ id: "draft-watcher", component: Overlay });
+  app.slots.navPanel({ id: "cards", title: "Cards", icon: "AppWindow", path: "cards", component: CardsPage });
   app.slots.experimental_threadContextSegment({ id: "pins", title: "Pinned cards", group: "3_pins", useVisible: useHasPins, summary: PinSummary, details: PinDetails });
   app.slots.pendingInteraction({ id: ASK_FORM, component: Ask });
 });

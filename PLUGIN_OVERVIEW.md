@@ -9,13 +9,14 @@ Agents put OpenUI Lang blocks in their replies wherever a picture beats a paragr
 - **Decisions you can click**: weighted comparisons that re-rank live, options to pick from, and plans you approve before work starts. Your answer goes into your message box, together with any others, and you send it when ready.
 - **Questions the agent waits on**: when it can't go on without your answer, the agent opens a form above the message box. Send it and the agent carries on at once, or skip it.
 - **Cards that update in place**: a plan or the status of a long job lives in a file, and the card changes as the agent edits it. A changed plan asks for your approval again.
+- **Pinned cards**: keep up to five cards above the message box, such as the status of a long job. One in a file can alert you when a number passes a limit. A Cards page lists the ones you have seen.
 - **Planning and reports**: roadmaps, kanban boards, timelines, estimates, milestones, test runs failures first, findings, coverage, CI pipelines, benchmarks and waterfalls.
 - **Code and BB project**: diffs, file snippets that open at the line, logs, stack traces, and the thread's changed files, commits and pull request. These follow changes while they are on screen.
 - **Tools and learning**: what-if calculators, quizzes, flashcards, checklists, time zones, tracked-changes edits, a regex tester, a cron explainer, maps and sandboxed HTML apps.
 - **Looks**: seven presets or your own accent, colours and fonts, with five bundled display faces loaded only when named.
 - **Build your own**: when nothing fits, the agent draws a component from boxes, text and shapes with CSS scoped to the block, and can reuse it later in the thread.
 
-Every finished block can be opened wide or copied as an image. Blocks you watched stream in play a short entrance once; blocks from history show their final state. Agents fetch a component's details only when they need it, so the always-on prompt stays small.
+Every finished block can be pinned, opened wide or copied as an image. Blocks you watched stream in play a short entrance once; blocks from history show their final state. Agents fetch a component's details only when they need it, so the always-on prompt stays small.
 
 The full component list and screenshots are in the [README](https://github.com/ahsan7162/bb-plugin-openui#readme).
 
@@ -26,6 +27,8 @@ The full component list and screenshots are in the [README](https://github.com/a
 - No OpenUI Gateway and no API key. Gateway's error correction is not used, so a block with no renderable root shows as code.
 - Web lookups, on by default: Map sends place names to Photon and loads OpenStreetMap tiles, and Map and ImageSearch query Wikipedia and Wikimedia Commons. These services see your IP address and the request. Turn off the Web lookups setting and nothing is fetched.
 - Blocks load the image URLs the agent writes, and source components load site icons from Google's favicon service. These see your IP address and the domains shown.
-- A click writes the answer into your message box; nothing goes to the agent until you send it. Where the thread has no message box on screen, the click sends it.
+- A click writes the answer into your message box; nothing is sent until you send it. The agent can still look: `bb openui read` gives it what is filled in on the cards on screen, except a card with a password field, and you see a note when it does. Where the thread has no message box on screen, the click sends it.
 - What you type, tick and answer in a block is kept in this browser, for the last 300 blocks, and does not follow you to another device. A block with a password field keeps nothing and hides its answer under the block, but the answer still goes into your message, where bb and the agent see it: do not type secrets there. Such a block carries a warning, and agents are told to ask for keys with `bb secret request`, bb's own form that writes them to a file the agent does not read. EditableTable edits are kept once you press Save.
+- Pinned cards, and the names of cards you have seen, are kept in bb until their thread is deleted.
+- An Alert is sent by bb's push-notifications plugin: to open bb windows with permission, and to phones you registered there, through its relay.
 - Running it together with genui gives agents two UI languages and both prompts. Turn one off.

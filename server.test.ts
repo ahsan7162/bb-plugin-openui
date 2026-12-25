@@ -214,3 +214,21 @@ test("context usage passes on totals, never what is in them", async () => {
   assert.deepEqual(await none.harness.callRpc("project_context", { threadId: "t" }), { ok: true, usage: null });
   await none.harness.dispose();
 });
+
+test("the Cards page lists each card once, marks pinned ones and forgets a deleted thread", async () => {
+  const { bb, harness } = hostWith({ files: { "a.openui": 'root = Stack([h])\nh = CardHeader("Inside")' } });
+  await plugin(bb);
+  const see = (threadId: string, block: string, program: string) => harness.callRpc("card_seen", { threadId, block, program });
+  const card = 'root = Stack([h])\nh = CardHeader("Plan")';
+  await see("t1", "a", card);
+  await see("t1", "a", card);
+  await see("t2", "b", 'root = Stack([c])\nc = LiveFile("a.openui")');
+  await see("t2", "broken", "root = Stack([a");
+  await harness.callRpc("pin_add", { threadId: "t1", block: "a", program: card, messageId: "m" });
+  const list = async () => ((await harness.callRpc("cards_list", {})) as { title: string; pinned: boolean }[]).map(({ title, pinned }) => [title, pinned]);
+  assert.deepEqual(await list(), [["Inside", false], ["Plan", true]]);
+  await harness.emitThreadEvent("thread.deleted", { thread: { id: "t1" } } as never);
+  assert.deepEqual(await list(), [["Inside", false]]);
+  assert.deepEqual(await harness.callRpc("pins_list", { threadId: "t1" }), []);
+  await harness.dispose();
+});

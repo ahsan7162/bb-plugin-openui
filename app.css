@@ -35,6 +35,18 @@
 .bbui-pins-toggle:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
 .bbui-pins { max-height: min(46vh, 480px); overflow: auto; overscroll-behavior: contain; padding: 4px 10px 10px; }
 
+/* The Cards page (ui/CardsPage.tsx). */
+.bbui-cards { display: grid; align-content: start; gap: 20px; max-width: 760px; margin: 0 auto; padding: 24px 20px 40px; }
+.bbui-cards input { width: 100%; box-sizing: border-box; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--foreground); font: 400 14px/1.4 var(--font-sans); }
+.bbui-cards :is(input, button):focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.bbui-cards-thread { padding: 0; border: 0; background: none; color: var(--foreground); font: 560 14px/1.4 var(--font-sans); text-align: start; cursor: pointer; }
+.bbui-cards-thread:hover { text-decoration: underline; }
+.bbui-cards ul { margin: 6px 0 0; padding: 0; list-style: none; }
+.bbui-cards li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--border); font: 400 13px/1.45 var(--font-sans); color: var(--foreground); }
+.bbui-cards li svg { flex: none; }
+.bbui-cards li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bbui-cards time { flex: none; color: var(--muted-foreground); font-size: 12px; }
+
 /* The block's answers: waiting in the message box, or sent (app.tsx Receipts). Always there, so screen readers hear one arrive. */
 .bbui-receipts { display: grid; gap: 6px; margin: 0; padding: 0; font: 500 13px/1.4 var(--font-sans); color: var(--muted-foreground); }
 .bbui-receipts:not(:empty) { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
