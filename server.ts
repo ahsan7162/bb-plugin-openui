@@ -12,6 +12,7 @@ import { cssProblems } from "./ui/css";
 import { hasPasswordInput } from "./ui/answers";
 import { ASK_FORM, ASK_TIMEOUT_MS, answerText, label, outcome } from "./ui/ask";
 import { DEFINE_NAME, MAX_DEFINE_CHARS, MAX_USE_DEPTH, callArgs, definedNames } from "./ui/define";
+import { FILE_TOOL, columnProblems, queriesOf, readData } from "./ui/rows";
 import { MAX_TITLE, titleOf } from "./ui/title";
 import { ALERT_EVERY_MS, alertKey, alertsIn, checkAlerts, type Alert } from "./server/alerts";
 import { createCards } from "./server/cards";
@@ -125,6 +126,10 @@ export function checkProgram(spec: string): string {
   }
   if (result.meta.unresolved.length > 0) problems.push(`Undefined names: ${result.meta.unresolved.join(", ")}`);
   if (result.meta.orphaned.length > 0) problems.push(`Not reachable from root (won't render): ${result.meta.orphaned.join(", ")}`);
+  if (result.mutationStatements.length > 0) problems.push("Mutation does nothing here: a card can't change files. Ask for the change with a Button.");
+  for (const query of queriesOf(result)) {
+    if (query.tool !== FILE_TOOL) problems.push(`${query.id}: the only Query is Query("${FILE_TOOL}", {path: "sales.csv"})`);
+  }
   if (hasPasswordInput(result.root)) {
     problems.push(
       'Password Input: what the user types would land in the chat, where you can read it. Ask for keys and passwords with `bb secret request NAME --purpose "..." --describe NAME "..." --write-env <file>` instead: bb shows its own form and writes the file, and you never see the value.',
@@ -194,6 +199,20 @@ export default (bb: BbPluginApi) => {
       const file = await readProgram(threadId, path);
       const problem = file.ok === true ? await problemsOf(file.program, threadId, [...inside, path]) : file.ok === false ? file.error : "";
       if (problem) problems.push(`In LiveFile("${path}"): ${problem}`);
+    }
+    if (spec.includes("Query(")) {
+      const result = parse(spec);
+      for (const query of queriesOf(result)) {
+        if (query.tool !== FILE_TOOL || !query.path) continue; // a path from a $variable is known only once drawn
+        const file = await readThreadFile(bb, threadId, query.path, MAX_TEXT_BYTES);
+        if (file.ok === "same") continue;
+        try {
+          if (!file.ok) throw new Error(file.error);
+          problems.push(...columnProblems(result, query, readData(query.path, file.encoding === "utf8" ? file.content : atob(file.content))));
+        } catch (cause) {
+          problems.push(`${query.id}: ${query.path} can't be read: ${cause instanceof Error ? cause.message : String(cause)}`);
+        }
+      }
     }
     if (spec.includes("Use(")) {
       const missing = missingUses(spec, await defines.names(threadId).catch(() => []));

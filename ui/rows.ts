@@ -1,0 +1,181 @@
+// What Query("file", {path}) gives a program: a CSV or JSON file as rows a chart or table takes columns from
+// (sales.rows.month). Shared by the browser (ui/ProgramView.tsx) and check_openui (server.ts), so both see the same names.
+import type { ParseResult } from "@openuidev/lang-core";
+
+/** The only tool a Query can name. */
+export const FILE_TOOL = "file";
+export const MAX_ROWS = 10_000;
+
+export type Row = Record<string, unknown>;
+export type FileData = { rows: Row[] } & Record<string, unknown>;
+
+/** A column's name as a program can write it after a dot: "Order date" is Order_date. A list already has a length. */
+export function columnNames(header: readonly string[]): string[] {
+  const taken = new Set<string>();
+  return header.map((raw, i) => {
+    const word = raw.trim().replace(/[^\p{L}\p{N}_]+/gu, "_").replace(/^_+|_+$/g, "") || `column_${i + 1}`;
+    const name = /^\p{N}/u.test(word) || word === "length" || word === "__proto__" ? `_${word}` : word;
+    let free = name;
+    for (let n = 2; taken.has(free); n++) free = `${name}_${n}`;
+    taken.add(free);
+    return free;
+  });
+}
+
+/** Cells of a delimited text: quotes, "" inside them, and line breaks inside them included. */
+export function cellsOf(text: string, delimiter: string): string[][] {
+  const lines: string[][] = [];
+  let line: string[] = [];
+  let cell = "";
+  let quoted = false;
+  let closed = false; // the cell was quoted: a space around it is no part of it
+  const endCell = () => {
+    line.push(cell);
+    cell = "";
+    closed = false;
+  };
+  const endLine = () => {
+    endCell();
+    if (line.length > 1 || line[0]!.trim() !== "") lines.push(line);
+    line = [];
+  };
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    if (quoted) {
+      if (c !== '"') cell += c;
+      else if (text[i + 1] === '"') cell += text[++i];
+      else (quoted = false), (closed = true);
+    } else if (c === '"' && cell.trim() === "" && !closed) (quoted = true), (cell = "");
+    else if (c === delimiter) endCell();
+    else if (c === "\n") endLine();
+    else if (c === "\r") {
+      if (text[i + 1] !== "\n") endLine();
+    } else if (!closed || c.trim() !== "") cell += c;
+  }
+  if (quoted) throw new Error("a quote is never closed");
+  if (cell !== "" || line.length > 0) endLine();
+  return lines;
+}
+
+/** The delimiter that splits the first line into most cells. */
+function delimiterOf(path: string, text: string): string {
+  if (/\.tsv$/i.test(path)) return "\t";
+  const first = text.slice(0, 20_000).replace(/"(?:[^"]|"")*"/g, "").split(/\r\n|\r|\n/).find((line) => line.trim() !== "") ?? "";
+  return [",", ";", "\t", "|"].reduce((best, d) => (first.split(d).length > first.split(best).length ? d : best));
+}
+
+const PLAIN = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i;
+const GROUPED = /^[-+]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/;
+const COMMA = /^[-+]?(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d+)?$/; // 1.234,56 in a file split by semicolons
+/** An id, not an amount: 007, or more digits than a number keeps. */
+const isId = (cell: string) => /^[-+]?0\d/.test(cell) || cell.replace(/\D/g, "").length > 15;
+
+/** A column's cells as numbers when every one is a number, else as they are; an empty cell is null either way. */
+function typed(cells: string[], semicolons: boolean): (string | number | null)[] {
+  const filled = cells.map((c) => c.trim()).filter((c) => c !== "");
+  const comma = semicolons && filled.some((c) => c.includes(",")) && filled.every((c) => COMMA.test(c));
+  const number = filled.length > 0 && !filled.some(isId) && (comma || filled.every((c) => PLAIN.test(c) || GROUPED.test(c)));
+  return cells.map((c) => {
+    if (c.trim() === "") return null;
+    return number ? Number(comma ? c.trim().replace(/\./g, "").replace(",", ".") : c.trim().replace(/,/g, "")) : c;
+  });
+}
+
+const tooMany = (count: number) => new Error(`it has ${count.toLocaleString("en-US")} rows, over the limit of ${MAX_ROWS.toLocaleString("en-US")}: summarise it into a smaller file first`);
+
+function fromCsv(path: string, text: string): FileData {
+  const delimiter = delimiterOf(path, text);
+  const [header, ...lines] = cellsOf(text, delimiter);
+  if (!header) throw new Error("it is empty");
+  if (lines.length > MAX_ROWS) throw tooMany(lines.length);
+  const wide = lines.findIndex((line) => line.slice(header.length).some((cell) => cell.trim() !== ""));
+  if (wide >= 0) throw new Error(`row ${wide + 1} has ${lines[wide]!.length} cells and the header ${header.length}: quote the cells that hold a "${delimiter}"`);
+  const columns = header.map((_, c) => typed(lines.map((line) => line[c] ?? ""), delimiter === ";"));
+  const names = columnNames(header);
+  return { rows: lines.map((_, r) => Object.fromEntries(names.map((name, c) => [name, columns[c]![r]]))) };
+}
+
+const isObject = (value: unknown): value is Row => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Lists of objects get writable column names; everything else stays as it is. */
+function tidy(value: unknown): unknown {
+  if (isObject(value)) return Object.fromEntries(Object.entries(value).map(([key, v]) => [key, tidy(v)]));
+  if (!Array.isArray(value)) return value;
+  if (value.length > MAX_ROWS) throw tooMany(value.length);
+  const keys = [...new Set(value.flatMap((item) => (isObject(item) ? Object.keys(item) : [])))];
+  const names = new Map(columnNames(keys).map((name, i) => [keys[i]!, name]));
+  return value.map((item) => (isObject(item) ? Object.fromEntries(Object.entries(item).map(([key, v]) => [names.get(key)!, tidy(v)])) : tidy(item)));
+}
+
+function fromJson(path: string, text: string): FileData {
+  const lined = /\.(jsonl|ndjson)$/i.test(path);
+  const value = tidy(lined ? text.split(/\r?\n/).filter((line) => line.trim() !== "").map((line) => JSON.parse(line) as unknown) : JSON.parse(text));
+  if (isObject(value)) return { rows: [], ...value } as FileData;
+  if (!Array.isArray(value)) throw new Error("it holds a single value, not rows");
+  return { rows: value.map((item) => (isObject(item) ? item : { value: item })) };
+}
+
+export const DATA_FILE = /\.(csv|tsv|json|jsonl|ndjson)$/i;
+
+/** A data file's text as rows. Throws what is wrong with it, to follow "sales.csv can't be read: ". */
+export function readData(path: string, text: string): FileData {
+  if (!DATA_FILE.test(path)) throw new Error("only .csv, .tsv, .json and .jsonl files hold rows");
+  const clean = text.replace(/^\uFEFF/, "");
+  return /\.[ct]sv$/i.test(path) ? fromCsv(path, clean) : fromJson(path, clean);
+}
+
+/** The columns of a list of rows. */
+export const columnsOf = (rows: readonly unknown[]) => [...new Set(rows.flatMap((row) => (isObject(row) ? Object.keys(row) : [])))];
+
+export type FileQuery = { id: string; tool: string | null; path: string | null; from: string };
+type Ast = { k?: string; v?: unknown; entries?: [string, Ast][] } | null;
+const text = (ast: Ast | undefined) => (ast?.k === "Str" ? String(ast.v) : null);
+
+/** The files a program reads; a tool or path that only a $variable knows is null. `from`: where the agent says the data came from. */
+export function queriesOf(result: Pick<ParseResult, "queryStatements">): FileQuery[] {
+  return result.queryStatements.map((q) => {
+    const args = new Map((q.argsAST as Ast)?.entries ?? []);
+    return { id: q.statementId, tool: text(q.toolAST as Ast), path: text(args.get("path")), from: text(args.get("from")) ?? "" };
+  });
+}
+
+type Read = { query: string; path: string[]; inSeries: boolean };
+
+/** Every x.rows.month a program reads from its Queries. */
+function readsOf(node: unknown, found: Read[] = [], inSeries = false): Read[] {
+  if (Array.isArray(node)) for (const item of node) readsOf(item, found, inSeries);
+  else if (isObject(node)) {
+    const path: string[] = [];
+    let at: Row = node;
+    while (at.k === "Member" && isObject(at.obj)) {
+      path.unshift(String(at.field));
+      at = at.obj;
+    }
+    if (path.length > 0 && at.k === "RuntimeRef") found.push({ query: String(at.n), path, inSeries });
+    else for (const [key, value] of Object.entries(node)) readsOf(value, found, inSeries || (node.typeName === "Series" && key === "props"));
+  }
+  return found;
+}
+
+/** What a program gets wrong about the file one of its Queries reads: names it does not have, and text drawn as numbers. */
+export function columnProblems(result: ParseResult, query: FileQuery, data: FileData): string[] {
+  const problems = new Set<string>();
+  for (const { query: id, path, inSeries } of readsOf(result.root)) {
+    if (id !== query.id) continue;
+    let at: unknown = data;
+    for (const field of path) {
+      const list = Array.isArray(at);
+      const names = Array.isArray(at) ? columnsOf(at) : isObject(at) ? Object.keys(at) : [];
+      if (Array.isArray(at) && (field === "length" || at.length === 0)) break; // no rows, no names to check
+      if (!names.includes(field)) {
+        const has = list ? names : names.filter((name) => name !== "rows" || data.rows.length > 0);
+        problems.add(`${query.path} has no ${field} in ${[id, ...path.slice(0, path.indexOf(field))].join(".")}. It has: ${has.join(", ") || "nothing"}`);
+        break;
+      }
+      at = Array.isArray(at) ? at.map((item) => (isObject(item) ? (item[field] ?? null) : null)) : (at as Row)[field];
+    }
+    const word = inSeries && Array.isArray(at) ? at.find((value) => typeof value === "string") : undefined;
+    if (word !== undefined && path.length > 1) problems.add(`${[id, ...path].join(".")} is text (${JSON.stringify(String(word).slice(0, 40))}), so a chart can't draw it: write plain numbers in the file`);
+  }
+  return [...problems];
+}

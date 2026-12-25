@@ -172,6 +172,19 @@ Every finished block also has these buttons on hover: **Pin**, **Open wide** sho
 | Alert | Tells you when a number passes a limit, through bb's own notifications. Works in the file of a pinned LiveFile card, checked every 15 seconds. |
 | Feed | A live card that another bb plugin offers. |
 
+### Data from a file
+
+Any chart, table or figure can read its values from a CSV, TSV, JSON or JSON Lines file in the thread's workspace, its storage or `/tmp`, so the agent does not retype numbers:
+
+```
+root = Stack([total, chart])
+sales = Query("file", {path: "$BB_THREAD_STORAGE/sales.csv"})
+total = TextContent("$" + @Sum(sales.rows.revenue), "large-heavy")
+chart = LineChart(sales.rows.month, [Series("Revenue", sales.rows.revenue)])
+```
+
+A file that can't be read is said on the card. One over 10,000 rows is refused, never cut, so a total is never half a total. The agent's block check reads the file too and lists its columns when a name is wrong.
+
 ### Reports
 
 | Component | What it does |

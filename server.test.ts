@@ -85,6 +85,8 @@ test("a block's check reads the files it shows as cards", async () => {
     "ok.openui": 'root = Stack([a])\na = TextContent("hi")',
     "key.openui": 'root = Stack([a])\na = Input("key", "", "password")',
     "loop.openui": 'root = Stack([a])\na = LiveFile("loop.openui")',
+    "sales.csv": "month,total\nJan,3",
+    "chart.openui": 'root = Stack([c])\nc = LineChart(s.rows.month, [Series("Total", s.rows.totl)])\ns = Query("file", {path: "sales.csv"})',
   };
   const { bb, harness } = createFakePluginHost({
     sdk: {
@@ -104,6 +106,12 @@ test("a block's check reads the files it shows as cards", async () => {
   assert.match(await check("key.openui"), /bb secret request/);
   assert.match(await check("loop.openui"), /inside itself/);
   assert.match(await check("none.openui"), /file not found/);
+  assert.match(await check("chart.openui"), /sales.csv has no totl in s.rows. It has: month, total/);
+  const query = async (call: string) => JSON.stringify(await harness.callAgentTool("check_openui", { spec: `root = Stack([c])\nc = TextContent("" + @Sum(s.rows.total))\ns = ${call}` }));
+  assert.match(await query('Query("file", {path: "sales.csv"})'), /OK: the block/);
+  assert.match(await query('Query("file", {path: "gone.csv"})'), /s: gone.csv can't be read: file not found/);
+  assert.match(await query('Query("sql", {})'), /the only Query is/);
+  assert.match(await query('Mutation("file", {path: "sales.csv"})'), /Mutation does nothing here/);
   assert.deepEqual(await harness.callRpc("read_program", { threadId: "t", path: "ok.openui", known: "sha-/work/ok.openui" }), { ok: "same" });
 
   // The same files, pinned by the agent.

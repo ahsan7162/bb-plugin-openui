@@ -3,11 +3,11 @@
 // a highlighted bar or series, a target line, notes on points, the change coloured by goodWhen, and click to ask.
 // Over OpenUI's PieChart or Table, Focus highlights a slice or row and asks about the one clicked (PickView).
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement, type RefObject } from "react";
-import { defineComponent, isReactiveAssign, reactive, useStateField, type StateField } from "@openuidev/react-lang";
+import { defineComponent, isReactiveAssign, reactive, useIsQueryLoading, useStateField, type StateField } from "@openuidev/react-lang";
 import { AreaChartCondensed, BarChartCondensed, LineChartCondensed } from "@openuidev/react-ui";
 import { z } from "zod/v4";
 import { useScopeId } from "../../data";
-import { Button, Skeleton, cx, fmt, useDrawIn, useAsk, useStreaming } from "../kit";
+import { Button, EmptyState, Skeleton, cx, fmt, useDrawIn, useAsk, useStreaming } from "../kit";
 import { readGeometry, sameGeometry, type Geometry } from "./geometry";
 
 export const CHART_KINDS = ["BarChart", "LineChart", "AreaChart"] as const;
@@ -53,6 +53,7 @@ const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : n
 
 // Bars stagger 30ms each after a 420ms grow (app.css); past this many the entrance would run over 700ms, so they appear at once.
 const MAX_STAGGERED = 9;
+const MAX_POINTS = 1000; // each is its own SVG shape; a file can hold 10,000
 const IMPL = { BarChart: BarChartCondensed, LineChart: LineChartCondensed, AreaChart: AreaChartCondensed } as const;
 // The skeleton holds the chart's place (measured on OpenUI 1.x): 296px plot and its 24px legend, or a given height
 // (the legend fits inside) plus 10px; an x caption adds a 15px row and a y caption 22px.
@@ -65,7 +66,9 @@ const skeletonHeight = (chart: ChartProps) => {
 export function ChartView({ kind, chart, onClick }: { kind: ChartKind; chart: ChartProps; onClick?: (row: Row, index: number) => void }) {
   const draw = useDrawIn();
   const data = useMemo(() => chartData(chart.labels, chart.series), [chart.labels, chart.series]);
-  if (chart.labels == null || chart.series == null || data.length === 0) return null;
+  const loading = useIsQueryLoading();
+  if (chart.labels == null || chart.series == null || data.length === 0) return loading ? <Skeleton height={skeletonHeight(chart)} /> : null;
+  if (data.length > MAX_POINTS) return <EmptyState title={`${data.length.toLocaleString("en-US")} points are too many for a chart`} hint={`Summarise them to ${MAX_POINTS.toLocaleString("en-US")} or fewer, by day or by group.`} />;
   if (draw.hold) return <Skeleton height={skeletonHeight(chart)} />;
   const Impl = IMPL[kind] as unknown as (props: Record<string, unknown>) => ReactElement;
   return (

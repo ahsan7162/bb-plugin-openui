@@ -19,7 +19,7 @@ import {
   type PluginPendingInteractionProps,
 } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
-import { BuiltinActionType, Renderer, type ActionEvent, type ElementNode } from "@openuidev/react-lang";
+import { BuiltinActionType, type ActionEvent, type ElementNode } from "@openuidev/react-lang";
 import { ChevronDown, CircleCheck, PencilLine, Pin } from "lucide-react";
 import { answerLines, asksPassword, collectForms, hasPasswordInput, missingAnswers, qa, questionOf, toModelMessage } from "./ui/answers";
 import { ErrorState, PasswordNote } from "./ui/components/kit";
@@ -35,6 +35,7 @@ import { outboxFor, ownOutbox, shown, type Answer, type Outbox } from "./ui/outb
 import { readCards } from "./ui/reading";
 import { CardsPage } from "./ui/CardsPage";
 import { setPins, usePins } from "./ui/pins";
+import { ProgramView } from "./ui/ProgramView";
 import { useBbTheme } from "./ui/theme";
 
 const LANGUAGES = ["openui-lang", "openui"] as const;
@@ -240,7 +241,7 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
     <FenceContext.Provider value={fence}>
       <LookFence look={look} dark={dark} theme={theme} motionKey={motionKey} streaming={streaming} onSave={save} pin={pin}>
         <div ref={body} style={SCOPE_ROOT}>
-        <Renderer
+        <ProgramView
           key={turn}
           response={code}
           library={library}

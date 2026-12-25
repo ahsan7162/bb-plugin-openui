@@ -70,8 +70,8 @@ const preamble = [
 const additionalRules = [
   ...stockRules,
   "@ToAssistant(text) drafts text in the user's message box.",
-  "No Query() or Mutation(): write values into the program.",
-  "Check a block with the check_openui tool; see examples with openui_examples.",
+  'No Mutation(). Write values in, or Query a CSV or JSON file (docs: "Query").',
+  "Check a block with check_openui; examples: openui_examples.",
   ...(index.length > 0
     ? [
         `More components, by group. Before using any, get their docs from openui_components (several per call). Put the plugin's own components (Numbers and charts onward) in a Stack; Card accepts Stack. ${index.join("; ")}.`,
@@ -113,6 +113,25 @@ for (const group of builtinGroups) {
     docs[name] = { group: group.name, signature, notes: [...(group.notes ?? []), ...(movedNotes.get(name) ?? [])], example: null };
   }
 }
+
+// Not a component: OpenUI's own Query, with the one tool this plugin gives it (ui/rows.ts).
+docs.Query = {
+  group: "Data from a file",
+  signature: 'Query("file", {path: string, from?: string}, defaults?: any, refreshSeconds?: number)',
+  notes: [
+    "- Reads a .csv, .tsv, .json or .jsonl file of this thread (its workspace, $BB_THREAD_STORAGE/... or /tmp) when the card is drawn, so you don't retype numbers. The card shows the file as it is then: keep one that must last in $BB_THREAD_STORAGE.",
+    '- `sales.rows` is the list of rows and `sales.rows.month` one column, for any labels, values or Col data. A name with spaces or signs is written with _: "Order date" is `sales.rows.Order_date`. A JSON object is read as it is: `report.summary.total`.',
+    '- Built-ins: @Sum(sales.rows.total), @Avg, @Min, @Max, @Count(sales.rows), @First, @Last, @Round(n, decimals), @Filter(sales.rows, "status", "==", "late").total, @Sort(sales.rows, "total", "desc").region. An empty cell is null and counts as 0 in them.',
+    "- There is no grouping: to chart a raw file by month or team, write a small summary file with a command first. At most 10,000 rows, and 1,000 points in a chart.",
+    '- from: where the file came from, in a few words or as the command or SQL that made it; it shows under the card. refreshSeconds, e.g. Query("file", {path: "run.csv"}, null, 5), reads again while the card is on screen, for a file that is still being written.',
+    "- check_openui reads the file too, and lists its columns when a name is wrong.",
+  ],
+  example: `root = Stack([total, chart, rows])
+sales = Query("file", {path: "$BB_THREAD_STORAGE/sales.csv", from: "SELECT month, sum(total) AS revenue FROM orders GROUP BY month"})
+total = TextContent("$" + @Sum(sales.rows.revenue), "large-heavy")
+chart = LineChart(sales.rows.month, [Series("Revenue", sales.rows.revenue)])
+rows = Table([Col("Month", sales.rows.month), Col("Revenue", sales.rows.revenue, "number")])`,
+};
 
 const schema = full.toJSONSchema();
 const parser = createParser(schema as never, full.root!);

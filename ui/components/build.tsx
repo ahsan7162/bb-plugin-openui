@@ -3,7 +3,7 @@
 // block). Define saves a built component for later replies in the thread; Use draws it again with new data
 // (ui/define.ts, stored by server.ts). Box is ported from bb-plugin-dashboards' ui/components/elements.tsx.
 import { useContext, useEffect, useInsertionEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
-import { action, defineComponent, isReactiveAssign, reactive, Renderer, useStateField, useTriggerAction, type ElementNode, type StateField } from "@openuidev/react-lang";
+import { action, defineComponent, isReactiveAssign, reactive, useStateField, useTriggerAction, type ElementNode, type StateField } from "@openuidev/react-lang";
 import { useRpc } from "@get-bb/plugin-sdk/app";
 import { z } from "zod/v4";
 import type { rpcContract } from "../../server";
@@ -11,6 +11,7 @@ import { scopedCss } from "../css";
 import { hasPasswordInput } from "../answers";
 import { DEFINE_NAME, MAX_DEFINE_CHARS, MAX_USE_DEPTH, programFor } from "../define";
 import { useProgramState } from "../keep";
+import { ProgramView } from "../ProgramView";
 import { FenceContext, SCOPE_ROOT, ScopeContext, useScopeId, type Loaded } from "../data";
 import { EmptyState, PasswordNote, Skeleton, cx, fmt, useCardId, useStreaming } from "./kit";
 import type { ExtraGroup } from "./types";
@@ -213,7 +214,7 @@ export function Nested({ program, path, keep = path }: { program: string; path: 
     <div className="bbui-build-use" data-bbui-box={id}>
       <div data-bbui-css={id} style={SCOPE_ROOT}>
         <ScopeContext.Provider value={inner}>
-          <Renderer
+          <ProgramView
             response={program}
             library={fence.library}
             onAction={(event) => fence.onAction?.(event, { path, root: root.current })}
