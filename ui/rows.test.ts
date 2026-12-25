@@ -34,6 +34,10 @@ test("a column is numbers only when all of it is, and ids stay text", () => {
   ]);
 });
 
+test("a long decimal is an amount", () => {
+  assert.deepEqual(rows("a.csv", "x\n0.30000000000000004\n12.333333333333334"), [{ x: 0.30000000000000004 }, { x: 12.333333333333334 }]);
+});
+
 test("tabs and semicolons split too, with decimal commas after a semicolon", () => {
   assert.deepEqual(rows("a.tsv", "a\tb\n1,5\tx"), [{ a: "1,5", b: "x" }]);
   assert.deepEqual(rows("a.csv", "a;b\n1.234,5;x\n2;y"), [{ a: 1234.5, b: "x" }, { a: 2, b: "y" }]);
@@ -64,9 +68,24 @@ k = TextContent("" + @Count(s.rows) + s.rows.length + s.total)`;
   const [query] = queriesOf(result);
   assert.deepEqual(query, { id: "s", tool: "file", path: "s.csv", from: "make report" });
   assert.deepEqual(columnProblems(result, query!, readData("s.csv", "month,price,late\nJan,$3,0")), [
-    's.rows.price is text ("$3"), so a chart can\'t draw it: write plain numbers in the file',
-    "s.csv has no nope in s.rows. It has: month, price, late",
-    "s.csv has no total in s. It has: rows",
+    's.rows.price holds text ("$3"), which a chart, a sum or a > takes as 0: write plain numbers in the file, and leave a cell empty when there is none',
+    's.csv has no "nope" in s.rows. It has: month, price, late',
+    's.csv has no "total" in s. It has: rows',
   ]);
-  assert.deepEqual(columnProblems(result, query!, readData("s.csv", "month,price\n")), ["s.csv has no total in s. It has: nothing"]);
+  assert.deepEqual(columnProblems(result, query!, readData("s.csv", "month,price\n")), ['s.csv has no "total" in s. It has: nothing']);
+});
+
+test("sums, @Filter and @Sort are checked too", () => {
+  const data = readData("s.csv", "Order date,price,mixed,n\n2026-01-02,$3,3,1\n2026-01-03,$4,n/a,2");
+  const problems = (call: string) => {
+    const result = createParser(SCHEMA as never, ROOT).parse(`root = Stack([k])\ns = Query("file", {path: "s.csv"})\nk = TextContent("" + ${call})`);
+    return columnProblems(result, queriesOf(result)[0]!, data).join("\n");
+  };
+  assert.match(problems("@Sum(s.rows.price)"), /price holds text \("\$3"\)/);
+  assert.match(problems("@Round(@Avg(s.rows.mixed), 1)"), /mixed holds text \("n\/a"\)/);
+  assert.match(problems('@Count(@Filter(s.rows, "Order date", "==", "2026-01-02"))'), /no "Order date" in s.rows. It has: Order_date, price/);
+  assert.match(problems('@Count(@Filter(s.rows, "Order_date", ">", "2026-01-02"))'), /Order_date holds text/);
+  assert.match(problems('@Sum(@Filter(s.rows, "n", ">", 1).typo)'), /no "typo" in s.rows/);
+  assert.match(problems('@First(@Sort(s.rows, "typo").n)'), /no "typo" in s.rows/);
+  for (const call of ['@Sum(@Filter(s.rows, "Order_date", "==", "2026-01-02").n)', '@First(@Sort(s.rows, "n", "desc").Order_date)', "@Count(s.rows)", "s.rows.price"]) assert.equal(problems(call), "", call);
 });

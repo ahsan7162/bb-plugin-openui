@@ -14,7 +14,7 @@ import { ASK_FORM, ASK_TIMEOUT_MS, answerText, label, outcome } from "./ui/ask";
 import { DEFINE_NAME, MAX_DEFINE_CHARS, MAX_USE_DEPTH, callArgs, definedNames } from "./ui/define";
 import { FILE_TOOL, columnProblems, queriesOf, readData } from "./ui/rows";
 import { MAX_TITLE, titleOf } from "./ui/title";
-import { ALERT_EVERY_MS, alertKey, alertsIn, checkAlerts, type Alert } from "./server/alerts";
+import { ALERT_EVERY_MS, alertKey, alertsIn, checkAlerts, hasWorkedOutAlert, type Alert } from "./server/alerts";
 import { createCards } from "./server/cards";
 import { createCli } from "./server/cli";
 import { createDefines } from "./server/defines";
@@ -129,6 +129,9 @@ export function checkProgram(spec: string): string {
   if (result.mutationStatements.length > 0) problems.push("Mutation does nothing here: a card can't change files. Ask for the change with a Button.");
   for (const query of queriesOf(result)) {
     if (query.tool !== FILE_TOOL) problems.push(`${query.id}: the only Query is Query("${FILE_TOOL}", {path: "sales.csv"})`);
+  }
+  if (hasWorkedOutAlert(result.root)) {
+    problems.push("Alert needs its value and limit written as numbers: bb follows the file without working anything out, so a value from a Query or a sum would never notify.");
   }
   if (hasPasswordInput(result.root)) {
     problems.push(

@@ -69,8 +69,8 @@ function delimiterOf(path: string, text: string): string {
 const PLAIN = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i;
 const GROUPED = /^[-+]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/;
 const COMMA = /^[-+]?(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d+)?$/; // 1.234,56 in a file split by semicolons
-/** An id, not an amount: 007, or more digits than a number keeps. */
-const isId = (cell: string) => /^[-+]?0\d/.test(cell) || cell.replace(/\D/g, "").length > 15;
+/** An id, not an amount: 007, or a whole number with more digits than a number keeps. */
+const isId = (cell: string) => /^[-+]?(?:0\d|\d{16,}$)/.test(cell);
 
 /** A column's cells as numbers when every one is a number, else as they are; an empty cell is null either way. */
 function typed(cells: string[], semicolons: boolean): (string | number | null)[] {
@@ -147,43 +147,60 @@ export function queriesOf(result: Pick<ParseResult, "queryStatements">): FileQue
   });
 }
 
-type Read = { query: string; path: string[]; inSeries: boolean };
+/** One x.rows.month a program reads. `number`: where it is added up, compared or drawn as an amount, which takes text as 0. */
+type Read = { query: string; path: string[]; number: boolean };
+const NUMBERS = /^(?:Sum|Avg|Min|Max|Round|Abs|Floor|Ceil)$/;
 
-/** Every x.rows.month a program reads from its Queries. */
-function readsOf(node: unknown, found: Read[] = [], inSeries = false): Read[] {
-  if (Array.isArray(node)) for (const item of node) readsOf(item, found, inSeries);
+/** The query and names an expression leads to, through @Filter and @Sort, which keep the columns of the rows they take. */
+function sourceOf(node: unknown): { query: string; path: string[] } | null {
+  if (!isObject(node)) return null;
+  if (node.k === "RuntimeRef") return { query: String(node.n), path: [] };
+  if (node.k === "Member") {
+    const from = sourceOf(node.obj);
+    return from && { query: from.query, path: [...from.path, String(node.field)] };
+  }
+  return node.k === "Comp" && (node.name === "Filter" || node.name === "Sort") ? sourceOf((node.args as unknown[])[0]) : null;
+}
+
+/** Everything a program reads from its Queries, the columns @Filter and @Sort go by included. */
+function readsOf(node: unknown, found: Read[] = [], number = false): Read[] {
+  if (Array.isArray(node)) for (const item of node) readsOf(item, found, number);
   else if (isObject(node)) {
-    const path: string[] = [];
-    let at: Row = node;
-    while (at.k === "Member" && isObject(at.obj)) {
-      path.unshift(String(at.field));
-      at = at.obj;
-    }
-    if (path.length > 0 && at.k === "RuntimeRef") found.push({ query: String(at.n), path, inSeries });
-    else for (const [key, value] of Object.entries(node)) readsOf(value, found, inSeries || (node.typeName === "Series" && key === "props"));
+    const from = node.k === "Member" ? sourceOf(node) : null;
+    if (from) found.push({ ...from, number });
+    if (node.k === "Member") readsOf(node.obj, found);
+    else if (node.k === "Comp") {
+      const args = node.args as Ast[];
+      const rows = node.name === "Filter" || node.name === "Sort" ? sourceOf(args[0]) : null;
+      const field = rows && text(args[1]);
+      if (rows && field) found.push({ query: rows.query, path: [...rows.path, field], number: node.name === "Filter" && /[<>]/.test(text(args[2]) ?? "") });
+      for (const arg of args) readsOf(arg, found, NUMBERS.test(String(node.name)));
+    } else if (node.typeName === "Series") {
+      const { values, ...rest } = node.props as Row;
+      readsOf(values, found, true);
+      readsOf(rest, found);
+    } else for (const value of Object.values(node)) readsOf(value, found, number);
   }
   return found;
 }
 
-/** What a program gets wrong about the file one of its Queries reads: names it does not have, and text drawn as numbers. */
+/** What a program gets wrong about the file one of its Queries reads: names it does not have, and text taken as numbers. */
 export function columnProblems(result: ParseResult, query: FileQuery, data: FileData): string[] {
   const problems = new Set<string>();
-  for (const { query: id, path, inSeries } of readsOf(result.root)) {
+  for (const { query: id, path, number } of readsOf(result.root)) {
     if (id !== query.id) continue;
     let at: unknown = data;
-    for (const field of path) {
-      const list = Array.isArray(at);
-      const names = Array.isArray(at) ? columnsOf(at) : isObject(at) ? Object.keys(at) : [];
+    for (const [i, field] of path.entries()) {
       if (Array.isArray(at) && (field === "length" || at.length === 0)) break; // no rows, no names to check
+      const names = Array.isArray(at) ? columnsOf(at) : isObject(at) ? Object.keys(at).filter((name) => name !== "rows" || i > 0 || data.rows.length > 0 || field === "rows") : [];
       if (!names.includes(field)) {
-        const has = list ? names : names.filter((name) => name !== "rows" || data.rows.length > 0);
-        problems.add(`${query.path} has no ${field} in ${[id, ...path.slice(0, path.indexOf(field))].join(".")}. It has: ${has.join(", ") || "nothing"}`);
+        problems.add(`${query.path} has no "${field}" in ${[id, ...path.slice(0, i)].join(".")}. It has: ${names.join(", ") || "nothing"}`);
         break;
       }
       at = Array.isArray(at) ? at.map((item) => (isObject(item) ? (item[field] ?? null) : null)) : (at as Row)[field];
     }
-    const word = inSeries && Array.isArray(at) ? at.find((value) => typeof value === "string") : undefined;
-    if (word !== undefined && path.length > 1) problems.add(`${[id, ...path].join(".")} is text (${JSON.stringify(String(word).slice(0, 40))}), so a chart can't draw it: write plain numbers in the file`);
+    const word = number && Array.isArray(at) ? at.find((value) => typeof value === "string" && Number.isNaN(Number(value))) : undefined;
+    if (word !== undefined && path.length > 1) problems.add(`${[id, ...path].join(".")} holds text (${JSON.stringify(String(word).slice(0, 40))}), which a chart, a sum or a > takes as 0: write plain numbers in the file, and leave a cell empty when there is none`);
   }
   return [...problems];
 }

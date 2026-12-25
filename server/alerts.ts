@@ -27,6 +27,14 @@ export function alertsIn(root: unknown): Alert[] {
   return found;
 }
 
+/** An Alert whose numbers are worked out when it is drawn: alertsIn passes it over, so it would look right and never notify. */
+export function hasWorkedOutAlert(node: unknown): boolean {
+  if (typeof node !== "object" || node === null) return false;
+  const { typeName, props } = node as { typeName?: unknown; props?: Record<string, unknown> };
+  if (typeName === "Alert" && props) return [props.value, props.limit].some((value) => typeof value === "object" && value !== null);
+  return Object.values(node).some(hasWorkedOutAlert);
+}
+
 type Kv = Pick<PluginKvStorage, "get" | "set" | "delete" | "list">;
 const READ_MS = 10_000;
 export const alertKey = (threadId: string) => `alert:${threadId}`;

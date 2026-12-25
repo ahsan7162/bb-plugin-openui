@@ -458,12 +458,20 @@ function CardTab({ path, source, Original }: PluginFileOpenerProps) {
   );
 }
 
+/** A tab that moves to another file starts afresh. */
+const perFile = (Tab: (props: PluginFileOpenerProps) => ReactNode) => (props: PluginFileOpenerProps) => {
+  const { kind, threadId, environmentId, experimental_hostId: hostId } = props.source;
+  return <Tab key={JSON.stringify([kind, threadId, environmentId, hostId, props.path])} {...props} />;
+};
+const CsvFile = perFile(CsvTab);
+const CardFile = perFile(CardTab);
+
 export default definePluginApp((app) => {
   app.slots.experimental_codeFenceRenderer({ id: "openui", languages: LANGUAGES, component: OpenUiFence });
   app.slots.experimental_appOverlay({ id: "draft-watcher", component: Overlay });
   app.slots.navPanel({ id: "cards", title: "Cards", icon: "AppWindow", path: "cards", component: CardsPage });
   app.slots.experimental_threadContextSegment({ id: "pins", title: "Pinned cards", group: "3_pins", useVisible: useHasPins, summary: PinSummary, details: PinDetails });
-  app.slots.fileOpener({ id: "table", title: "Table to sort and search", extensions: ["csv"], component: CsvTab });
-  app.slots.fileOpener({ id: "card", title: "Card", extensions: ["openui", "xml", "info"], component: CardTab });
+  app.slots.fileOpener({ id: "table", title: "Table to sort and search", extensions: ["csv"], component: CsvFile });
+  app.slots.fileOpener({ id: "card", title: "Card", extensions: ["openui", "xml", "info"], component: CardFile });
   app.slots.pendingInteraction({ id: ASK_FORM, component: Ask });
 });

@@ -106,11 +106,14 @@ test("a block's check reads the files it shows as cards", async () => {
   assert.match(await check("key.openui"), /bb secret request/);
   assert.match(await check("loop.openui"), /inside itself/);
   assert.match(await check("none.openui"), /file not found/);
-  assert.match(await check("chart.openui"), /sales.csv has no totl in s.rows. It has: month, total/);
+  assert.match(await check("chart.openui"), /sales.csv has no .{0,3}totl.{0,3} in s.rows. It has: month, total/);
   const query = async (call: string) => JSON.stringify(await harness.callAgentTool("check_openui", { spec: `root = Stack([c])\nc = TextContent("" + @Sum(s.rows.total))\ns = ${call}` }));
   assert.match(await query('Query("file", {path: "sales.csv"})'), /OK: the block/);
   assert.match(await query('Query("file", {path: "gone.csv"})'), /s: gone.csv can't be read: file not found/);
   assert.match(await query('Query("sql", {})'), /the only Query is/);
+  const alert = async (value: string) => JSON.stringify(await harness.callAgentTool("check_openui", { spec: `root = Stack([a])\ns = Query("file", {path: "sales.csv"})\na = Alert("High", ${value}, "above", 2)` }));
+  assert.match(await alert("@Max(s.rows.total)"), /Alert needs its value and limit written as numbers/);
+  assert.match(await alert("3"), /OK: the block/);
   assert.match(await query('Mutation("file", {path: "sales.csv"})'), /Mutation does nothing here/);
   assert.deepEqual(await harness.callRpc("read_program", { threadId: "t", path: "ok.openui", known: "sha-/work/ok.openui" }), { ok: "same" });
 

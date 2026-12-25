@@ -26,6 +26,8 @@ test("a Use's program keeps the Define and the Styles, swaps the data and drops 
   assert.match(program, /sheet = /); // the Style's string statement is kept: reachable from css
   assert.equal(checkProgram(program), "", program); // JSON is valid openui-lang
   assert.equal(programFor(BLOCK, "other", {}), null);
+  const reads = programFor('root = Stack([d])\nd = Define("kpi", TextContent(t.a + @Sum(s.rows.x)), t)\nt = {a: "1"}\ns = Query("file", {path: "s.csv"})', "kpi", { a: "2" })!;
+  assert.match(reads, /s = Query\("file", \{path: "s.csv"\}\)/); // the file it reads comes along
   assert.match(programFor(BLOCK, "ticket", undefined)!, /trip = \{from: "DXB"/); // no data: the sample stays
 });
 

@@ -49,10 +49,10 @@ export function chartData(labels: unknown, series: unknown): Row[] {
   });
 }
 
-/** Where a series has no number, which OpenUI draws as 0: the label, and the series when there are several. */
+/** Where a series has nothing or words, which OpenUI draws as 0: the label, and the series when there are several. */
 export function missingValues(data: Row[]): string[] {
   const series = seriesOf(data);
-  return data.flatMap((row) => series.filter((name) => row[name] === null || row[name] === undefined).map((name) => (series.length > 1 ? `${row.category} (${name})` : String(row.category))));
+  return data.flatMap((row) => series.filter((name) => String(row[name] ?? "").trim() === "" || Number.isNaN(Number(row[name]))).map((name) => (series.length > 1 ? `${row.category} (${name})` : String(row.category))));
 }
 
 const LOW = "Range low";
@@ -119,7 +119,7 @@ export function ChartView({ kind, chart, onClick }: { kind: ChartKind; chart: Ch
   return (
     <>
       {drawn}
-      <p className="bbui-label bbui-numbers-missing">No value, so drawn as 0: {missing.length > MAX_MISSING ? `${missing.slice(0, MAX_MISSING).join(", ")} and ${missing.length - MAX_MISSING} more` : missing.join(", ")}</p>
+      <p className="bbui-label bbui-numbers-missing">No number, so drawn as 0: {missing.length > MAX_MISSING ? `${missing.slice(0, MAX_MISSING).join(", ")} and ${missing.length - MAX_MISSING} more` : missing.join(", ")}</p>
     </>
   );
 }
@@ -500,21 +500,27 @@ function PickView({ kind, chart, rows, story, selected, id }: { kind: Pickable; 
   const interactive = !!story.ask || bound;
   const picked = typeof field.value === "string" && labels.includes(field.value) ? field.value : null;
   const focus = picked ?? (story.highlight && labels.includes(story.highlight) ? story.highlight : null);
-  const row = picked === null ? null : rows[labels.indexOf(picked)]!;
   const item = `[data-bbui-focus="${scope}"] ${PICK_ITEM[kind]}`;
-  const place = focus === null ? null : labels.indexOf(focus);
+  // Rows can share a first cell (two orders from Jan): the one clicked is remembered by its place.
+  const [clicked, setClicked] = useState(-1);
+  const placeOf = (label: string) => (labels[clicked] === label ? clicked : labels.indexOf(label));
+  const place = focus === null ? null : placeOf(focus);
   const dim = place === null ? "" : `${item}:not(${kind === "Table" ? `[data-row="${place}"]` : `:nth-child(${place + 1})`}){opacity:.35}`;
+  const row = picked === null ? null : rows[placeOf(picked)]!;
   const order = useRef<number[] | null>(null);
   const focused = useMemo(() => ({ row: place, order }), [place]);
   const askText = story.ask && row ? fillAsk(story.ask, { label: row.label, series: row.value, value: row.value }) : null;
-  const pick = (label: string | null) => {
-    if (!streaming && label !== field.value) field.setValue(label);
+  const pick = (at: number | null) => {
+    const label = at === null ? null : (labels[at] ?? null);
+    if (streaming) return;
+    setClicked(at ?? -1);
+    if (label !== field.value) field.setValue(label);
   };
   const onClick = (e: React.MouseEvent) => {
     const hit = (e.target as Element).closest(PICK_ITEM[kind]);
     if (!hit?.parentElement) return;
-    const label = labels[kind === "Table" ? Number(hit.getAttribute("data-row")) : Array.from(hit.parentElement.children).indexOf(hit)];
-    if (label !== undefined) pick(label === picked ? null : label);
+    const at = kind === "Table" ? Number(hit.getAttribute("data-row")) : Array.from(hit.parentElement.children).indexOf(hit);
+    if (labels[at] !== undefined) pick(picked !== null && at === place ? null : at);
   };
   const onKeyDown = (e: KeyboardEvent) => {
     if ((e.target as Element).closest("button, a, input, select, textarea")) return; // the table's own controls
@@ -522,8 +528,8 @@ function PickView({ kind, chart, rows, story, selected, id }: { kind: Pickable; 
     if (step) {
       e.preventDefault();
       const rows = order.current ?? labels.map((_, i) => i);
-      const at = picked === null ? (step > 0 ? -1 : rows.length) : rows.indexOf(labels.indexOf(picked));
-      pick(labels[rows[Math.min(rows.length - 1, Math.max(0, at + step))] ?? -1] ?? null);
+      const at = picked === null ? (step > 0 ? -1 : rows.length) : rows.indexOf(placeOf(picked));
+      pick(rows[Math.min(rows.length - 1, Math.max(0, at + step))] ?? null);
     } else if (e.key === "Escape" && picked !== null) pick(null);
     else if (e.key === "Enter" && askText && !streaming) send(askText);
   };

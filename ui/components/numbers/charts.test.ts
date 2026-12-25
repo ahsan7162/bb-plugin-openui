@@ -42,5 +42,6 @@ test("a range's edges join the series around the real ones, and close on the lin
 
 test("a value that is not there is named, not passed off as 0", () => {
   assert.deepEqual(missingValues(chartData(["Jan", "Feb"], [series("A", [0, null]), series("B", [1])])), ["Feb (A)", "Feb (B)"]);
+  assert.deepEqual(missingValues(chartData(["Jan", "Feb"], [series("A", ["$3", "4"])])), ["Jan"]); // "4" is drawn as 4
   assert.deepEqual(missingValues(chartData(["Jan"], [series("A", [0])])), []);
 });

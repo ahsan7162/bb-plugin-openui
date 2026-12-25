@@ -120,8 +120,8 @@ docs.Query = {
   signature: 'Query("file", {path: string, from?: string}, defaults?: any, refreshSeconds?: number)',
   notes: [
     "- Reads a .csv, .tsv, .json or .jsonl file of this thread (its workspace, $BB_THREAD_STORAGE/... or /tmp) when the card is drawn, so you don't retype numbers. The card shows the file as it is then: keep one that must last in $BB_THREAD_STORAGE.",
-    '- `sales.rows` is the list of rows and `sales.rows.month` one column, for any labels, values or Col data. A name with spaces or signs is written with _: "Order date" is `sales.rows.Order_date`. A JSON object is read as it is: `report.summary.total`.',
-    '- Built-ins: @Sum(sales.rows.total), @Avg, @Min, @Max, @Count(sales.rows), @First, @Last, @Round(n, decimals), @Filter(sales.rows, "status", "==", "late").total, @Sort(sales.rows, "total", "desc").region. An empty cell is null and counts as 0 in them.',
+    '- `sales.rows` is the list of rows and `sales.rows.month` one column, for any labels, values or Col data. A name is written in plain letters, digits and _, in @Filter and @Sort too: "Order date" is `Order_date`, "Café" is `Cafe`, a third column in another script `column_3`. A JSON object is read as it is: `report.summary.total`.',
+    '- Built-ins: @Sum(sales.rows.total), @Avg, @Min, @Max, @Count(sales.rows), @First, @Last, @Round(n, decimals), @Filter(sales.rows, "status", "==", "late").total, @Sort(sales.rows, "total", "desc").region. Text such as "$1,200" or "n/a", and an empty cell, count as 0 in them, in < and > and in a chart: write plain numbers in the file.',
     "- There is no grouping: to chart a raw file by month or team, write a small summary file with a command first. At most 10,000 rows, and 1,000 points in a chart.",
     '- from: where the file came from, in a few words or as the command or SQL that made it; it shows under the card. refreshSeconds, e.g. Query("file", {path: "run.csv"}, null, 5), reads again while the card is on screen, for a file that is still being written.',
     "- check_openui reads the file too, and lists its columns when a name is wrong.",
