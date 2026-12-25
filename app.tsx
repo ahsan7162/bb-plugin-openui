@@ -10,22 +10,28 @@ import {
   experimental_saveFile,
   useBbNavigate,
   useComposers,
+  useRealtime,
+  useRealtimeConnectionState,
+  useRpc,
   useSdk,
   type ExperimentalCodeFenceRendererProps,
+  type ExperimentalThreadContextSegmentProps,
   type PluginPendingInteractionProps,
 } from "@get-bb/plugin-sdk/app";
 import { BuiltinActionType, Renderer, type ActionEvent, type ElementNode } from "@openuidev/react-lang";
-import { CircleCheck, PencilLine } from "lucide-react";
+import { ChevronDown, CircleCheck, PencilLine, Pin } from "lucide-react";
 import { answerLines, asksPassword, collectForms, hasPasswordInput, missingAnswers, qa, questionOf, toModelMessage } from "./ui/answers";
 import { ErrorState, PasswordNote } from "./ui/components/kit";
 import { takeClicked } from "./ui/components/stock";
 import { DiagramView } from "./ui/Diagram";
-import { FenceContext } from "./ui/data";
+import { FenceContext, SCOPE_ROOT } from "./ui/data";
 import { ASK_FORM } from "./ui/ask";
-import { useProgramState } from "./ui/keep";
+import type { rpcContract } from "./server";
+import { useProgramState, useSharedState } from "./ui/keep";
 import { LookFence, useLook } from "./ui/LookFence";
 import { buildLibrary } from "./ui/library";
 import { outboxFor, ownOutbox, shown, type Answer, type Outbox } from "./ui/outbox";
+import { setPins, usePins } from "./ui/pins";
 import { useBbTheme } from "./ui/theme";
 
 const LANGUAGES = ["openui-lang", "openui"] as const;
@@ -97,6 +103,8 @@ type ProgramProps = {
   /** Where its answers wait. */
   outbox: Outbox;
   motionKey: string;
+  /** A block of a reply can be pinned; a question the agent waits on goes away by itself. */
+  pinnable?: boolean;
   /** Shown instead of a program that has no root. */
   broken: ReactNode;
   /** Set by a form the agent waits on, whose Send reads the forms in it too: what the ones not submitted hold, and their required fields still empty. */
@@ -104,7 +112,7 @@ type ProgramProps = {
 };
 
 /** A program with everything around it: its look, its answers and what the user did in it. */
-function Program({ code, streaming, threadId, messageId, block, outbox, motionKey, broken, forms }: ProgramProps) {
+function Program({ code, streaming, threadId, messageId, block, outbox, motionKey, pinnable, broken, forms }: ProgramProps) {
   const sdk = useSdk();
   const navigate = useBbNavigate();
   const dark = useDarkMode();
@@ -123,7 +131,27 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
 
   const stateKey = `state:${threadId}:${block}`;
   const answers = useSyncExternalStore(outbox.subscribe, () => outbox.of(block));
-  const kept = useProgramState(stateKey, root, streaming);
+  const [copy] = useState(() => ({}));
+  const body = useRef<HTMLDivElement>(null);
+  const turn = useSharedState(stateKey, copy, () => body.current?.contains(document.activeElement) ?? false);
+  const kept = useProgramState(stateKey, root, streaming, copy, turn);
+
+  const rpc = useRpc<typeof rpcContract>();
+  const pins = usePins(threadId);
+  const pinned = pins?.some((pin) => pin.block === block) ?? false;
+  const pin = pinnable && pins ? {
+    on: pinned,
+    toggle: async () => {
+      try {
+        const result = pinned
+          ? await rpc.call("pin_remove", { threadId, block })
+          : await rpc.call("pin_add", { threadId, block, program: code, messageId });
+        return result.ok ? (pinned ? "Unpinned" : "Pinned") : result.error;
+      } catch {
+        return "That did not reach bb. Try again.";
+      }
+    },
+  } : undefined;
 
   if (forms) {
     // shortcut: a form inside a Use counts only once submitted with its own button; read nested programs too if agents ask that way.
@@ -175,15 +203,17 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
     [kept.onStateUpdate, outbox, block],
   );
   const fence = useMemo(
-    () => ({ threadId, messageId, setLook, source, library, onAction, answers, stateKey }),
-    [threadId, messageId, setLook, source, onAction, answers, stateKey],
+    () => ({ threadId, messageId, setLook, source, library, onAction, answers, stateKey, copy }),
+    [threadId, messageId, setLook, source, onAction, answers, stateKey, copy],
   );
 
   if (failed && !streaming) return broken;
   return (
     <FenceContext.Provider value={fence}>
-      <LookFence look={look} dark={dark} theme={theme} motionKey={motionKey} streaming={streaming} onSave={save}>
+      <LookFence look={look} dark={dark} theme={theme} motionKey={motionKey} streaming={streaming} onSave={save} pin={pin}>
+        <div ref={body} style={SCOPE_ROOT}>
         <Renderer
+          key={turn}
           response={code}
           library={library}
           isStreaming={streaming}
@@ -197,6 +227,7 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
             setFailed(result === null || result.root === null);
           }}
         />
+        </div>
         {password ? <PasswordNote /> : null}
         <Receipts answers={answers} waiting={forms ? "Your answer" : "In your message"} onUndo={(question) => outbox.undo(block, question)} />
       </LookFence>
@@ -215,6 +246,7 @@ function OpenUiFence({ code, language, status, message, index, Original }: Exper
       block={`${message.id}#${language}#${index}`}
       outbox={outboxFor(message.threadId)}
       motionKey={`${message.id}#${index}`}
+      pinnable
       // A program with no renderable root (bad output, or an interrupted reply) shows as code.
       broken={<Original />}
     />
@@ -268,8 +300,65 @@ function AskForm({ interaction, submit, cancel }: PluginPendingInteractionProps)
 /** A form per question: a second one in the same place starts with none of the first one's answers. */
 const Ask = (props: PluginPendingInteractionProps) => <AskForm key={props.interaction.id} {...props} />;
 
+/** Reads a thread's pins for its row and its blocks, again on every change and after a lost connection. */
+function useHasPins({ threadId }: { threadId: string }): boolean {
+  const rpc = useRpc<typeof rpcContract>();
+  const online = useRealtimeConnectionState() === "connected";
+  const read = useCallback(() => void rpc.call("pins_list", { threadId }).then((pins) => setPins(threadId, pins), () => {}), [rpc, threadId]);
+  useEffect(() => {
+    if (online) read();
+  }, [online, read]);
+  useRealtime("pins", (change) => {
+    if ((change as { threadId?: unknown } | null)?.threadId === threadId) read();
+  });
+  return (usePins(threadId)?.length ?? 0) > 0;
+}
+
+function PinSummary({ threadId, isExpanded, onToggle }: ExperimentalThreadContextSegmentProps) {
+  const pins = usePins(threadId) ?? [];
+  const title = pins.length === 1 ? pins[0]!.title : `${pins.length} pinned cards`;
+  return (
+    <button type="button" className="bbui-pins-toggle" aria-expanded={isExpanded} title={isExpanded ? "Hide" : "Show"} onClick={onToggle}>
+      <Pin size={13} strokeWidth={1.75} aria-hidden={true} />
+      <span>{title}</span>
+      <ChevronDown size={13} strokeWidth={1.75} aria-hidden={true} />
+    </button>
+  );
+}
+
+/** The pinned cards, drawn only while the row is open: each is the reply's block again, with the same answers. */
+function PinDetails({ threadId, isExpanded }: ExperimentalThreadContextSegmentProps) {
+  const pins = usePins(threadId) ?? [];
+  const rpc = useRpc<typeof rpcContract>();
+  if (!isExpanded) return null;
+  return (
+    <div className="bbui-pins">
+      {pins.map((pin) => (
+        <Program
+          key={pin.block}
+          code={pin.program}
+          streaming={false}
+          threadId={threadId}
+          messageId={pin.messageId}
+          block={pin.block}
+          outbox={outboxFor(threadId)}
+          motionKey={`pin:${pin.block}`}
+          pinnable
+          broken={
+            <div>
+              <ErrorState title={`${pin.title} can't be shown`} />
+              <button type="button" className="bbui-btn" onClick={() => void rpc.call("pin_remove", { threadId, block: pin.block })}>Unpin</button>
+            </div>
+          }
+        />
+      ))}
+    </div>
+  );
+}
+
 export default definePluginApp((app) => {
   app.slots.experimental_codeFenceRenderer({ id: "openui", languages: LANGUAGES, component: OpenUiFence });
   app.slots.experimental_appOverlay({ id: "draft-watcher", component: DraftWatcher });
+  app.slots.experimental_threadContextSegment({ id: "pins", title: "Pinned cards", group: "3_pins", useVisible: useHasPins, summary: PinSummary, details: PinDetails });
   app.slots.pendingInteraction({ id: ASK_FORM, component: Ask });
 });

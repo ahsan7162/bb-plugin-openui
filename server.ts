@@ -11,8 +11,11 @@ import { cssProblems } from "./ui/css";
 import { hasPasswordInput } from "./ui/answers";
 import { ASK_FORM, ASK_TIMEOUT_MS, answerText, label, outcome } from "./ui/ask";
 import { DEFINE_NAME, MAX_DEFINE_CHARS, MAX_USE_DEPTH, callArgs, definedNames } from "./ui/define";
+import { MAX_TITLE, titleOf } from "./ui/title";
+import { createCli } from "./server/cli";
 import { createDefines } from "./server/defines";
 import { MAX_MEDIA_BYTES, MAX_TEXT_BYTES, readThreadFile } from "./server/files";
+import { createPins } from "./server/pins";
 import { createWeb, WEB_SETTING, webMethods } from "./server/web";
 import { projectMethods, readChanges, readCommits, readEnvironments, readPatch, readPullRequest } from "./server/project";
 
@@ -31,6 +34,21 @@ export const rpcContract = defineRpcContract({
     input: z.object({ threadId: z.string().min(1).max(64), path: z.string().min(1).max(1024), media: z.boolean().optional(), known: z.string().max(64).optional() }),
     output: fileResult,
   },
+  // Cards kept above the message box (server/pins.ts).
+  pins_list: {
+    input: z.object({ threadId: z.string().min(1).max(64) }),
+    output: z.array(z.object({ block: z.string(), title: z.string(), program: z.string(), messageId: z.string(), at: z.number() })),
+  },
+  pin_add: {
+    input: z.object({
+      threadId: z.string().min(1).max(64),
+      block: z.string().min(1).max(256),
+      program: z.string().min(1).max(MAX_SPEC_CHARS),
+      messageId: z.string().max(128),
+    }),
+    output: z.discriminatedUnion("ok", [z.object({ ok: z.literal(true) }), z.object({ ok: z.literal(false), error: z.string() })]),
+  },
+  pin_remove: { input: z.object({ threadId: z.string().min(1).max(64), block: z.string().min(1).max(256) }), output: z.object({ ok: z.literal(true) }) },
   // LiveFile: a program kept in a file, held back while it is cut off or half edited.
   read_program: {
     input: z.object({ threadId: z.string().min(1).max(64), path: z.string().min(1).max(1024), known: z.string().max(64).optional() }),
@@ -120,7 +138,8 @@ export function componentDocs(names: string[]): { text: string; ok: boolean } {
 
 export default (bb: BbPluginApi) => {
   const defines = createDefines(bb.storage.kv);
-  bb.events.on("thread.deleted", ({ thread }) => void defines.forget(thread.id).catch(() => {}));
+  const pins = createPins(bb.storage.kv, (threadId) => bb.realtime.publish("pins", { threadId }));
+  bb.events.on("thread.deleted", ({ thread }) => void Promise.allSettled([defines.forget(thread.id), pins.forget(thread.id)]));
 
   const readProgram = async (threadId: string, path: string, known?: string) => {
     const file = await readThreadFile(bb, threadId, path, MAX_SPEC_CHARS * 4, known);
@@ -147,6 +166,17 @@ export default (bb: BbPluginApi) => {
     }
     return problems.filter(Boolean).join("\n");
   };
+
+  /** What a block is called: by its own title, else by the card it shows from a file. */
+  const titleFor = async (spec: string, threadId: string): Promise<string> => {
+    const own = titleOf(parse(spec).root);
+    const path = own ? undefined : callArgs(spec, "LiveFile")[0];
+    if (path === undefined) return own || "Card";
+    const file = await readProgram(threadId, path);
+    return (file.ok === true && titleOf(parse(file.program).root)) || path.split("/").at(-1)!.slice(0, MAX_TITLE) || "Card";
+  };
+
+  bb.cli.register(createCli({ pins, problemsOf, titleFor }));
 
   bb.agents.registerTool({
     name: "openui_components",
@@ -228,6 +258,12 @@ export default (bb: BbPluginApi) => {
     project_commits: ({ threadId, limit }) => readCommits(bb.sdk, threadId, limit ?? 20),
     project_pull_request: ({ threadId }) => readPullRequest(bb.sdk, threadId),
     project_environments: ({ threadId }) => readEnvironments(bb.sdk, threadId),
+    pins_list: ({ threadId }) => pins.list(threadId),
+    pin_add: async ({ threadId, ...card }) => pins.add(threadId, { ...card, title: await titleFor(card.program, threadId) }),
+    pin_remove: async ({ threadId, block }) => {
+      await pins.remove(threadId, block);
+      return { ok: true as const };
+    },
     define_save: (input) => defines.save(input),
     define_get: (input) => defines.get(input),
   });

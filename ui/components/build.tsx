@@ -207,7 +207,7 @@ export function Nested({ program, path, keep = path }: { program: string; path: 
   const inner = useMemo(() => ({ id, depth: scope.depth + 1, theme: scope.theme, path }), [id, scope.depth, scope.theme, path]);
   const root = useRef<ElementNode | null>(null);
   const [password, setPassword] = useState(false);
-  const kept = useProgramState(fence?.stateKey && `${fence.stateKey}/${keep}`, root, false);
+  const kept = useProgramState(fence?.stateKey && `${fence.stateKey}/${keep}`, root, false, fence?.copy);
   if (!fence?.library) return null;
   return (
     <div className="bbui-build-use" data-bbui-box={id}>

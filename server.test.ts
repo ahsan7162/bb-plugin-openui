@@ -105,5 +105,16 @@ test("a block's check reads the files it shows as cards", async () => {
   assert.match(await check("loop.openui"), /inside itself/);
   assert.match(await check("none.openui"), /file not found/);
   assert.deepEqual(await harness.callRpc("read_program", { threadId: "t", path: "ok.openui", known: "sha-/work/ok.openui" }), { ok: "same" });
+
+  // The same files, pinned by the agent.
+  const run = (...argv: string[]) => harness.runCli(argv, { threadId: "t", cwd: "/work" });
+  assert.match((await run("pin", "none.openui")).stderr, /file not found/);
+  assert.equal((await run("pin", "ok.openui")).exitCode, 0);
+  const pins = (await harness.callRpc("pins_list", { threadId: "t" })) as { title: string; program: string }[];
+  assert.deepEqual([pins.length, pins[0]!.title], [1, "hi"]);
+  assert.match(pins[0]!.program, /LiveFile\("\/work\/ok.openui"\)/);
+  assert.ok(harness.realtimeSignals.some((signal) => signal.channel === "pins"));
+  assert.equal((await run("unpin", "/work/ok.openui")).exitCode, 0);
+  assert.equal((await run("unpin", "ok.openui")).exitCode, 1);
   await harness.dispose();
 });

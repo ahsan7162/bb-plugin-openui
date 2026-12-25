@@ -40,8 +40,17 @@ export function load(key: string): unknown {
   return value;
 }
 
-export function save(key: string, value: unknown): void {
+/** Hears a changed record and who changed it: a pinned card and the same card in the reply keep one record. */
+const watchers = new Set<(key: string, by: object | undefined) => void>();
+export function watch(watcher: (key: string, by: object | undefined) => void): () => void {
+  watchers.add(watcher);
+  return () => void watchers.delete(watcher);
+}
+
+export function save(key: string, value: unknown, by?: object): void {
+  const changed = encode(cache.get(key) ?? null) !== encode(value ?? null);
   cache.set(key, value);
+  if (changed) for (const watcher of watchers) watcher(key, by);
   dirty.add(key);
   timer ??= setTimeout(flush, WRITE_MS);
 }

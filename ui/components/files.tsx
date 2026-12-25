@@ -687,7 +687,7 @@ export const filesGroup: ExtraGroup = {
   name: "Workspace files",
   notes: [
     'Paths are workspace-relative, "$BB_THREAD_STORAGE/..." or "/tmp/..."; write the file first, then show it.',
-    'LiveFile is a card you update in place, for a plan that changes or the status of a long job: write an openui-lang program (root = Stack([...]), no ``` fence) to "$BB_THREAD_STORAGE/status.openui" and show it once. Then edit that file, only the lines that change; the card follows within seconds. A workspace path keeps the card in git. check_openui on a LiveFile block checks the file too. A changed file asks its questions again, so keep questions out of a file you edit often; what is typed in it stays.',
+    'LiveFile is a card you update in place, for a plan that changes or the status of a long job: write an openui-lang program (root = Stack([...]), no ``` fence) to "$BB_THREAD_STORAGE/status.openui" and show it once. Then edit that file, only the lines that change; the card follows within seconds. A workspace path keeps the card in git. check_openui on a LiveFile block checks the file too. A changed file asks its questions again, so keep questions out of a file you edit often; what is typed in it stays. For a long job, `bb openui pin <file>` keeps the card above the message box (`bb openui unpin <file>` when it is done).',
     "Logs and StackTrace take a file path or the text itself; long logs open at their tail.",
   ],
   components: [Snippet, File, FileImage, Logs, StackTrace, Transcript, TranscriptTrack, LiveFile],

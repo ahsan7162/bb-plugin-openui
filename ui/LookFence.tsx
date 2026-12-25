@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ThemeProvider, useTheme, type Theme } from "@openuidev/react-ui";
-import { Image as ImageIcon, Maximize2, Minimize2 } from "lucide-react";
+import { Image as ImageIcon, Maximize2, Minimize2, Pin, PinOff } from "lucide-react";
 import { blockImage } from "./capture";
 import { SCOPE_ROOT, ScopeContext, useScopeId } from "./data";
 import { loadFont } from "./fonts";
@@ -61,6 +61,7 @@ export function LookFence({
   motionKey = "",
   streaming = false,
   onSave,
+  pin,
   children,
 }: {
   look: ResolvedLook | null;
@@ -71,6 +72,8 @@ export function LookFence({
   streaming?: boolean;
   /** Saves the block's image when the clipboard refuses it; with it, the block gets Open wide and Copy as image. */
   onSave?: (png: Blob) => Promise<unknown>;
+  /** Keeps the block above the message box, or lets it go; says what to show when it could not. */
+  pin?: { on: boolean; toggle: () => Promise<string> };
   children: ReactNode;
 }) {
   const fenceId = useScopeId("f");
@@ -117,14 +120,14 @@ export function LookFence({
   };
 
   const [said, setSaid] = useState("");
+  const say = (text: string) => {
+    setSaid(text);
+    setTimeout(() => setSaid(""), 2400);
+  };
   const copy = () => {
     const fence = frame.current;
     if (!fence || !onSave) return;
     const png = blockImage(fence);
-    const done = (text: string) => {
-      setSaid(text);
-      setTimeout(() => setSaid(""), 2400);
-    };
     let write: Promise<void>;
     try {
       write = navigator.clipboard.write([new ClipboardItem({ "image/png": png })]); // in the click, as browsers require
@@ -132,8 +135,8 @@ export function LookFence({
       write = Promise.reject(error);
     }
     write.then(
-      () => done("Copied"),
-      () => png.then(onSave).then(() => done("Saved as image"), () => done("Could not copy")),
+      () => say("Copied"),
+      () => png.then(onSave).then(() => say("Saved as image"), () => say("Could not copy")),
     );
   };
 
@@ -141,6 +144,11 @@ export function LookFence({
     <div className="bbui-tools" data-bbui-toolbar="">
       {said ? <span className="bbui-tools-said">{said}</span> : null}
       <span className="bbui-sr" role="status">{said}</span>
+      {pin ? (
+        <button type="button" aria-label="Pin above the message box" aria-pressed={pin.on} title={pin.on ? "Unpin" : "Pin above the message box"} onClick={() => void pin.toggle().then(say)}>
+          {pin.on ? <PinOff size={15} strokeWidth={1.75} aria-hidden={true} /> : <Pin size={15} strokeWidth={1.75} aria-hidden={true} />}
+        </button>
+      ) : null}
       <button ref={opener} type="button" aria-label={wide ? "Close wide view" : "Open wide"} title={wide ? "Close wide view (Esc)" : "Open wide"} onClick={() => (wide ? setWide(false) : open())}>
         {wide ? <Minimize2 size={15} strokeWidth={1.75} aria-hidden={true} /> : <Maximize2 size={15} strokeWidth={1.75} aria-hidden={true} />}
       </button>

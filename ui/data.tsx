@@ -22,6 +22,8 @@ export const FenceContext = createContext<{
   answers?: readonly import("./outbox").Answer[];
   /** Where the block's state is kept (ui/saved.ts). */
   stateKey?: string;
+  /** This copy of the block: a pinned card is drawn twice (ui/keep.ts). */
+  copy?: object;
 } | null>(null);
 
 /**

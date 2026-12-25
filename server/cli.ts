@@ -1,0 +1,50 @@
+// `bb openui ...`: what an agent does with a card besides writing it. A command, not a tool: a tool's description is
+// paid for in every turn of every thread, and few threads need these.
+import path from "node:path";
+import type { PluginCliContext, PluginCliRegistration, PluginCliResult } from "@get-bb/plugin-sdk";
+import { THREAD_STORAGE_PREFIX } from "./files";
+import type { createPins } from "./pins";
+
+const COMMANDS = [
+  { name: "pin", summary: "Keep a card from a file above the thread's message box", usage: "bb openui pin <file>" },
+  { name: "unpin", summary: "Let a pinned card from a file go", usage: "bb openui unpin <file>" },
+];
+
+/** The file as a LiveFile names it: the shell has already expanded $BB_THREAD_STORAGE, and a relative path is the shell's. */
+export const cardFile = (file: string, cwd?: string) => (path.isAbsolute(file) || file.startsWith(THREAD_STORAGE_PREFIX) || !cwd ? file : path.resolve(cwd, file));
+
+const fail = (stderr: string): PluginCliResult => ({ exitCode: 1, stderr: `${stderr}\n` });
+const done = (stdout: string): PluginCliResult => ({ exitCode: 0, stdout: `${stdout}\n` });
+
+export function createCli(deps: {
+  pins: ReturnType<typeof createPins>;
+  /** What is wrong with a block; "" when it draws. */
+  problemsOf: (spec: string, threadId: string) => Promise<string>;
+  titleFor: (spec: string, threadId: string) => Promise<string>;
+}): PluginCliRegistration {
+  return {
+    name: "openui",
+    summary: "Pin cards from replies and files",
+    commands: COMMANDS,
+    async run([command, ...args]: string[], { threadId, cwd }: PluginCliContext) {
+      const usage = COMMANDS.map((c) => `  ${c.usage}\n      ${c.summary}`).join("\n");
+      const known = COMMANDS.find((c) => c.name === command);
+      if (!known) return fail(`Usage:\n${usage}`);
+      if (!threadId) return fail("Run this from a bb thread.");
+      const [name, ...more] = args;
+      if (!name || more.length > 0) return fail(`Usage: ${known.usage}`);
+      const file = cardFile(name, cwd);
+      const block = `file:${file}`;
+      if (command === "unpin") {
+        if (!(await deps.pins.list(threadId)).some((pin) => pin.block === block)) return fail(`${file} is not pinned.`);
+        await deps.pins.remove(threadId, block);
+        return done(`Unpinned ${file}.`);
+      }
+      const program = `root = Stack([card])\ncard = LiveFile(${JSON.stringify(file)})`;
+      const problems = await deps.problemsOf(program, threadId);
+      if (problems) return fail(`Not pinned:\n${problems}`);
+      const result = await deps.pins.add(threadId, { block, title: await deps.titleFor(program, threadId), program, messageId: "" });
+      return result.ok ? done(`Pinned ${file} above the message box. Edit the file and the card changes.`) : fail(result.error);
+    },
+  };
+}

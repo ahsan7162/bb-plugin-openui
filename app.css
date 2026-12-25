@@ -26,6 +26,15 @@
 .openui-fence[data-wide]:focus { outline: none; }
 .bbui-wide-backdrop { position: fixed; inset: 0; z-index: 900; background: var(--bbui-scrim); }
 
+/* Pinned cards: a chip in bb's row above the message box, and the cards under it while it is open (app.tsx). */
+.bbui-pins-toggle { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 32ch; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.bbui-pins-toggle span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bbui-pins-toggle svg { flex: none; }
+.bbui-pins-toggle svg:last-child { transition: transform var(--bbui-micro) var(--bbui-ease-out); }
+.bbui-pins-toggle[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+.bbui-pins-toggle:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
+.bbui-pins { max-height: min(46vh, 480px); overflow: auto; overscroll-behavior: contain; padding: 4px 10px 10px; }
+
 /* The block's answers: waiting in the message box, or sent (app.tsx Receipts). Always there, so screen readers hear one arrive. */
 .bbui-receipts { display: grid; gap: 6px; margin: 0; padding: 0; font: 500 13px/1.4 var(--font-sans); color: var(--muted-foreground); }
 .bbui-receipts:not(:empty) { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
