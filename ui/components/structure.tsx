@@ -1,12 +1,13 @@
 // Structure and media: trees, JSON, one-file diffs, image comparison, hotspots on an image,
 // cited sources and entity cards. Pure logic lives in ./structure/logic.ts; styles in structure.css.
-import { useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { defineComponent } from "@openuidev/react-lang";
 import { Markdown, experimental_Diff as BbDiff, experimental_copyToClipboard, useBbNavigate } from "@get-bb/plugin-sdk/app";
 import { ArrowUpRight, Building2, ChevronRight, Link2, MapPin, Package, User } from "lucide-react";
 import { z } from "zod/v4";
-import { Button, LoadedView, Skeleton, clamp, cx, fmt, useStreaming } from "./kit";
+import { Button, ErrorState, LoadedView, Skeleton, clamp, cx, fmt, useStreaming } from "./kit";
 import { useThreadFile, type Loaded } from "../data";
+import { MAX_PIXELS, diffPixels, diffWords, type PixelDiff } from "./structure/pixels";
 import { Zoom } from "./viewer";
 import type { ExtraGroup } from "./types";
 import {
@@ -325,7 +326,7 @@ const CompareImage = defineComponent({
   component: () => null,
 });
 
-type Mode = "side" | "wipe" | "blink";
+type Mode = "side" | "wipe" | "blink" | "diff";
 
 function Wipe({ under, over, overLabel, underLabel, disabled }: { under: string; over: string; overLabel: string; underLabel: string; disabled: boolean }) {
   const [pos, setPos] = useState(50);
@@ -374,9 +375,78 @@ function Wipe({ under, over, overLabel, underLabel, disabled }: { under: string;
   );
 }
 
+/** A picture whose pixels may be read; one from the web only when its site allows it. */
+const readable = (src: string) =>
+  new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new Image();
+    if (!src.startsWith("data:")) img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("The pixels of a picture could not be read. Save both pictures in this thread, then compare those files."));
+    img.src = src;
+  });
+
+/** What changed from one picture to the other, both from the top left corner at their own size. */
+function Difference({ from, to, fromLabel, toLabel }: { from: string; to: string; fromLabel: string; toLabel: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [found, setFound] = useState<{ diff: PixelDiff; width: number; height: number; sizes: string } | { error: string } | null>(null);
+  useEffect(() => {
+    let live = true;
+    setFound(null);
+    Promise.all([readable(from), readable(to)]).then(
+      ([a, b]) => {
+        if (!live || !canvas.current) return;
+        const width = Math.max(a.naturalWidth, b.naturalWidth);
+        const height = Math.max(a.naturalHeight, b.naturalHeight);
+        if (width * height > MAX_PIXELS) return setFound({ error: "These pictures are too large to compare pixel by pixel. Crop them to the part that matters." });
+        const target = canvas.current;
+        target.width = width;
+        target.height = height;
+        const paint = target.getContext("2d", { willReadFrequently: true })!;
+        const [first, second] = [a, b].map((img) => {
+          paint.clearRect(0, 0, width, height);
+          paint.drawImage(img, 0, 0);
+          return paint.getImageData(0, 0, width, height);
+        });
+        const out = paint.createImageData(width, height);
+        const diff = diffPixels(first!.data, second!.data, width, out.data);
+        paint.putImageData(out, 0, 0);
+        const same = a.naturalWidth === b.naturalWidth && a.naturalHeight === b.naturalHeight;
+        setFound({ diff, width, height, sizes: same ? "" : `The sizes differ: ${fromLabel} is ${a.naturalWidth} × ${a.naturalHeight}, ${toLabel} is ${b.naturalWidth} × ${b.naturalHeight}. What only one of them has counts as changed.` });
+      },
+      (cause: Error) => live && setFound({ error: cause.message }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [from, to, fromLabel, toLabel]);
+  if (found && "error" in found) return <ErrorState title="No difference to show" detail={found.error} />;
+  const words = found ? diffWords(found.diff, found.width * found.height) : "";
+  const box = found?.diff.box;
+  const share = (n: number, of: number) => `${(n / of) * 100}%`;
+  return (
+    <>
+      {found ? null : <Skeleton height={180} />}
+      <div className="bbui-structure-diffstage" hidden={!found} role="img" aria-label={`${fromLabel} against ${toLabel}. ${words}`}>
+        <canvas ref={canvas} className="bbui-structure-img" />
+        {found && box ? (
+          <span
+            className="bbui-structure-diffbox"
+            style={{ left: share(box.x, found.width), top: share(box.y, found.height), width: share(box.width, found.width), height: share(box.height, found.height) }}
+          />
+        ) : null}
+      </div>
+      {found ? (
+        <p className="bbui-label bbui-structure-diffwords" role="status">
+          <strong className="bbui-structure-strong">{words}.</strong> {box ? "Changes are pink, the rest is faded." : ""} {found.sizes}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 const Compare = defineComponent({
   name: "Compare",
-  description: "Before and after, or reference against candidates: images side by side, as a wipe or a blink; the first image is the reference.",
+  description: "Before and after, or reference against candidates: images side by side, as a wipe, a blink or the pixels that changed; the first image is the reference.",
   props: z.object({ images: z.array(CompareImage.ref) }),
   component: ({ props }) => {
     const streaming = useStreaming();
@@ -426,6 +496,8 @@ const Compare = defineComponent({
       ) : (
         pairFallback
       );
+    } else if (mode === "diff") {
+      stage = pair ? <Difference from={pair[0]!} to={pair[1]!} fromLabel={labels[0]!} toLabel={labels[candidate]!} /> : pairFallback;
     } else {
       const shown = showReference ? 0 : candidate;
       stage = pair ? (
@@ -459,6 +531,7 @@ const Compare = defineComponent({
                 { value: "side", label: "Side by side" },
                 { value: "wipe", label: "Wipe" },
                 { value: "blink", label: "Blink" },
+                { value: "diff", label: "Difference" },
               ]}
             />
             {count > 2 && mode !== "side" ? (

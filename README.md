@@ -153,7 +153,7 @@ Every finished block also has these buttons on hover: **Pin**, **Open wide** sho
 | Tree | File or concept tree: path strings ("src/a.ts"; shared folders merge) or {label, children?, note?} nodes; folders fold. |
 | Json | Collapsible JSON explorer for an inline value (object, array, or a string holding JSON); the user can copy any path or value. |
 | Diff | One file's unified diff (a patch with ---/+++ and @@ hunks); language names the file type when the patch has no file headers. |
-| Compare | Before and after, or reference against candidates: images side by side, as a wipe or a blink; the first image is the reference. |
+| Compare | Before and after, or reference against candidates: images side by side, as a wipe, a blink or the pixels that changed; the first image is the reference. |
 | Hotspots | Numbered pins on an image (https URL or thread file path); selecting a pin shows its text. |
 | Sources | Numbered list of cited web pages, matching [1], [2] in the text; opens them in BB's browser. |
 | Entity | A product, place, person or organisation at a glance: facts is an object of label to value; image is an https URL or thread file path. |

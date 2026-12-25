@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildTree, diffPath, diffStats, imageSource, jsonCopyText, jsonPath, jsonSummary, parseJsonValue, percent, shortUrl, webUrl } from "./structure/logic";
+import { diffPixels, diffWords } from "./structure/pixels";
 
 test("paths merge into folders in the order given; objects nest", () => {
   const tree = buildTree(["src/a.ts", "src/b/c.ts", "README.md", "docs/", { label: "Notes", note: "new", children: ["x/y.md"] }, 7, null]);
@@ -50,4 +51,17 @@ test("only web links and https or thread-path images get through", () => {
   assert.equal(imageSource(""), null);
   assert.equal(percent(120), 100);
   assert.equal(percent(Number.NaN), 50);
+});
+
+test("Compare's difference counts what changed, boxes it and never hides a small change", () => {
+  const picture = (...pixels: number[]) => new Uint8ClampedArray(pixels.flatMap((v) => [v, v, v, 255]));
+  const out = new Uint8ClampedArray(6 * 4);
+  // 3 x 2: the middle of the second row changes, its right neighbour only a little.
+  const diff = diffPixels(picture(0, 0, 0, 0, 0, 0), picture(0, 0, 0, 0, 200, 5), 3, out);
+  assert.deepEqual(diff, { changed: 1, faint: 1, box: { x: 1, y: 1, width: 1, height: 1 } });
+  assert.deepEqual([...out.slice(16, 20)], [255, 0, 110, 255]);
+  assert.equal(diffWords(diff, 6), "16.7% of the pixels changed, inside x 1 to 2, y 1 to 2");
+  assert.match(diffWords(diff, 1e6), /^Under 0\.01%/);
+  assert.equal(diffWords({ changed: 0, faint: 0, box: null }, 6), "No pixels changed");
+  assert.match(diffWords({ changed: 0, faint: 3, box: null }, 6), /^No clear change/);
 });

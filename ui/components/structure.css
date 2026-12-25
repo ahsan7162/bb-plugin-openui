@@ -169,6 +169,11 @@ button.bbui-structure-row:active { transform: translateY(1px); }
 }
 .bbui-structure-strong { font: var(--bbui-head); }
 
+.bbui-structure-diffstage { position: relative; }
+.bbui-structure-diffstage[hidden] { display: none; }
+.bbui-structure-diffbox { position: absolute; box-sizing: content-box; margin: -5px 0 0 -5px; padding: 3px; border: 2px solid var(--bbui-ink); border-radius: var(--bbui-r-control); pointer-events: none; }
+.bbui-structure-diffwords { margin: 0; }
+
 /* ---- Hotspots */
 .bbui-structure-hotspots { margin: 0; display: grid; gap: var(--bbui-s3); }
 .bbui-structure-canvas { position: relative; min-width: 0; }
