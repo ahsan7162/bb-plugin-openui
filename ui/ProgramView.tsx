@@ -4,10 +4,11 @@ import { useContext, useEffect, useMemo, useRef, useState, type ComponentProps }
 import { Renderer } from "@openuidev/react-lang";
 import { useRpc } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "../server";
+import { FileRef } from "./components/files/ref";
 import { ErrorState } from "./components/kit";
 import { FILE_MS, FenceContext } from "./data";
 import { SightContext } from "./live";
-import { FILE_TOOL, readData, type FileData } from "./rows";
+import { FILE_TOOL, queriesOf, readData, type FileData, type FileQuery } from "./rows";
 
 type Rpc = ReturnType<typeof useRpc<typeof rpcContract>>;
 type Entry = { at: number; sha256?: string; data: Promise<FileData> };
@@ -74,10 +75,32 @@ function useFileTool() {
   );
 }
 
+const INLINE = 80;
+
+/** Where a card's numbers come from: each file it reads, and what the agent says made it. */
+function Origins({ queries }: { queries: readonly FileQuery[] }) {
+  return (
+    <ul className="bbui-origins" aria-label="Where the data comes from">
+      {queries.map(({ id, path, from }) => (
+        <li key={id}>
+          Data from <FileRef path={path!}>{path!.replace(/^.*\//, "")}</FileRef>
+          {!from ? null : from.length <= INLINE && !from.includes("\n") ? <> · {from}</> : (
+            <details>
+              <summary>How it was made</summary>
+              <pre>{from}</pre>
+            </details>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Draws a program. A file it can't read is said above it: without that, a chart is just missing and a sum is 0. */
-export function ProgramView(props: ComponentProps<typeof Renderer>) {
+export function ProgramView({ onParseResult, ...props }: ComponentProps<typeof Renderer>) {
   const tools = useFileTool();
   const [failed, setFailed] = useState<string[]>([]);
+  const [queries, setQueries] = useState<FileQuery[]>([]);
   return (
     <>
       {failed.map((message) => (
@@ -86,11 +109,18 @@ export function ProgramView(props: ComponentProps<typeof Renderer>) {
       <Renderer
         {...props}
         toolProvider={tools}
+        onParseResult={(result) => {
+          onParseResult?.(result);
+          // shortcut: a path picked with a $variable gets no line; read it from the tool's calls if agents write those.
+          const read = result ? queriesOf(result).filter((q, i, all) => q.path && all.findIndex((o) => o.path === q.path && o.from === q.from) === i) : [];
+          setQueries((shown) => (JSON.stringify(shown) === JSON.stringify(read) ? shown : read));
+        }}
         onError={(errors) => {
           const messages = [...new Set(errors.flatMap((e) => (e.source === "query" ? [e.message.replace(/^Query "[^"]*" failed: /, "")] : [])))];
           setFailed((shown) => (shown.join() === messages.join() ? shown : messages));
         }}
       />
+      {queries.length > 0 ? <Origins queries={queries} /> : null}
     </>
   );
 }

@@ -158,6 +158,14 @@
 .bbui-error { box-shadow: inset 2px 0 0 var(--bbui-danger); }
 .bbui-error .bbui-label { overflow-wrap: anywhere; }
 
+/* Under a program that reads files: where its numbers come from. */
+.bbui-origins { display: grid; gap: var(--bbui-s1); margin: var(--bbui-s3) 0 0; padding: 0; list-style: none; font: var(--bbui-small); color: var(--bbui-muted); overflow-wrap: anywhere; }
+.bbui-origins .bbui-files-link { text-decoration: underline; text-underline-offset: 2px; }
+.bbui-origins details { display: inline; margin-left: var(--bbui-s2); }
+.bbui-origins summary { display: inline; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; border-radius: var(--bbui-r-control); }
+.bbui-origins summary:focus-visible { outline: 2px solid var(--bbui-ring); outline-offset: 2px; }
+.bbui-origins pre { margin: var(--bbui-s2) 0 0; padding: var(--bbui-s3); border-radius: var(--bbui-r-well); background: var(--bbui-well); font-family: var(--bbui-mono); font-size: 12px; white-space: pre-wrap; max-height: 240px; overflow: auto; }
+
 /* Counting: the final text, invisible, sizes the box; the counting copy sits on top of it. */
 .bbui-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .bbui-count { font-variant-numeric: tabular-nums; }

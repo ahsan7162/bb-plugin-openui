@@ -17,7 +17,8 @@ import { Button, EmptyState, ErrorState, LoadedView, Skeleton, Stale, cx, fmt, u
 import type { ExtraGroup } from "./types";
 import { imageSize } from "./files/image";
 import { exitWords, parseLog, type Log, type Run } from "./files/logs";
-import { fence, fileTarget, framePath, isPath, languageOf, sliceLines, splitPath, type ThreadEnv } from "./files/paths";
+import { fence, framePath, isPath, languageOf, sliceLines, splitPath } from "./files/paths";
+import { FileRef, useMounted } from "./files/ref";
 import { LANGUAGE_NAMES, frameRows, parseTrace, type Frame, type Relation, type Trace } from "./files/stack";
 import { compare, wordsFromJson, wordsFromText, type Word } from "./files/transcript";
 
@@ -25,77 +26,6 @@ const ICON = { size: 14, strokeWidth: 1.75, "aria-hidden": true } as const;
 
 // ---------------------------------------------------------------------------
 // Reading files and opening them
-
-/** False on the server and the first client render: the SDK's data hooks only exist once mounted in BB. */
-function useMounted(): boolean {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-  return mounted;
-}
-
-const envs = new Map<string, Promise<ThreadEnv | null>>();
-
-/** The reply thread's environment (id, root path, host), fetched once per thread. */
-function useThreadEnv(threadId: string | null): ThreadEnv | null {
-  const sdk = useSdk();
-  const [env, setEnv] = useState<ThreadEnv | null>(null);
-  useEffect(() => {
-    if (!threadId) return;
-    let live = true;
-    let pending = envs.get(threadId);
-    if (!pending) {
-      pending = sdk.threads
-        .get({ threadId, include: "environment" })
-        .then((thread) => {
-          const environment = "environment" in thread ? (thread.environment as { path?: unknown; hostId?: unknown } | null) : null;
-          return {
-            environmentId: thread.environmentId,
-            path: typeof environment?.path === "string" ? environment.path : null,
-            hostId: typeof environment?.hostId === "string" ? environment.hostId : null,
-          };
-        })
-        .catch(() => {
-          envs.delete(threadId);
-          return null;
-        });
-      envs.set(threadId, pending);
-    }
-    void pending.then((value) => live && setEnv(value));
-    return () => {
-      live = false;
-    };
-  }, [sdk, threadId]);
-  return env;
-}
-
-interface RefProps {
-  path: string;
-  line?: number | null;
-  endLine?: number | null;
-  className?: string;
-  children: ReactNode;
-}
-
-function LinkedFile({ path, line, endLine, className, children }: RefProps) {
-  const threadId = useContext(FenceContext)?.threadId ?? null;
-  const env = useThreadEnv(path.startsWith("$BB_THREAD_STORAGE/") ? null : threadId);
-  const target = fileTarget(path, threadId, env);
-  if (target === null) return <span className={className}>{children}</span>;
-  const start = line && line > 0 ? Math.floor(line) : null;
-  const location =
-    start === null ? null : endLine && endLine > start ? { kind: "range" as const, startLine: start, endLine: Math.floor(endLine) } : { kind: "line" as const, line: start, column: null };
-  return (
-    <FileLink target={target} location={location} className={cx(className, "bbui-files-link")} title={`Open ${path} in BB`}>
-      {children}
-    </FileLink>
-  );
-}
-
-/** A path that opens the file in BB once the thread's environment is known; plain text until then. */
-function FileRef(props: RefProps) {
-  const mounted = useMounted();
-  return mounted ? <LinkedFile {...props} /> : <span className={props.className}>{props.children}</span>;
-}
 
 type ViewProps<T> = Omit<Parameters<typeof LoadedView<T>>[0], "loaded">;
 

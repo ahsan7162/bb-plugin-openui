@@ -183,7 +183,7 @@ total = TextContent("$" + @Sum(sales.rows.revenue), "large-heavy")
 chart = LineChart(sales.rows.month, [Series("Revenue", sales.rows.revenue)])
 ```
 
-A file that can't be read is said on the card. One over 10,000 rows is refused, never cut, so a total is never half a total. The agent's block check reads the file too and lists its columns when a name is wrong.
+Under the card a line names the file, which opens in bb, and with `from: "..."` the command or SQL that made it. A file that can't be read is said on the card. One over 10,000 rows is refused, never cut, so a total is never half a total. The agent's block check reads the file too and lists its columns when a name is wrong.
 
 ### Reports
 
