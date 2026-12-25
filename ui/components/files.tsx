@@ -657,7 +657,7 @@ const LiveFile = defineComponent({
     const loaded = useRead(
       streaming || deep || !threadId || !path ? null : `${threadId}|${path}`,
       async (again) => {
-        const file = await rpc.call("read_program", { threadId: threadId!, path, known: again ? known.current : undefined });
+        const file = await rpc.call("read_program", { threadId: threadId!, path, ...(again && known.current ? { known: known.current } : {}) });
         if (file.ok === "same") return null;
         if (!file.ok) return file;
         known.current = file.sha256;

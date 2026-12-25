@@ -57,7 +57,7 @@ export function useThreadFile(path: string | null | undefined, { media = false }
     if (!path || !threadId) return null;
     const type = MEDIA_TYPES[/\.([^./\\]+)$/.exec(path)?.[1]?.toLowerCase() ?? ""];
     if (media && type === undefined) return { ok: false, error: `only ${Object.keys(MEDIA_TYPES).join(", ")} images can be shown` };
-    const file = await rpc.call("read_file", { threadId, path, media, known: again ? known.current : undefined });
+    const file = await rpc.call("read_file", { threadId, path, media, ...(again && known.current ? { known: known.current } : {}) });
     if (file.ok === "same") return null;
     if (!file.ok) return file;
     known.current = file.sha256;
