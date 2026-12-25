@@ -8,10 +8,11 @@ import { useRpc } from "@get-bb/plugin-sdk/app";
 import { z } from "zod/v4";
 import type { rpcContract } from "../../server";
 import { scopedCss } from "../css";
-import { DEFINE_NAME, MAX_DEFINE_CHARS, programFor } from "../define";
+import { hasPasswordInput } from "../answers";
+import { DEFINE_NAME, MAX_DEFINE_CHARS, MAX_USE_DEPTH, programFor } from "../define";
 import { useProgramState } from "../keep";
 import { FenceContext, SCOPE_ROOT, ScopeContext, useScopeId, type Loaded } from "../data";
-import { EmptyState, Skeleton, cx, fmt, useCardId, useStreaming } from "./kit";
+import { EmptyState, PasswordNote, Skeleton, cx, fmt, useCardId, useStreaming } from "./kit";
 import type { ExtraGroup } from "./types";
 
 const NAME = /^[A-Za-z][\w-]{0,39}$/; // one class name; several are separated by spaces
@@ -19,7 +20,6 @@ const VALUE = /^(?!.*url\()[#%(),./*+\w\s-]{0,120}$/i; // a CSS variable's value
 const PATH = /^[MLHVCSQTAZmlhvcsqtaz0-9eE.,+\s-]{1,4000}$/;
 const VIEW_BOX = /^-?[\d.]+(?:[\s,]+-?[\d.]+){3}$/;
 const MAX_CHILDREN = 300;
-const MAX_USE_DEPTH = 3; // a Use inside a Use inside a Use; a component that Uses itself stops here
 
 const text = (value: unknown) => (value === null || value === undefined ? "" : String(value));
 /** The agent's class names, each as bbu-<name>: Style's CSS gets the same prefix, so .row meets Box("row"). */
@@ -196,6 +196,40 @@ const Define = defineComponent({
   },
 });
 
+/**
+ * A program drawn inside a block. `path` names it for its answers. `keep` names it for what is typed and ticked in it;
+ * the two differ when a new version of the program is a new question but the same form.
+ */
+export function Nested({ program, path, keep = path }: { program: string; path: string; keep?: string }) {
+  const fence = useContext(FenceContext);
+  const scope = useContext(ScopeContext);
+  const id = useScopeId("u");
+  const inner = useMemo(() => ({ id, depth: scope.depth + 1, theme: scope.theme, path }), [id, scope.depth, scope.theme, path]);
+  const root = useRef<ElementNode | null>(null);
+  const [password, setPassword] = useState(false);
+  const kept = useProgramState(fence?.stateKey && `${fence.stateKey}/${keep}`, root, false);
+  if (!fence?.library) return null;
+  return (
+    <div className="bbui-build-use" data-bbui-box={id}>
+      <div data-bbui-css={id} style={SCOPE_ROOT}>
+        <ScopeContext.Provider value={inner}>
+          <Renderer
+            response={program}
+            library={fence.library}
+            onAction={(event) => fence.onAction?.(event, { path, root: root.current })}
+            onParseResult={(result) => {
+              root.current = result?.root ?? null;
+              setPassword(hasPasswordInput(root.current));
+            }}
+            {...kept}
+          />
+        </ScopeContext.Provider>
+      </div>
+      {password ? <PasswordNote /> : null}
+    </div>
+  );
+}
+
 const Use = defineComponent({
   name: "Use",
   props: z.object({ name: z.string(), data: z.any().optional() }),
@@ -205,7 +239,6 @@ const Use = defineComponent({
     const scope = useContext(ScopeContext);
     const streaming = useStreaming();
     const rpc = useRpc<typeof rpcContract>();
-    const id = useScopeId("u");
     const name = typeof props.name === "string" && DEFINE_NAME.test(props.name) ? props.name : "";
     const threadId = fence?.threadId;
     const [source, setSource] = useState<Loaded<string | null>>({ state: "loading" });
@@ -223,30 +256,13 @@ const Use = defineComponent({
     const data = JSON.stringify(props.data ?? null);
     const program = useMemo(() => (source.state === "ready" && source.value ? programFor(source.value, name, JSON.parse(data)) : null), [source, name, data]);
     const path = `${scope.path ?? ""}${useCardId("Use", { statementId, props })}/`;
-    const inner = useMemo(() => ({ id, depth: scope.depth + 1, theme: scope.theme, path }), [id, scope.depth, scope.theme, path]);
-    const root = useRef<ElementNode | null>(null);
-    const kept = useProgramState(fence?.stateKey && `${fence.stateKey}/${path}`, root, streaming);
     if (scope.depth >= MAX_USE_DEPTH) return <EmptyState title={`"${name}" is nested too deep`} hint={`Uses go ${MAX_USE_DEPTH} levels deep at most; a component that Uses itself stops here.`} />;
     if (!name) return <EmptyState title="Use needs a component name" hint='Use("ticket", data), with a name an earlier reply gave Define.' />;
     if (streaming || source.state === "loading") return <Skeleton lines={2} />;
     if (source.state === "error") return <EmptyState title={`Couldn't load "${name}"`} hint={source.error} />;
     if (program === null || !fence?.library)
       return <EmptyState title={`No component named "${name}" in this thread`} hint={`An earlier reply defines it with Define("${name}", view, data).`} />;
-    return (
-      <div className="bbui-build-use" data-bbui-box={id}>
-        <div data-bbui-css={id} style={SCOPE_ROOT}>
-          <ScopeContext.Provider value={inner}>
-            <Renderer
-              response={program}
-              library={fence.library}
-              onAction={(event) => fence.onAction?.(event, { path, root: root.current })}
-              onParseResult={(result) => (root.current = result?.root ?? null)}
-              {...kept}
-            />
-          </ScopeContext.Provider>
-        </div>
-      </div>
-    );
+    return <Nested program={program} path={path} />;
   },
 });
 

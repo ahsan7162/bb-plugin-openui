@@ -10,7 +10,7 @@ import { DOCS, EXAMPLES, PROMPT, ROOT, SCHEMA } from "./generated/openui";
 import { cssProblems } from "./ui/css";
 import { hasPasswordInput } from "./ui/answers";
 import { ASK_FORM, ASK_TIMEOUT_MS, answerText, label, outcome } from "./ui/ask";
-import { DEFINE_NAME, MAX_DEFINE_CHARS, callArgs, definedNames } from "./ui/define";
+import { DEFINE_NAME, MAX_DEFINE_CHARS, MAX_USE_DEPTH, callArgs, definedNames } from "./ui/define";
 import { createDefines } from "./server/defines";
 import { MAX_MEDIA_BYTES, MAX_TEXT_BYTES, readThreadFile } from "./server/files";
 import { createWeb, WEB_SETTING, webMethods } from "./server/web";
@@ -30,6 +30,15 @@ export const rpcContract = defineRpcContract({
     // media: images and other binaries, allowed up to the larger limit.
     input: z.object({ threadId: z.string().min(1).max(64), path: z.string().min(1).max(1024), media: z.boolean().optional(), known: z.string().max(64).optional() }),
     output: fileResult,
+  },
+  // LiveFile: a program kept in a file, held back while it is cut off or half edited.
+  read_program: {
+    input: z.object({ threadId: z.string().min(1).max(64), path: z.string().min(1).max(1024), known: z.string().max(64).optional() }),
+    output: z.union([
+      z.object({ ok: z.literal(true), program: z.string(), sha256: z.string() }),
+      z.object({ ok: z.literal("same") }),
+      z.object({ ok: z.literal(false), error: z.string() }),
+    ]),
   },
   // Map and ImageSearch lookups (server/web.ts), behind the webLookups setting.
   ...webMethods,
@@ -51,10 +60,20 @@ export const rpcContract = defineRpcContract({
   },
 });
 
+// shortcut: the schema is typed `as const` JSON, which createParser accepts at runtime.
+const parse = (spec: string) => createParser(SCHEMA as never, ROOT).parse(spec);
+
+/** Why a program in a file can't be shown yet; "" when it can, mistakes that leave the rest standing included. */
+export function unfinished(spec: string): string {
+  const { root, meta } = parse(spec);
+  if (meta.unresolved.length > 0) return `undefined names: ${meta.unresolved.join(", ")}`;
+  if (meta.incomplete) return "it ends in the middle of a statement";
+  return root === null ? `it has no \`root = ${ROOT}(...)\`` : "";
+}
+
 /** Parse a program the way the renderer will once its stream ends; "" when it renders cleanly. */
 export function checkProgram(spec: string): string {
-  // shortcut: the schema is typed `as const` JSON, which createParser accepts at runtime.
-  const result = createParser(SCHEMA as never, ROOT).parse(spec);
+  const result = parse(spec);
   const problems: string[] = [];
   if (result.root === null) problems.push(`No root: define \`root = ${ROOT}(...)\`.`);
   for (const e of result.meta.errors) {
@@ -103,8 +122,25 @@ export default (bb: BbPluginApi) => {
   const defines = createDefines(bb.storage.kv);
   bb.events.on("thread.deleted", ({ thread }) => void defines.forget(thread.id).catch(() => {}));
 
-  const problemsOf = async (spec: string, threadId: string): Promise<string> => {
+  const readProgram = async (threadId: string, path: string, known?: string) => {
+    const file = await readThreadFile(bb, threadId, path, MAX_SPEC_CHARS * 4, known);
+    if (file.ok !== true) return file;
+    const problem = file.content.length > MAX_SPEC_CHARS ? `it is over ${MAX_SPEC_CHARS} characters` : unfinished(file.content);
+    return problem ? { ok: false as const, error: `${path} is not a whole OpenUI program: ${problem}` } : { ok: true as const, program: file.content, sha256: file.sha256 };
+  };
+
+  /** What is wrong with a block, and with the files it shows as cards. */
+  const problemsOf = async (spec: string, threadId: string, inside: readonly string[] = []): Promise<string> => {
     const problems = [checkProgram(spec)];
+    for (const path of spec.includes("LiveFile(") ? new Set(callArgs(spec, "LiveFile")) : []) {
+      if (inside.includes(path) || inside.length >= MAX_USE_DEPTH) {
+        problems.push(`${path} is shown inside itself or too deep`);
+        continue;
+      }
+      const file = await readProgram(threadId, path);
+      const problem = file.ok === true ? await problemsOf(file.program, threadId, [...inside, path]) : file.ok === false ? file.error : "";
+      if (problem) problems.push(`In LiveFile("${path}"): ${problem}`);
+    }
     if (spec.includes("Use(")) {
       const missing = missingUses(spec, await defines.names(threadId).catch(() => []));
       if (missing.length > 0) problems.push(`No Define in this thread for Use: ${missing.join(", ")}`);
@@ -182,6 +218,7 @@ export default (bb: BbPluginApi) => {
   const web = createWeb(bb.settings.define(WEB_SETTING));
   bb.rpc.register(rpcContract, {
     read_file: ({ threadId, path, media, known }) => readThreadFile(bb, threadId, path, media ? MAX_MEDIA_BYTES : MAX_TEXT_BYTES, known),
+    read_program: ({ threadId, path, known }) => readProgram(threadId, path, known),
     web_geocode: (input) => web.geocode(input),
     web_tile: (input) => web.tile(input),
     web_image_search: (input) => web.imageSearch(input),

@@ -8,6 +8,7 @@ Agents put OpenUI Lang blocks in their replies wherever a picture beats a paragr
 - **Numbers and graphs**: gauges, sparklines, treemaps, heatmaps, funnels, Sankey flows, waffles, rings, candlesticks, sunbursts, network graphs, ridgelines, word clouds and Mermaid diagrams.
 - **Decisions you can click**: weighted comparisons that re-rank live, options to pick from, and plans you approve before work starts. Your answer goes into your message box, together with any others, and you send it when ready.
 - **Questions the agent waits on**: when it can't go on without your answer, the agent opens a form above the message box. Send it and the agent carries on at once, or skip it.
+- **Cards that update in place**: a plan or the status of a long job lives in a file, and the card changes as the agent edits it. A changed plan asks for your approval again.
 - **Planning and reports**: roadmaps, kanban boards, timelines, estimates, milestones, test runs failures first, findings, coverage, CI pipelines, benchmarks and waterfalls.
 - **Code and BB project**: diffs, file snippets that open at the line, logs, stack traces, and the thread's changed files, commits and pull request. These follow changes while they are on screen.
 - **Tools and learning**: what-if calculators, quizzes, flashcards, checklists, time zones, tracked-changes edits, a regex tester, a cron explainer, maps and sandboxed HTML apps.

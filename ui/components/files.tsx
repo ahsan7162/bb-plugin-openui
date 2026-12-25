@@ -2,13 +2,17 @@
 // reply: a code snippet, a file link, an image, a build log, a stack trace and
 // transcripts compared word by word. Each reads through useThreadFile; the
 // parsers they use are pure, in ./files/, and tested in files.test.ts.
-import { useContext, useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
-import { Markdown, experimental_FileLink as FileLink, useSdk } from "@get-bb/plugin-sdk/app";
+import { useContext, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Markdown, experimental_FileLink as FileLink, useRpc, useSdk } from "@get-bb/plugin-sdk/app";
 import { defineComponent } from "@openuidev/react-lang";
 import { ChevronRight, CircleCheck, CircleX, FileText } from "lucide-react";
 import { z } from "zod/v4";
-import { FenceContext, useThreadFile } from "../data";
-import { Button, EmptyState, ErrorState, LoadedView, Skeleton, cx, fmt, useStreaming } from "./kit";
+import type { rpcContract } from "../../server";
+import { FILE_MS, FenceContext, ScopeContext, useThreadFile } from "../data";
+import { MAX_USE_DEPTH } from "../define";
+import { useRead } from "../live";
+import { Nested } from "./build";
+import { Button, EmptyState, ErrorState, LoadedView, Skeleton, Stale, cx, fmt, useCardId, useStreaming } from "./kit";
 import type { ExtraGroup } from "./types";
 import { imageSize } from "./files/image";
 import { exitWords, parseLog, type Log, type Run } from "./files/logs";
@@ -635,14 +639,59 @@ ref = TranscriptTrack("Reference", "Yes I can hear you fine. Great, we have twen
 base = TranscriptTrack("whisper base.en", "Yes I can hear you fine. Great, we have twenty five minutes so let's look at the transcript.")
 tiny = TranscriptTrack("whisper tiny.en", "Yes I can here you. Great we have twenty minutes so let us look at a transcript today.")`;
 
+// LiveFile
+
+const LiveFile = defineComponent({
+  name: "LiveFile",
+  description: "A card whose program is in a file: it changes in place when you edit the file. For a status, a plan, or a card kept in the project.",
+  props: z.object({ file: z.string() }),
+  component: ({ props, statementId }) => {
+    const threadId = useContext(FenceContext)?.threadId;
+    const scope = useContext(ScopeContext);
+    const rpc = useRpc<typeof rpcContract>();
+    const streaming = useStreaming();
+    const path = typeof props.file === "string" ? props.file.trim() : "";
+    const card = `${scope.path ?? ""}${useCardId("LiveFile", { statementId, props })}`;
+    const deep = scope.depth >= MAX_USE_DEPTH;
+    const known = useRef<{ path: string; version: string } | null>(null);
+    const loaded = useRead(
+      streaming || deep || !threadId || !path ? null : `${threadId}|${path}`,
+      async () => {
+        const file = await rpc.call("read_program", { threadId: threadId!, path, known: known.current?.path === path ? known.current.version : undefined });
+        if (file.ok === "same") return null;
+        if (!file.ok) return file;
+        known.current = { path, version: file.sha256 };
+        return { ok: true, value: { program: file.program, version: file.sha256 } };
+      },
+      FILE_MS,
+    );
+    if (deep) return <EmptyState title={`${path} is nested too deep`} hint={`Cards from files go ${MAX_USE_DEPTH} levels deep at most.`} />;
+    if (!path && !streaming) return <EmptyState title="LiveFile needs a file" hint='LiveFile("$BB_THREAD_STORAGE/status.openui")' />;
+    if (loaded.state === "loading") return <Skeleton />;
+    if (loaded.state === "error") return <ErrorState title="This card can't be shown yet" detail={loaded.error} />;
+    const { program, version } = loaded.value;
+    return (
+      <>
+        {/* A new version asks again: an approval of the old plan is not one of the new. */}
+        <Nested program={program} path={`${card}@${version.slice(0, 12)}/`} keep={`${card}/`} />
+        {loaded.stale ? <Stale /> : null}
+      </>
+    );
+  },
+});
+
 export const filesGroup: ExtraGroup = {
   name: "Workspace files",
   notes: [
     'Paths are workspace-relative, "$BB_THREAD_STORAGE/..." or "/tmp/..."; write the file first, then show it.',
+    'LiveFile is a card you update in place, for a plan that changes or the status of a long job: write an openui-lang program (root = Stack([...]), no ``` fence) to "$BB_THREAD_STORAGE/status.openui" and show it once. Then edit that file, only the lines that change; the card follows within seconds. A workspace path keeps the card in git. check_openui on a LiveFile block checks the file too. A changed file asks its questions again; what is typed in it stays.',
     "Logs and StackTrace take a file path or the text itself; long logs open at their tail.",
   ],
-  components: [Snippet, File, FileImage, Logs, StackTrace, Transcript, TranscriptTrack],
+  components: [Snippet, File, FileImage, Logs, StackTrace, Transcript, TranscriptTrack, LiveFile],
   examples: {
+    LiveFile: `root = Stack([intro, status])
+intro = TextContent("The import runs in the background. This card follows it:")
+status = LiveFile("$BB_THREAD_STORAGE/import-status.openui")`,
     Snippet: `root = Stack([intro, code])
 intro = TextContent("The retry backoff lives here:")
 code = Snippet("$BB_THREAD_STORAGE/retry.ts", 4, 12)`,

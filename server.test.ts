@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createFakePluginHost, makePluginAgentConfigurationContext } from "@get-bb/plugin-sdk/testing";
-import plugin, { checkProgram, componentDocs } from "./server";
+import plugin, { checkProgram, componentDocs, unfinished } from "./server";
 import { EXAMPLES } from "./generated/openui";
 
 test("every stock example parses cleanly", () => {
@@ -70,5 +70,40 @@ test("ask_openui waits on a form and returns the answer; a broken block never re
     (await harness.resolveAgentConfiguration(makePluginAgentConfigurationContext({ thread: { parentThreadId } }))).tools.map((tool) => tool.name);
   assert.ok((await names(null)).includes("ask_openui"));
   assert.deepEqual(await names("thr_parent"), []);
+  await harness.dispose();
+});
+
+test("a program in a file is held back while it is half written, not for a small mistake", () => {
+  const whole = 'root = Stack([a, b])\na = TextContent("hello")\nb = Buttons([Button("Yes"), Button("No")])';
+  assert.equal(unfinished(whole), "");
+  assert.equal(unfinished(`${whole}\nspare = TextContent("not shown")`), "");
+  for (const n of [0, 12, 30, 45, whole.length - 25, whole.length - 1]) assert.notEqual(unfinished(whole.slice(0, n)), "", `${n} characters`);
+});
+
+test("a block's check reads the files it shows as cards", async () => {
+  const files: Record<string, string> = {
+    "ok.openui": 'root = Stack([a])\na = TextContent("hi")',
+    "key.openui": 'root = Stack([a])\na = Input("key", "", "password")',
+    "loop.openui": 'root = Stack([a])\na = LiveFile("loop.openui")',
+  };
+  const { bb, harness } = createFakePluginHost({
+    sdk: {
+      threads: { get: async () => ({ environment: { path: "/work", hostId: "h" } }), storageLocation: async () => ({ storageRootPath: "/store", hostId: "h" }) },
+      files: {
+        read: async ({ path }: { path: string }) => {
+          const content = files[path.replace("/work/", "")];
+          if (content === undefined) throw Object.assign(new Error("no"), { status: 404 });
+          return { content, contentEncoding: "utf8", sizeBytes: content.length, sha256: `sha-${path}` };
+        },
+      },
+    } as never,
+  });
+  await plugin(bb);
+  const check = async (file: string) => JSON.stringify(await harness.callAgentTool("check_openui", { spec: `root = Stack([c])\nc = LiveFile("${file}")` }));
+  assert.match(await check("ok.openui"), /OK: the block/);
+  assert.match(await check("key.openui"), /bb secret request/);
+  assert.match(await check("loop.openui"), /inside itself/);
+  assert.match(await check("none.openui"), /file not found/);
+  assert.deepEqual(await harness.callRpc("read_program", { threadId: "t", path: "ok.openui", known: "sha-/work/ok.openui" }), { ok: "same" });
   await harness.dispose();
 });

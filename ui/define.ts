@@ -7,6 +7,7 @@ import { mergeStatements, parseExpression, split, tokenize, walkAST, type ASTNod
 export const DEFINE_NAME = /^[a-z][a-z0-9-]{0,39}$/;
 export const MAX_DEFINE_CHARS = 30_000; // one block's source
 export const MAX_DEFINES = 50; // names per thread
+export const MAX_USE_DEPTH = 3; // programs inside programs (Use, LiveFile); one that shows itself stops here
 
 type Statement = { id: string; ast: ASTNode | null };
 

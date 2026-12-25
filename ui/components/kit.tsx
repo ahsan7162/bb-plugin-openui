@@ -3,6 +3,7 @@
 // Styles and tokens are in kit.css (see DESIGN.md); CSS is loaded by styles.css, never imported here.
 import { useContext, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
 import { BuiltinActionType, useIsStreaming, useStateField, useTriggerAction } from "@openuidev/react-lang";
+import { ShieldAlert } from "lucide-react";
 import { FenceContext, ScopeContext, type Loaded } from "../data";
 import { useMotion } from "../motion";
 
@@ -40,6 +41,16 @@ export function ErrorState({ title, detail }: { title: string; detail?: string }
       <span className="bbui-head">{title}</span>
       {detail ? <span className="bbui-label">{detail}</span> : null}
     </div>
+  );
+}
+
+/** Under a program with a password field: every answer goes to the agent. */
+export function PasswordNote() {
+  return (
+    <p className="bbui-exposed" role="note">
+      <ShieldAlert size={14} strokeWidth={1.75} aria-hidden={true} />
+      The agent can read what you type in the password field. Don't put a real key or password there: ask it to use bb's secret form.
+    </p>
   );
 }
 

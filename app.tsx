@@ -15,9 +15,9 @@ import {
   type PluginPendingInteractionProps,
 } from "@get-bb/plugin-sdk/app";
 import { BuiltinActionType, Renderer, type ActionEvent, type ElementNode } from "@openuidev/react-lang";
-import { CircleCheck, PencilLine, ShieldAlert } from "lucide-react";
+import { CircleCheck, PencilLine } from "lucide-react";
 import { answerLines, asksPassword, collectForms, hasPasswordInput, missingAnswers, qa, questionOf, toModelMessage } from "./ui/answers";
-import { ErrorState } from "./ui/components/kit";
+import { ErrorState, PasswordNote } from "./ui/components/kit";
 import { takeClicked } from "./ui/components/stock";
 import { DiagramView } from "./ui/Diagram";
 import { FenceContext } from "./ui/data";
@@ -197,12 +197,7 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
             setFailed(result === null || result.root === null);
           }}
         />
-        {password ? (
-          <p className="bbui-exposed" role="note">
-            <ShieldAlert size={14} strokeWidth={1.75} aria-hidden={true} />
-            The agent can read what you type in the password field. Don't put a real key or password there: ask it to use bb's secret form.
-          </p>
-        ) : null}
+        {password ? <PasswordNote /> : null}
         <Receipts answers={answers} waiting={forms ? "Your answer" : "In your message"} onUndo={(question) => outbox.undo(block, question)} />
       </LookFence>
     </FenceContext.Provider>

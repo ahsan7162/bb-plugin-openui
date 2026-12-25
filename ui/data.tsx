@@ -44,7 +44,8 @@ const MEDIA_TYPES: Record<string, string> = {
   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml", avif: "image/avif",
 };
 
-const FILE_MS = 3000;
+/** How often a file on screen is read again. */
+export const FILE_MS = 3000;
 
 /** Reads a text file and follows its changes, or with `media` an image as a data URL, once. Null path = idle in loading state. */
 export function useThreadFile(path: string | null | undefined, { media = false } = {}): Loaded<string> {

@@ -162,6 +162,7 @@ Every finished block also has two buttons on hover: **Open wide** shows it over 
 | Logs | Build or server output: source is a log file path or the text itself (ANSI and JSONL fine); errors and warnings counted and jumpable. |
 | StackTrace | An error and its stack (JS/TS, Python, Java/Kotlin, Go, Rust, Ruby): trace is the printed text or a file path. |
 | Transcript | Transcripts compared word by word: the first track is the reference; each other track gets its word error rate and its substitutions, deletions and insertions marked. |
+| LiveFile | A card whose program is in a file: the agent edits the file and the same card changes in place, keeping what you typed. For a status, a plan, or a card kept in git. |
 
 ### Reports
 

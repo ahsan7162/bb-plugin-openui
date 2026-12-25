@@ -1393,6 +1393,7 @@ export const planningGroup: ExtraGroup = {
   notes: [
     "Dates are yyyy-mm-dd; months yyyy-mm.",
     "Plan, Decision and Choice put the user's answer in their message box; several in one reply are answered in one message.",
+    'A plan or status that will change while you work: keep it in a file and show it with LiveFile (openui_components has it), so you edit the file and the same card changes.',
     "Offering options to pick from (directions, designs, approaches)? Use Choice, not prose plus Buttons; use Decision only when options score against criteria.",
   ],
   components: [
