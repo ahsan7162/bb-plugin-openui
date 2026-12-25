@@ -824,7 +824,7 @@ function ChoiceImage({ src, alt }: { src: string; alt: string }) {
   );
 }
 
-function ChoiceView({ card, options, question, other }: { card: string; options: z.infer<typeof choiceOption>[]; question?: string; other?: string }) {
+function ChoiceView({ card, options, question, other, side }: { card: string; options: z.infer<typeof choiceOption>[]; question?: string; other?: string; side: boolean }) {
   const streaming = useStreaming();
   const { ask, answer } = useAsk(card);
   const [draft, setDraft] = useKept(card, "other", "");
@@ -847,9 +847,9 @@ function ChoiceView({ card, options, question, other }: { card: string; options:
     const step = list && list.children.length > 1 ? (list.children[1] as HTMLElement).offsetLeft - (list.children[0] as HTMLElement).offsetLeft : 0;
     if (list && step > 0) setActive(Math.min(options.length - 1, Math.round(list.scrollLeft / step)));
   };
-  const many = options.length > 1;
+  const many = options.length > 1 && !side;
   return (
-    <section className="bbui bbui-planning-choice" aria-label={question || "Choose an option"} aria-roledescription="carousel">
+    <section className="bbui bbui-planning-choice" aria-label={question || "Choose an option"} aria-roledescription={side ? undefined : "carousel"}>
       <div className="bbui-planning-choice-top">
         {question ? <p className="bbui-head">{question}</p> : <span />}
         {many ? (
@@ -864,12 +864,12 @@ function ChoiceView({ card, options, question, other }: { card: string; options:
           </div>
         ) : null}
       </div>
-      <ul ref={track} className="bbui-planning-choices" data-many={many || undefined} onScroll={onScroll} tabIndex={0} aria-label="Options">
+      <ul ref={track} className="bbui-planning-choices" data-many={many || undefined} data-side={side || undefined} onScroll={side ? undefined : onScroll} tabIndex={side ? undefined : 0} aria-label="Options">
         {options.map((o, i) => (
           <li
             key={o.title}
             className="bbui-planning-choice-card"
-            aria-roledescription="slide"
+            aria-roledescription={side ? undefined : "slide"}
             aria-label={`${i + 1} of ${options.length}: ${o.title}`}
             data-recommended={o.recommended || undefined}
             data-picked={picked === o.title || undefined}
@@ -943,16 +943,16 @@ function ChoiceView({ card, options, question, other }: { card: string; options:
 
 const Choice = defineComponent({
   name: "Choice",
-  props: z.object({ options: z.array(ChoiceOption.ref), question: z.string().optional(), other: z.string().optional() }),
+  props: z.object({ options: z.array(ChoiceOption.ref), question: z.string().optional(), other: z.string().optional(), sideBySide: z.boolean().optional() }),
   description:
-    'Options the user picks from, one large slide each in a carousel (arrows, dots, swipe): directions, designs, approaches. Each slide shows its image full width, then the points and a button labelled with the title that answers "Go with <title>". other (a placeholder, "" for the default) adds a free-text answer box.',
+    'Options the user picks from, one large slide each in a carousel (arrows, dots, swipe): directions, designs, approaches. Each slide shows its image full width, then the points and a button labelled with the title that answers "Go with <title>". other (a placeholder, "" for the default) adds a free-text answer box. sideBySide: true shows all options at once, to compare 2 to 4.',
   component: ({ props, statementId }) => {
     const card = useCardId("Choice", { statementId, props });
     const options = rows<z.infer<typeof choiceOption>>(props.options)
       .filter((o) => o.title)
       .map((o) => ({ ...o, title: o.title! }));
     if (options.length === 0) return <EmptyState title="No options yet" hint="Add ChoiceOption(title, points)." />;
-    return <ChoiceView card={card} options={options} question={props.question || undefined} other={typeof props.other === "string" ? props.other : undefined} />;
+    return <ChoiceView card={card} options={options} question={props.question || undefined} other={typeof props.other === "string" ? props.other : undefined} side={props.sideBySide === true} />;
   },
 });
 

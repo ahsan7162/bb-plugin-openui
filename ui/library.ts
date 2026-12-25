@@ -16,7 +16,7 @@ import type { ExtraGroup } from "./components/types";
 
 export const DROPPED = new Set(["ImageGallery", "Carousel"]);
 /** The plugin's inputs that may sit in a FormControl (they register form state like the built-ins). */
-const FORM_INPUTS = new Set(["Stepper", "Rating", "ListEditor", "Swatches"]);
+const FORM_INPUTS = new Set(["Stepper", "Rating", "ListEditor", "Rank", "Swatches"]);
 /**
  * The only components the core prompt describes in full: what nearly every reply uses. Every
  * other component (OpenUI's and the plugin's) is named in the prompt's index and described on

@@ -1,14 +1,14 @@
 // Inputs and learning: small controls a program can read through a $binding (Stepper, Rating,
-// ListEditor, Swatches), one-click follow-ups, a Timer, and step-at-a-time learning blocks
+// ListEditor, Rank, Swatches), one-click follow-ups, a Timer, and step-at-a-time learning blocks
 // (Quiz, Flashcards, Walkthrough). Styles: inputs.css. Pure logic: inputs/logic.ts.
 import { useEffect, useId, useRef, useState } from "react";
 import { defineComponent, reactive, useStateField } from "@openuidev/react-lang";
 import { Markdown } from "@get-bb/plugin-sdk/app";
 import { z } from "zod/v4";
-import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, Copy, CornerDownRight, Minus, Pause, Play, Plus, RotateCcw, Star, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, Copy, CornerDownRight, Minus, Pause, Pipette, Play, Plus, RotateCcw, Star, X } from "lucide-react";
 import { Button, Ring, cx, fmt, useAsk, useCardId, useKept, useStreaming } from "./kit";
 import type { ExtraGroup } from "./types";
-import { clock, codeFence, halfStep, moveItem, nextStreak, quizScore, removeAt, replaceAt, starFill, stepTo, whatIfDelta } from "./inputs/logic";
+import { clock, codeFence, halfStep, moveItem, nextStreak, orderOf, quizScore, removeAt, replaceAt, starFill, stepTo, whatIfDelta } from "./inputs/logic";
 import { burst } from "./expressive/confetti";
 
 const ICON = { size: 16, strokeWidth: 1.75, "aria-hidden": true } as const;
@@ -220,16 +220,100 @@ const ListEditor = defineComponent({
   },
 });
 
+// ---------------------------------------------------------------- Rank
+
+const Rank = defineComponent({
+  name: "Rank",
+  description: "Items the user puts in order, best first, with up and down buttons (priorities, preferences). Bind value to a $var to read the order.",
+  props: z.object({
+    name: z.string(),
+    items: z.array(z.string()),
+    value: reactive(z.array(z.string()).optional()),
+    label: z.string().optional(),
+  }),
+  component: ({ props }) => {
+    const streaming = useStreaming();
+    const field = useStateField(props.name, props.value);
+    const [moved, setMoved] = useState("");
+    const labelId = useId();
+    const order = orderOf(strings(props.items), field.value);
+    const move = (i: number, dir: -1 | 1) => {
+      const next = moveItem(order, i, dir);
+      field.setValue(next);
+      setMoved(`${order[i]} is now ${next.indexOf(order[i]!) + 1} of ${order.length}`);
+    };
+    return (
+      <div className="bbui bbui-inputs-stack" role="group" aria-labelledby={labelId}>
+        <span className="bbui-label" id={labelId}>
+          {props.label ?? "Best first"}
+        </span>
+        {/* Keyed by item: the focus moves with the row, so one key pressed twice moves it two places. */}
+        <ol className="bbui-inputs-rows">
+          {order.map((item, i) => (
+            <li key={item} className="bbui-inputs-row bbui-inputs-rank">
+              <span className="bbui-inputs-rank-n" aria-hidden="true">{i + 1}</span>
+              <span className="bbui-inputs-rank-item">{item}</span>
+              {([-1, 1] as const).map((dir) => {
+                // aria-disabled, not disabled: a disabled button would drop the focus when its row reaches an end.
+                const end = i + dir < 0 || i + dir >= order.length;
+                return (
+                  <Button key={dir} className="bbui-inputs-icon" aria-label={`Move ${item} ${dir < 0 ? "up" : "down"}`} disabled={streaming} aria-disabled={end || undefined} onClick={() => !end && move(i, dir)}>
+                    {dir < 0 ? <ArrowUp {...ICON} /> : <ArrowDown {...ICON} />}
+                  </Button>
+                );
+              })}
+            </li>
+          ))}
+        </ol>
+        <span className="bbui-inputs-sr" aria-live="polite">{moved}</span>
+      </div>
+    );
+  },
+});
+
 // ---------------------------------------------------------------- Swatches
+
+/** Any colour the user wants: the browser's picker behind the chip, or a CSS colour typed beside it. */
+function OwnColor({ value, label, disabled, onPick }: { value: string; label: string; disabled: boolean; onPick: (color: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const typed = draft?.trim() ?? "";
+  const bad = typed !== "" && !CSS.supports("color", typed);
+  const commit = () => {
+    if (typed && !bad) onPick(typed);
+    setDraft(null);
+  };
+  return (
+    <div className="bbui-inputs-row">
+      <label className="bbui-inputs-chip bbui-inputs-own" style={value ? { backgroundColor: value } : undefined}>
+        {value ? null : <Pipette {...ICON} />}
+        {/* The native picker knows only #rrggbb, so the chip shows the colour and the input behind it stays clear. */}
+        <input type="color" aria-label={`${label}: pick your own`} value={/^#[0-9a-f]{6}$/i.test(value) ? value : "#000000"} disabled={disabled} onChange={(e) => onPick(e.target.value)} />
+      </label>
+      <input
+        className="bbui-inputs-field bbui-mono"
+        value={draft ?? value}
+        placeholder="Your own, e.g. #2563EB"
+        aria-label={`${label}: type a colour`}
+        aria-invalid={bad || undefined}
+        spellCheck={false}
+        disabled={disabled}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === "Enter" && commit()}
+      />
+    </div>
+  );
+}
 
 const Swatches = defineComponent({
   name: "Swatches",
-  description: 'CSS colours, plain or {value, name}. Click copies the value; with name or value ($var) it also picks one, e.g. Swatches(["#2563EB"], "accent", $accent).',
+  description: 'CSS colours, plain or {value, name}. Click copies the value; with name or value ($var) it also picks one, e.g. Swatches(["#2563EB"], "accent", $accent). custom: true adds a picker for any other colour.',
   props: z.object({
     colors: z.array(z.union([z.string(), z.object({ value: z.string(), name: z.string().optional() })])),
     name: z.string().optional(),
     value: reactive(z.string().optional()),
     label: z.string().optional(),
+    custom: z.boolean().optional(),
   }),
   component: ({ props }) => {
     const streaming = useStreaming();
@@ -285,6 +369,14 @@ const Swatches = defineComponent({
             );
           })}
         </ul>
+        {picking && props.custom === true ? (
+          <OwnColor
+            value={typeof field.value === "string" && !colors.some((c) => c.value === field.value) ? field.value : ""}
+            label={props.label ?? "Colour"}
+            disabled={streaming}
+            onPick={field.setValue}
+          />
+        ) : null}
         <span className={cx("bbui-label", copied && !copied.ok ? "bbui-inputs-bad" : "bbui-inputs-sr")} aria-live="polite">
           {status}
         </span>
@@ -763,7 +855,7 @@ export const inputsGroup: ExtraGroup = {
     "Quiz, Flashcards and Walkthrough take child items (QuizQuestion, Flashcard, WalkthroughStep), one per line.",
     "Expressions recompute live as inputs change: + - * / on $vars and numbers, @Round(x, digits), and @Sum, @Avg, @Min, @Max over a list ([a, b]). WhatIf lays out inputs and outputs built that way.",
   ],
-  components: [Stepper, Rating, ListEditor, Swatches, FollowUps, Timer, Quiz, QuizQuestion, Flashcards, Flashcard, Walkthrough, WalkthroughStep, WhatIf],
+  components: [Stepper, Rating, ListEditor, Rank, Swatches, FollowUps, Timer, Quiz, QuizQuestion, Flashcards, Flashcard, Walkthrough, WalkthroughStep, WhatIf],
   examples: {
     WhatIf: `root = Stack([calc])
 $seats = 25
@@ -788,10 +880,13 @@ $labels = ["bug", "upload"]
 header = CardHeader("Labels for issue 142")
 labels = ListEditor("labels", $labels, "Labels", "Add a label")
 apply = Buttons([Button("Apply labels", @ToAssistant("Apply these labels to issue 142", $labels), "primary")])`,
+    Rank: `root = Stack([f])
+f = Form("plan", Buttons([Button("Use this order", @ToAssistant("Work in this order"), "primary")]), [order])
+order = FormControl("What should I fix first?", Rank("order", ["Slow search", "Broken CSV export", "Dark mode contrast"]))`,
     Swatches: `root = Stack([header, accent])
 $accent = "#2563EB"
 header = CardHeader("Choose an accent", "Click a colour to pick it and copy its value")
-accent = Swatches(["#2563EB", {value: "oklch(0.62 0.17 150)", name: "Leaf"}, {value: "rebeccapurple", name: "Purple"}, {value: "#E11D48", name: "Rose"}], "accent", $accent, "Accent colour")`,
+accent = Swatches(["#2563EB", {value: "oklch(0.62 0.17 150)", name: "Leaf"}, {value: "rebeccapurple", name: "Purple"}, {value: "#E11D48", name: "Rose"}], "accent", $accent, "Accent colour", true)`,
     FollowUps: `root = Stack([summary, next])
 summary = TextContent("Five days in Lisbon for two comes to about **1,240 EUR**: the flat 610, flights 380 and food 250.")
 next = FollowUps(["Where can we save the most?", "Plan the five days hour by hour", "How does Porto compare for the same week?"])`,

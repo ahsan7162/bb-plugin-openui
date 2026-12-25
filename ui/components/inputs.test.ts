@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clock, codeFence, halfStep, moveItem, nextStreak, quizScore, removeAt, replaceAt, starFill, stepTo, whatIfDelta } from "./inputs/logic";
+import { clock, codeFence, halfStep, moveItem, nextStreak, orderOf, quizScore, removeAt, replaceAt, starFill, stepTo, whatIfDelta } from "./inputs/logic";
 
 test("stepTo rounds to the step and clamps", () => {
   assert.equal(stepTo(0.1, 0.2, 0.1), 0.3);
@@ -16,6 +16,11 @@ test("list edits keep edges and order", () => {
   assert.deepEqual(moveItem(["a", "b", "c"], 1, 1), ["a", "c", "b"]);
   assert.deepEqual(removeAt(["a", "b", "c"], 1), ["a", "c"]);
   assert.deepEqual(replaceAt(["a", "b"], 0, "z"), ["z", "b"]);
+});
+
+test("a ranking keeps the user's order when the items change", () => {
+  assert.deepEqual(orderOf(["a", "b", "c"], undefined), ["a", "b", "c"]);
+  assert.deepEqual(orderOf(["a", "b", "c"], ["c", "gone", "a", "c"]), ["c", "a", "b"]);
 });
 
 test("clock formats minutes and hours", () => {

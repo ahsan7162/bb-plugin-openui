@@ -112,7 +112,8 @@ Every finished block also has two buttons on hover: **Open wide** shows it over 
 | Stepper | A count with minus and plus buttons and a typed field (guests, servings, seats). |
 | Rating | 1 to max stars (default 5) picked by click or arrow keys. |
 | ListEditor | An editable list of short strings: add, edit, reorder and remove (labels, steps, names). |
-| Swatches | CSS colours, plain or {value, name}. |
+| Rank | Items the user puts in order, best first; the answer lists them numbered. |
+| Swatches | CSS colours, plain or {value, name}, to copy or pick; `custom` adds a picker for any other colour. |
 | FollowUps | Suggested next questions as a quiet list; a click puts that prompt in the message box. |
 | Timer | A countdown from seconds with start, pause and reset; a stopwatch when seconds is omitted. |
 | Quiz | A self-check quiz, one question at a time, with the score at the end and a button to share it. |
@@ -131,7 +132,7 @@ Every finished block also has two buttons on hover: **Open wide** shows it over 
 | Status | Workstream health rows: worded status, progress, owner, due and a note. |
 | Plan | A plan the user approves before work starts: numbered steps with files, risk and estimate, then Approve or Change something. |
 | Decision | Weighted comparison the user tunes: weights (0-5, default 3) per criterion re-rank options live; Go with X puts the pick in the message box. |
-| Choice | Options the user picks from, one large slide each in a carousel (arrows, dots, swipe): directions, designs, approaches. |
+| Choice | Options the user picks from, one large slide each in a carousel (arrows, dots, swipe): directions, designs, approaches; `sideBySide` shows them all at once to compare. |
 | Estimate | Three-point estimates: a range bar and PERT mean per task, total P50 and P90. |
 | Acceptance | Is it really done: criteria with worded status and evidence, summary counts. |
 | Milestones | A journey as stepping stones on a curving path: done, You are here, and what's next. |

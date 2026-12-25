@@ -92,6 +92,11 @@
 .bbui-inputs-row .bbui-inputs-field { flex-basis: 10rem; }
 .bbui-inputs-rows .bbui-inputs-row { flex-wrap: nowrap; gap: var(--bbui-s1); }
 
+/* Rank */
+.bbui-inputs-rank { padding: var(--bbui-s1) var(--bbui-s1) var(--bbui-s1) var(--bbui-s2); border: 1px solid var(--bbui-rule); border-radius: var(--bbui-r-control); }
+.bbui-inputs-rank-n { flex: none; min-width: 1.5em; color: var(--bbui-muted); font: var(--bbui-small); font-variant-numeric: tabular-nums; }
+.bbui-inputs-rank-item { flex: 1; overflow-wrap: anywhere; }
+
 /* Swatches */
 .bbui-inputs-palette {
   list-style: none;
@@ -111,6 +116,9 @@
   border-radius: var(--bbui-r-control);
   box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--bbui-ink) 14%, transparent);
 }
+.bbui-inputs-own { position: relative; display: grid; place-items: center; width: 32px; height: 32px; color: var(--bbui-muted); outline: 2px solid transparent; outline-offset: 2px; }
+.bbui-inputs-own > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.bbui-inputs-own:focus-within { outline-color: var(--bbui-ring); }
 .bbui-inputs-swatch-text { display: grid; flex: 1; min-width: 0; }
 .bbui-inputs-swatch-value { color: var(--bbui-muted); overflow-wrap: anywhere; }
 .bbui-inputs-copy { color: var(--bbui-muted); opacity: 0; transition: opacity var(--bbui-micro) var(--bbui-ease-out); }

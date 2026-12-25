@@ -30,6 +30,15 @@ test("touched fields send what was picked", () => {
   assert.deepEqual(answerLines(forms, state, "thesis"), ["Does this fit? Adjust first", "Phases: Two", "Anything else? Darker charts"]);
 });
 
+test("a ranking sends its order, numbered, touched or not; a colour of the user's own is sent as it is", () => {
+  const program = `root = Stack([f])
+f = Form("p", Buttons([Button("Go")]), [FormControl("First?", Rank("order", ["Search", "Export", "Contrast"])), FormControl("Accent", Swatches([{value: "#e11d48", name: "Rose"}], "accent", null, null, true))])`;
+  const both = collectForms(createParser(SCHEMA as never, ROOT).parse(program).root);
+  assert.deepEqual(answerLines(both, undefined, "p"), ["First? 1. Search, 2. Export, 3. Contrast", "Accent: No answer"]);
+  const state = { p: { order: { value: ["Contrast", "Search", "Export"] }, accent: { value: "#123456" } } };
+  assert.deepEqual(answerLines(both, state, "p"), ["First? 1. Contrast, 2. Search, 3. Export", "Accent: #123456"]);
+});
+
 test("an action's context travels as one capped line under the message", () => {
   assert.equal(contextLine(undefined), "");
   assert.equal(contextLine(null), "");

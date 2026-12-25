@@ -2,11 +2,12 @@
 // "question answer" line per field, in the form's order, with option labels
 // instead of values and each field's default when it was never touched.
 import type { ActionEvent, ElementNode } from "@openuidev/react-lang";
+import { orderOf } from "./components/inputs/logic";
 
 type Field = {
   name: string;
   question: string;
-  kind: "multi" | "single" | "plain";
+  kind: "multi" | "single" | "plain" | "order";
   /** value (or item name for multi) -> label */
   options: Map<string, string>;
   fallback: unknown;
@@ -44,6 +45,10 @@ function readField(question: string, input: ElementNode): Field | null {
       props.colors.map((c) => (typeof c === "string" ? [c, c] : [String((c as { value: unknown }).value), text((c as { name?: unknown }).name) ?? String((c as { value: unknown }).value)])) as [string, string][],
     );
     return { name, question, kind: "single", options, fallback: props.value };
+  }
+  if (input.typeName === "Rank") {
+    const items = (Array.isArray(props.items) ? props.items : []).filter((item): item is string => typeof item === "string");
+    return { name, question, kind: "order", options: new Map(items.map((item) => [item, item])), fallback: props.value };
   }
   const items = (Array.isArray(props.items) ? props.items : []).filter(isElement);
   // Checkbox-like groups: each item is its own named boolean.
@@ -137,6 +142,7 @@ function answerOf(field: Field, raw: unknown): string {
     const picked = [...field.options].filter(([name]) => (checked as Record<string, unknown>)[name] === true).map(([, label]) => label);
     return picked.length > 0 ? picked.join(", ") : "None";
   }
+  if (field.kind === "order") return orderOf([...field.options.keys()], value).map((item, i) => `${i + 1}. ${item}`).join(", ") || "No answer";
   if (value === undefined || value === null || value === "") return "No answer";
   if (value instanceof Date) return day(value);
   if (typeof value === "object" && "from" in value) return [value.from, (value as { to?: unknown }).to].flatMap((d) => (d instanceof Date ? [day(d)] : [])).join(" to ") || "No answer";

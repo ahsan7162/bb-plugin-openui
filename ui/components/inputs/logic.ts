@@ -19,6 +19,12 @@ export function moveItem<T>(list: readonly T[], i: number, dir: -1 | 1): T[] {
   return next;
 }
 
+/** The items in the user's order: only what is still an item, each once, with new ones at the end. */
+export function orderOf(items: readonly string[], order: unknown): string[] {
+  const kept = Array.isArray(order) ? order.filter((v) => items.includes(v)) : [];
+  return [...new Set([...kept, ...items])];
+}
+
 export const removeAt = <T>(list: readonly T[], i: number): T[] => list.filter((_, k) => k !== i);
 export const replaceAt = <T>(list: readonly T[], i: number, item: T): T[] => list.map((v, k) => (k === i ? item : v));
 

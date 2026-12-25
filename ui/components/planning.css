@@ -419,6 +419,8 @@
   transition: border-color var(--bbui-micro) var(--bbui-ease-out);
 }
 .bbui-planning-choices[data-many] > .bbui-planning-choice-card { flex-basis: 88%; }
+/* Side by side: every option in view, in as many columns as fit. */
+.bbui-planning-choices[data-side] { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); overflow: visible; }
 .bbui-planning-choice-card[data-recommended] { border-color: color-mix(in oklch, var(--bbui-accent) 45%, var(--bbui-rule)); }
 .bbui-planning-choice-card[data-picked] { border-color: var(--bbui-success); box-shadow: inset 0 0 0 1px var(--bbui-success); }
 /* The whole picture at its own aspect ratio, never cropped; the 16:9 box only holds the loading and error states. */
