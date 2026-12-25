@@ -224,7 +224,7 @@ const ListEditor = defineComponent({
 
 const Rank = defineComponent({
   name: "Rank",
-  description: "Items the user puts in order, best first, with up and down buttons (priorities, preferences). Bind value to a $var to read the order.",
+  description: "Items the user puts in order, best first, with up and down buttons (priorities, preferences). To read the order, bind value to a $var that starts with the same items.",
   props: z.object({
     name: z.string(),
     items: z.array(z.string()),

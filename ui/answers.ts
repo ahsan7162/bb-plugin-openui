@@ -13,6 +13,7 @@ type Field = {
   fallback: unknown;
   /** The $variable the field writes instead of the form ("$city"); its value is in the program's state. */
   bound?: string;
+  required?: boolean;
 };
 
 const isElement = (value: unknown): value is ElementNode =>
@@ -32,7 +33,8 @@ const variable = (prop: unknown) => ((prop as { k?: unknown } | undefined)?.k ==
 function fieldOf(question: string, input: ElementNode): Field | null {
   const bound = variable(input.props.value);
   const field = readField(question, bound ? { ...input, props: { ...input.props, value: undefined } } : input);
-  return field && bound ? { ...field, bound } : field;
+  const required = (input.props.rules as { required?: unknown } | null | undefined)?.required === true;
+  return field && { ...field, ...(bound ? { bound } : {}), ...(required ? { required } : {}) };
 }
 
 function readField(question: string, input: ElementNode): Field | null {
@@ -157,6 +159,22 @@ function answerOf(field: Field, raw: unknown): string {
 /** A state entry's value: form inputs wrap theirs with the component's type. */
 const plain = (entry: unknown) => (typeof entry === "object" && entry !== null && "value" in entry ? entry.value : entry);
 
+const nameOf = (field: Field) => field.question.trim() || field.name;
+
+/** What the user answered to a field, wherever its value is kept. */
+function given(form: string, field: Field, state: Record<string, unknown> | undefined): string {
+  const fields = (state?.[form] ?? {}) as Record<string, { value?: unknown } | undefined>;
+  return answerOf(field, field.bound ? plain(state?.[field.bound]) : fields[field.name]?.value);
+}
+
+/**
+ * The required fields still empty, by their question.
+ * shortcut: the other rules (email, min, pattern) are only checked by a form's own button; check them here too if a
+ * waiting form sends values that break them.
+ */
+export const missingAnswers = (forms: Map<string, Field[]>, state: Record<string, unknown> | undefined): string[] =>
+  [...forms].flatMap(([form, fields]) => fields.filter((f) => f.required && ["No answer", "None"].includes(given(form, f, state))).map(nameOf));
+
 /** "Question? Answer" lines for one form (or every form when formName is absent). */
 export function answerLines(
   forms: Map<string, Field[]>,
@@ -165,10 +183,7 @@ export function answerLines(
 ): string[] {
   const names = formName !== undefined ? [formName] : [...forms.keys()];
   return names.flatMap((form) => {
-    const state = (formState?.[form] ?? {}) as Record<string, { value?: unknown } | undefined>;
-    return (forms.get(form) ?? []).map((field) => {
-      return qa(field.question.trim() || field.name, answerOf(field, field.bound ? plain(formState?.[field.bound]) : state[field.name]?.value));
-    });
+    return (forms.get(form) ?? []).map((field) => qa(nameOf(field), given(form, field, formState)));
   });
 }
 

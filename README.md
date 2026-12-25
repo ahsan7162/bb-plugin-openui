@@ -72,7 +72,7 @@ On top of OpenUI's standard library (cards, tables, charts, forms, tabs and more
 
 When an agent can't go on without an answer, its `ask_openui` tool opens a block as a form above the message box, with Send and Skip. The agent waits and gets the answer as soon as the form is sent; the draft in the message box stays as it was.
 
-Answers go to the agent, so no block asks for a key or password: `check_openui` and `ask_openui` refuse a password field and point to `bb secret request`, bb's own form that writes the value to a file the agent does not read.
+Answers go to the agent, so don't type a key or password into a block. `ask_openui` refuses a password field, `check_openui` reports it, and a block that still shows one carries a warning. For secrets there is `bb secret request`, bb's own form that writes the value to a file the agent does not read.
 
 Every finished block also has two buttons on hover: **Open wide** shows it over the chat at up to 1400px (Escape closes it, inputs keep their values) and **Copy as image** puts a PNG on the clipboard, or saves it when the clipboard refuses. Blocks the user watched stream in play a short entrance once (bars grow, lines trace, figures count up); blocks from history and reduced motion show the final state.
 

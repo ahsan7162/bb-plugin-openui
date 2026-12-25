@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createParser } from "@openuidev/lang-core";
 import { ROOT, SCHEMA } from "../generated/openui";
-import { answerLines, collectForms, contextLine, keepable, MAX_CONTEXT_CHARS, questionOf, toModelMessage } from "./answers";
+import { answerLines, collectForms, contextLine, keepable, MAX_CONTEXT_CHARS, missingAnswers, questionOf, toModelMessage } from "./answers";
 
 const program = `root = Stack([form])
 form = Form("thesis", btns, [f1, f2, f3])
@@ -37,6 +37,15 @@ f = Form("p", Buttons([Button("Go")]), [FormControl("First?", Rank("order", ["Se
   assert.deepEqual(answerLines(both, undefined, "p"), ["First? 1. Search, 2. Export, 3. Contrast", "Accent: No answer"]);
   const state = { p: { order: { value: ["Contrast", "Search", "Export"] }, accent: { value: "#123456" } } };
   assert.deepEqual(answerLines(both, state, "p"), ["First? 1. Contrast, 2. Search, 3. Export", "Accent: #123456"]);
+});
+
+test("a required field with no answer is named, a bound one too", () => {
+  const program = `root = Stack([f])
+$city = ""
+f = Form("p", Buttons([Button("Go")]), [FormControl("Who?", Input("who", "", "text", {required: true})), FormControl("City", Input("city", "", "text", {required: true}, $city)), FormControl("Notes", Input("notes"))])`;
+  const both = collectForms(createParser(SCHEMA as never, ROOT).parse(program).root);
+  assert.deepEqual(missingAnswers(both, { $city: "" }), ["Who?", "City"]);
+  assert.deepEqual(missingAnswers(both, { p: { who: { value: "Sam" } }, $city: "Rome" }), []);
 });
 
 test("an action's context travels as one capped line under the message", () => {

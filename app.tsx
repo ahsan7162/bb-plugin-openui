@@ -16,7 +16,7 @@ import {
 } from "@get-bb/plugin-sdk/app";
 import { BuiltinActionType, Renderer, type ActionEvent, type ElementNode } from "@openuidev/react-lang";
 import { CircleCheck, PencilLine, ShieldAlert } from "lucide-react";
-import { answerLines, asksPassword, collectForms, hasPasswordInput, qa, questionOf, toModelMessage } from "./ui/answers";
+import { answerLines, asksPassword, collectForms, hasPasswordInput, missingAnswers, qa, questionOf, toModelMessage } from "./ui/answers";
 import { ErrorState } from "./ui/components/kit";
 import { takeClicked } from "./ui/components/stock";
 import { DiagramView } from "./ui/Diagram";
@@ -99,8 +99,8 @@ type ProgramProps = {
   motionKey: string;
   /** Shown instead of a program that has no root. */
   broken: ReactNode;
-  /** Set by a form the agent waits on, whose Send reads the forms in it too: their answers so far, submitted or not. */
-  forms?: RefObject<(() => string) | null>;
+  /** Set by a form the agent waits on, whose Send reads the forms in it too: what the ones not submitted hold, and their required fields still empty. */
+  forms?: RefObject<(() => { text: string; missing: string[] }) | null>;
 };
 
 /** A program with everything around it: its look, its answers and what the user did in it. */
@@ -130,7 +130,8 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
     forms.current = () => {
       const all = collectForms(root.current);
       for (const { form } of outbox.of(block)) if (form) all.delete(form.name);
-      return answerLines(all, { ...declared.current, ...vars.current }).join("\n");
+      const state = { ...declared.current, ...vars.current };
+      return { text: answerLines(all, state).join("\n"), missing: missingAnswers(all, state) };
     };
   }
 
@@ -229,7 +230,7 @@ function OpenUiFence({ code, language, status, message, index, Original }: Exper
 function AskForm({ interaction, submit, cancel }: PluginPendingInteractionProps) {
   const spec = (interaction.payload as { spec?: unknown } | null)?.spec;
   const [box] = useState(() => ownOutbox(`asked:${interaction.id}`));
-  const forms = useRef<(() => string) | null>(null);
+  const forms: NonNullable<ProgramProps["forms"]> = useRef(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const end = (finish: () => Promise<void>) => {
@@ -241,7 +242,9 @@ function AskForm({ interaction, submit, cancel }: PluginPendingInteractionProps)
     });
   };
   const send = () => {
-    const text = [box.text(), forms.current?.() ?? ""].filter((part) => part.trim()).join("\n\n");
+    const rest = forms.current?.() ?? { text: "", missing: [] };
+    if (rest.missing.length > 0) return setProblem(`Still to answer: ${rest.missing.join(", ")}`);
+    const text = [box.text(), rest.text].filter((part) => part.trim()).join("\n\n");
     if (!text) return setProblem("Answer something first, or skip the question.");
     end(() => submit({ text }));
   };
@@ -267,8 +270,11 @@ function AskForm({ interaction, submit, cancel }: PluginPendingInteractionProps)
   );
 }
 
+/** A form per question: a second one in the same place starts with none of the first one's answers. */
+const Ask = (props: PluginPendingInteractionProps) => <AskForm key={props.interaction.id} {...props} />;
+
 export default definePluginApp((app) => {
   app.slots.experimental_codeFenceRenderer({ id: "openui", languages: LANGUAGES, component: OpenUiFence });
   app.slots.experimental_appOverlay({ id: "draft-watcher", component: DraftWatcher });
-  app.slots.pendingInteraction({ id: ASK_FORM, component: AskForm });
+  app.slots.pendingInteraction({ id: ASK_FORM, component: Ask });
 });
