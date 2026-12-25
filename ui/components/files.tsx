@@ -100,7 +100,7 @@ type ViewProps<T> = Omit<Parameters<typeof LoadedView<T>>[0], "loaded">;
 
 function ReadFile<T>({ path, media, ...view }: ViewProps<T> & { path: string; media?: boolean }) {
   const loaded = useThreadFile(path, { media: media ?? false });
-  return <LoadedView {...view} loaded={loaded} />;
+  return <LoadedView key={path} {...view} loaded={loaded} />;
 }
 
 /**
@@ -646,21 +646,21 @@ const LiveFile = defineComponent({
   description: "A card whose program is in a file: it changes in place when you edit the file. For a status, a plan, or a card kept in the project.",
   props: z.object({ file: z.string() }),
   component: ({ props, statementId }) => {
-    const threadId = useContext(FenceContext)?.threadId;
+    const { threadId, answers } = useContext(FenceContext) ?? {};
     const scope = useContext(ScopeContext);
     const rpc = useRpc<typeof rpcContract>();
     const streaming = useStreaming();
     const path = typeof props.file === "string" ? props.file.trim() : "";
     const card = `${scope.path ?? ""}${useCardId("LiveFile", { statementId, props })}`;
     const deep = scope.depth >= MAX_USE_DEPTH;
-    const known = useRef<{ path: string; version: string } | null>(null);
+    const known = useRef<string | undefined>(undefined);
     const loaded = useRead(
       streaming || deep || !threadId || !path ? null : `${threadId}|${path}`,
-      async () => {
-        const file = await rpc.call("read_program", { threadId: threadId!, path, known: known.current?.path === path ? known.current.version : undefined });
+      async (again) => {
+        const file = await rpc.call("read_program", { threadId: threadId!, path, known: again ? known.current : undefined });
         if (file.ok === "same") return null;
         if (!file.ok) return file;
-        known.current = { path, version: file.sha256 };
+        known.current = file.sha256;
         return { ok: true, value: { program: file.program, version: file.sha256 } };
       },
       FILE_MS,
@@ -670,10 +670,13 @@ const LiveFile = defineComponent({
     if (loaded.state === "loading") return <Skeleton />;
     if (loaded.state === "error") return <ErrorState title="This card can't be shown yet" detail={loaded.error} />;
     const { program, version } = loaded.value;
+    // A new version asks again: an approval of the old plan is not one of the new.
+    const now = `${card}@${version.slice(0, 12)}/`;
+    const outdated = answers?.some((a) => !a.sent && a.question.startsWith(`${card}@`) && !a.question.startsWith(now));
     return (
       <>
-        {/* A new version asks again: an approval of the old plan is not one of the new. */}
-        <Nested program={program} path={`${card}@${version.slice(0, 12)}/`} keep={`${card}/`} />
+        <Nested program={program} path={now} keep={`${card}/`} />
+        {outdated ? <p className="bbui-label bbui-stale" role="status">This changed after you answered. Check your message before you send it.</p> : null}
         {loaded.stale ? <Stale /> : null}
       </>
     );
@@ -684,7 +687,7 @@ export const filesGroup: ExtraGroup = {
   name: "Workspace files",
   notes: [
     'Paths are workspace-relative, "$BB_THREAD_STORAGE/..." or "/tmp/..."; write the file first, then show it.',
-    'LiveFile is a card you update in place, for a plan that changes or the status of a long job: write an openui-lang program (root = Stack([...]), no ``` fence) to "$BB_THREAD_STORAGE/status.openui" and show it once. Then edit that file, only the lines that change; the card follows within seconds. A workspace path keeps the card in git. check_openui on a LiveFile block checks the file too. A changed file asks its questions again; what is typed in it stays.',
+    'LiveFile is a card you update in place, for a plan that changes or the status of a long job: write an openui-lang program (root = Stack([...]), no ``` fence) to "$BB_THREAD_STORAGE/status.openui" and show it once. Then edit that file, only the lines that change; the card follows within seconds. A workspace path keeps the card in git. check_openui on a LiveFile block checks the file too. A changed file asks its questions again, so keep questions out of a file you edit often; what is typed in it stays.',
     "Logs and StackTrace take a file path or the text itself; long logs open at their tail.",
   ],
   components: [Snippet, File, FileImage, Logs, StackTrace, Transcript, TranscriptTrack, LiveFile],

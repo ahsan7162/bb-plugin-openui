@@ -75,6 +75,16 @@ test("several questions join in one message; a new answer replaces the old one",
   assert.deepEqual(state(), ["Region: Dubai", "Use SQLite"]);
 });
 
+test("the answer to a changed file replaces the one to its old version", () => {
+  const { c, put, state } = setup();
+  put("file/db", "Other");
+  put("card@0123456789ab/db", "Use Postgres");
+  put("card@ba9876543210/db", "Use SQLite");
+  assert.deepEqual([c.draft.text, state()], ["Other\n\nUse SQLite", ["Other", "Use SQLite"]]);
+  put("card@0123456789ab/db", "Use SQLite");
+  assert.equal(c.draft.text, "Other\n\nUse SQLite");
+});
+
 test("undo removes only that answer", () => {
   const { out, c, put, state } = setup("Mine");
   put("a", "One");

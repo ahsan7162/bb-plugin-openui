@@ -54,26 +54,26 @@ export function next<T>(shown: Loaded<T>, same: boolean, result: Read<T>): Loade
 
 /**
  * Reads when `key` changes (null: not yet), then every `every` ms while the block is on screen (null: never again).
- * A refresh keeps what is shown until it has something new, and a failed one keeps the last good value.
+ * A refresh keeps what is shown until it has something new, and a failed one keeps the last good value. A new key
+ * starts at loading, or with `keep` shows the old key's value until its own arrives. `again`: this key's value is
+ * shown, so null (no change) is an answer.
  */
-export function useRead<T>(key: string | null, read: () => Promise<Read<T>>, every: number | null): Loaded<T> {
-  const [loaded, setLoaded] = useState<Loaded<T>>({ state: "loading" });
+export function useRead<T>(key: string | null, read: (again: boolean) => Promise<Read<T>>, every: number | null, keep = false): Loaded<T> {
+  const [shown, setShown] = useState<{ loaded: Loaded<T>; from: string | null }>({ loaded: { state: "loading" }, from: null });
   const sight = useContext(SightContext);
-  const now = useRef({ read, loaded, key, from: null as string | null, turn: 0, at: 0 });
+  const now = useRef({ read, shown, key, turn: 0, at: 0 });
   now.current.read = read;
   now.current.key = key;
   const run = useCallback(async () => {
     const me = now.current;
     const { key } = me;
     const turn = ++me.turn;
-    const result = await me.read().catch((cause: unknown) => ({ ok: false as const, error: cause instanceof Error ? cause.message : String(cause) }));
+    const result = await me.read(me.shown.from === key && me.shown.loaded.state === "ready").catch((cause: unknown) => ({ ok: false as const, error: cause instanceof Error ? cause.message : String(cause) }));
     if (turn !== me.turn) return; // unmounted, or the key moved on
     me.at = Date.now();
-    const shown = next(me.loaded, me.from === key, result);
-    if (!shown) return;
-    if (shown.state === "ready") me.from = key;
-    me.loaded = shown;
-    setLoaded(shown);
+    const loaded = next(me.shown.loaded, me.shown.from === key, result);
+    if (!loaded && me.shown.from === key) return;
+    setShown((me.shown = { loaded: loaded ?? me.shown.loaded, from: key }));
   }, []);
   useEffect(() => {
     if (key === null) return;
@@ -106,5 +106,5 @@ export function useRead<T>(key: string | null, read: () => Promise<Read<T>>, eve
       off();
     };
   }, [key, every, sight, run]);
-  return loaded;
+  return shown.from === key || keep ? shown.loaded : { state: "loading" };
 }

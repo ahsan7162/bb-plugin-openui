@@ -33,7 +33,7 @@ const GIT_MS = 5000;
 const REMOTE_MS = 60_000;
 
 /** Reads once the block stops streaming (props are final) or `key` changes, then again every `every` ms on screen. */
-function useLive<T extends { ok: boolean }>(key: string, read: (rpc: Rpc, threadId: string) => Promise<T | { ok: false; error: string }>, every: number | null = GIT_MS): Loaded<Ok<T>> {
+function useLive<T extends { ok: boolean }>(key: string | null, read: (rpc: Rpc, threadId: string) => Promise<T | { ok: false; error: string }>, every: number | null = GIT_MS): Loaded<Ok<T>> {
   const threadId = useContext(FenceContext)?.threadId;
   const rpc = useRpc<typeof rpcContract>();
   const streaming = useStreaming();
@@ -44,6 +44,7 @@ function useLive<T extends { ok: boolean }>(key: string, read: (rpc: Rpc, thread
       return "error" in result ? { ok: false, error: result.error } : { ok: true, value: result as Ok<T> };
     },
     every,
+    true,
   );
 }
 
@@ -104,10 +105,12 @@ const KIND_WORDS: Record<string, string> = { added: "added", deleted: "deleted",
 
 function FileDiff({ file, target }: { file: ChangeRow; target: GitTarget }) {
   const needsLoad = file.patch === null && !file.binary && !file.tooLarge;
-  const loaded = useLive<PatchResult>(needsLoad ? `${file.path}|${file.revision}` : "", (rpc, threadId) =>
-    needsLoad ? rpc.call("project_patch", { threadId, target, path: file.path, revision: file.revision }) : Promise.resolve({ ok: true, patch: file.patch ?? "", truncated: file.patchTruncated }),
-    null, // its key holds the revision
+  const own = useLive<PatchResult>(
+    needsLoad ? `${file.path}|${file.revision}` : null,
+    (rpc, threadId) => rpc.call("project_patch", { threadId, target, path: file.path, revision: file.revision }),
+    null, // a change brings a new revision
   );
+  const loaded: Loaded<Ok<PatchResult>> = needsLoad ? own : { state: "ready", value: { ok: true, patch: file.patch ?? "", truncated: file.patchTruncated } };
   if (file.binary) return <p className="bbui-label bbui-project-note">Binary file, no text diff.</p>;
   if (file.tooLarge) return <p className="bbui-label bbui-project-note">Too large to show here. Open BB’s Diff tab to read it.</p>;
   return (

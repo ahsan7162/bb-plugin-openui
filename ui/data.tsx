@@ -52,15 +52,15 @@ export function useThreadFile(path: string | null | undefined, { media = false }
   const threadId = useContext(FenceContext)?.threadId;
   const rpc = useRpc<typeof rpcContract>();
   // The version last read, so an unchanged file is not sent again.
-  const known = useRef<{ path: string; sha256: string } | null>(null);
-  const read = async (): Promise<Read<string>> => {
+  const known = useRef<string | undefined>(undefined);
+  const read = async (again: boolean): Promise<Read<string>> => {
     if (!path || !threadId) return null;
     const type = MEDIA_TYPES[/\.([^./\\]+)$/.exec(path)?.[1]?.toLowerCase() ?? ""];
     if (media && type === undefined) return { ok: false, error: `only ${Object.keys(MEDIA_TYPES).join(", ")} images can be shown` };
-    const file = await rpc.call("read_file", { threadId, path, media, known: known.current?.path === path ? known.current.sha256 : undefined });
+    const file = await rpc.call("read_file", { threadId, path, media, known: again ? known.current : undefined });
     if (file.ok === "same") return null;
     if (!file.ok) return file;
-    known.current = { path, sha256: file.sha256 };
+    known.current = file.sha256;
     if (!media) return { ok: true, value: file.encoding === "utf8" ? file.content.replace(/^﻿/, "") : atob(file.content) };
     const base64 = file.encoding === "base64" ? file.content : btoa(unescape(encodeURIComponent(file.content)));
     return { ok: true, value: `data:${type};base64,${base64}` };

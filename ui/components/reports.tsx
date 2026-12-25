@@ -99,7 +99,7 @@ function Report<T>({ title, source, ...view }: ViewProps<T> & { title?: string; 
 
 /** Its own component so the file read (a hook) only mounts for file sources. */
 function FileView<T>({ path, ...view }: ViewProps<T> & { path: string }) {
-  return <View {...view} loaded={useThreadFile(path)} />;
+  return <View key={path} {...view} loaded={useThreadFile(path)} />;
 }
 
 function View<T>({ label, parse, isEmpty, empty, skeleton, children, loaded, inline }: ViewProps<T> & { loaded: Loaded<string>; inline?: unknown[] }) {

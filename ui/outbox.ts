@@ -73,6 +73,9 @@ const isAnswer = (value: unknown): value is Answer => {
   return typeof a === "object" && a !== null && [a.block, a.question, a.text].every((s) => typeof s === "string") && typeof a.sent === "boolean";
 };
 
+/** The question without the version of the LiveFile it stands in: the answer to a changed plan replaces the one to the old. */
+const asked = (question: string) => question.replace(/@[0-9a-f]{12}\//g, "@/");
+
 export function createOutbox(key: string) {
   const stored = load(key);
   let answers: Answer[] = Array.isArray(stored) ? stored.filter(isAnswer) : [];
@@ -86,7 +89,7 @@ export function createOutbox(key: string) {
   /** One answer per question: a new one still waiting stands in front of the one sent before it. */
   const view = (block: string) => {
     const mine = answers.filter((a) => a.block === block && (a.sent || locate(text, a.text) >= 0));
-    return mine.filter((a) => !a.sent || !mine.some((b) => !b.sent && b.question === a.question));
+    return mine.filter((a) => !a.sent || !mine.some((b) => !b.sent && asked(b.question) === asked(a.question)));
   };
   const changed = () => {
     answers = answers.slice(-MAX_ANSWERS);
@@ -121,7 +124,7 @@ export function createOutbox(key: string) {
       return false; // bb throws when the draft is gone
     }
   };
-  const same = (a: Answer, block: string, question: string) => a.block === block && a.question === question;
+  const same = (a: Answer, block: string, question: string) => a.block === block && asked(a.question) === asked(question);
 
   return {
     subscribe(listener: () => void) {
@@ -138,7 +141,7 @@ export function createOutbox(key: string) {
     /** Writes an answer into the message box. False when there is none: the caller sends it, and it counts as sent. */
     put(answer: Omit<Answer, "sent">): boolean {
       const old = answers.find((a) => same(a, answer.block, answer.question) && !a.sent);
-      if (old && old.text === answer.text && locate(text, old.text) >= 0) return true; // a double click changes nothing
+      if (old?.question === answer.question && old.text === answer.text && locate(text, old.text) >= 0) return true; // a double click changes nothing
       const waiting = write(old?.text ?? null, answer.text);
       answers = [...answers.filter((a) => !same(a, answer.block, answer.question) || (waiting && a.sent)), { ...answer, sent: !waiting }];
       changed();
