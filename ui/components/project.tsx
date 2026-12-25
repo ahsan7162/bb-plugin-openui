@@ -12,15 +12,16 @@ import {
   experimental_useSidebarThreads as useSidebarThreads,
   useBbNavigate,
   useRpc,
+  useSdk,
   UrlLink,
   type PluginSidebarThread,
 } from "@get-bb/plugin-sdk/app";
-import { ChevronRight, FolderGit2, GitCommitHorizontal, GitPullRequest, ListTree, GitBranch } from "lucide-react";
+import { ChevronRight, FolderGit2, GitCommitHorizontal, GitPullRequest, ListTree, GitBranch, Square } from "lucide-react";
 import type { rpcContract } from "../../server";
 import type { ChangeRow, ChangesResult, CommitsResult, EnvironmentsResult, GitTarget, PatchResult, PullRequestResult, PullRequestView } from "../../server/project";
 import { FenceContext, type Loaded } from "../data";
 import { useRead } from "../live";
-import { EmptyState, ErrorState, fmt, Skeleton, Stale, useStreaming } from "./kit";
+import { Button, EmptyState, ErrorState, fmt, Skeleton, Stale, useStreaming } from "./kit";
 import type { ExtraGroup } from "./types";
 
 type Rpc = ReturnType<typeof useRpc<typeof rpcContract>>;
@@ -420,7 +421,34 @@ export function statusWords(thread: ThreadState): string {
   }
 }
 
-function ThreadItem({ thread }: { thread: PluginSidebarThread }) {
+/** Stops a working thread after a second click. The row's live status says when it has stopped. */
+function StopThread({ thread }: { thread: PluginSidebarThread }) {
+  const sdk = useSdk();
+  const [step, setStep] = useState<"start" | "ask" | "stopping" | "failed">("start");
+  const stop = () => {
+    setStep("stopping");
+    sdk.threads.stop({ threadId: thread.id }).catch(() => setStep("failed"));
+  };
+  if (step === "ask") {
+    return (
+      <span className="bbui-project-stop" role="group" aria-label={`Stop ${thread.displayTitle}?`} onKeyDown={(e) => e.key === "Escape" && setStep("start")}>
+        <Button autoFocus onClick={() => setStep("start")}>Keep going</Button>
+        <Button className="bbui-project-stop-yes" onClick={stop}>Stop it</Button>
+      </span>
+    );
+  }
+  return (
+    <span className="bbui-project-stop">
+      <span className="bbui-label" role="status">{step === "failed" ? "Could not stop it" : ""}</span>
+      <Button disabled={step === "stopping"} aria-label={`Stop ${thread.displayTitle}`} onClick={() => setStep("ask")}>
+        <Square size={12} strokeWidth={1.75} aria-hidden />
+        {step === "stopping" ? "Stopping" : "Stop"}
+      </Button>
+    </span>
+  );
+}
+
+function ThreadItem({ thread, stoppable = false }: { thread: PluginSidebarThread; stoppable?: boolean }) {
   const navigate = useBbNavigate();
   return (
     <li className="bbui-project-item">
@@ -433,13 +461,14 @@ function ThreadItem({ thread }: { thread: PluginSidebarThread }) {
         </span>
         <span className="bbui-label">{statusWords(thread)}</span>
       </button>
+      {stoppable && statusWords(thread) === "Working" ? <StopThread thread={thread} /> : null}
     </li>
   );
 }
 
 const Threads = defineComponent({
   name: "Threads",
-  description: "Live status of BB threads: title, status, opens the thread. ids: thread ids in this project; omit for this thread's subthreads.",
+  description: "Live status of BB threads: title, status, opens the thread, and Stop on a working one. ids: thread ids in this project; omit for this thread's subthreads.",
   props: z.object({ ids: textList.optional() }),
   component: ({ props }) => {
     const fence = useContext(FenceContext);
@@ -475,7 +504,7 @@ const Threads = defineComponent({
                       <span className="bbui-mono">{row}</span> is not an active thread in this project.
                     </li>
                   ) : (
-                    <ThreadItem key={row.id} thread={row} />
+                    <ThreadItem key={row.id} thread={row} stoppable={row.id !== fence?.threadId} />
                   ),
                 )}
               </ol>

@@ -184,7 +184,7 @@ Every finished block also has two buttons on hover: **Open wide** shows it over 
 | Changes | Files changed in this thread's environment with +/- counts, each opening its diff. |
 | Commits | This branch's commits since its base branch, newest first; each opens the files it changed. |
 | PullRequest | This thread's branch's GitHub pull request, live: title and link, state, checks, review and merge state. |
-| Threads | Live status of BB threads: title, status, opens the thread. |
+| Threads | Live status of BB threads: title, status, opens the thread, and Stop (with a second click to confirm) on a working one. |
 | Environments | This project's environments (checkouts and worktrees): branch, its live threads, uncommitted and ahead counts, pull request. |
 
 ### Maps, media and sandbox

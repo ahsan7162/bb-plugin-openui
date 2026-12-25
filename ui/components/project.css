@@ -66,6 +66,10 @@
   .bbui-project-row:hover { background: var(--bbui-well); }
 }
 .bbui-project-row:active { transform: translateY(1px); }
+.bbui-project-item:has(> .bbui-project-stop) { display: flex; align-items: center; gap: var(--bbui-s2); }
+.bbui-project-item:has(> .bbui-project-stop) > .bbui-project-row { flex: 1; min-width: 0; }
+.bbui-project-stop { flex: none; display: inline-flex; align-items: center; gap: var(--bbui-s1); }
+.bbui-btn.bbui-project-stop-yes { border-color: var(--bbui-danger); color: var(--bbui-danger-text, var(--bbui-danger)); }
 .bbui-project-row:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
 
 .bbui-project-chevron {
