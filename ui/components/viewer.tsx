@@ -53,14 +53,14 @@ export function Zoom({ alt, className, children }: { alt: string; className?: st
 }
 
 type PictureProps = { alt?: string };
-/** OpenUI's Image and ImageBlock, opening in the viewer. */
-export function withZoom(original: ComponentRenderer<PictureProps>): ComponentRenderer<PictureProps> {
+/** OpenUI's Image or ImageBlock, opening in the viewer. */
+export const withZoom = (kind: "image" | "block") => (original: ComponentRenderer<PictureProps>): ComponentRenderer<PictureProps> => {
   const Original = original;
   return function ZoomedPicture(args) {
     return (
-      <Zoom alt={args.props.alt ?? ""} className="bbui-zoom-stock">
+      <Zoom alt={args.props.alt ?? ""} className={`bbui-zoom-${kind}`}>
         <Original {...args} />
       </Zoom>
     );
   };
-}
+};

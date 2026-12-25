@@ -209,6 +209,7 @@
   border: 0;
   border-radius: var(--bbui-r-well);
   background: none;
+  overflow: hidden;
   cursor: zoom-in;
   outline: 2px solid transparent;
   outline-offset: 2px;
@@ -218,8 +219,10 @@
   .bbui-zoom:hover { opacity: 0.92; }
 }
 .bbui-zoom:focus-visible { outline-color: var(--bbui-ring); transition: none; }
-.bbui-zoom-stock { flex: 1 1 0; }
-.bbui-zoom-stock > .bbui-zoom { display: flex; width: 100%; }
+/* OpenUI's Image is as wide as its row lets it be, ImageBlock shares the row: the wrapper takes their place. */
+.bbui-zoom-image { width: 100%; }
+.bbui-zoom-block { flex: 1 1 0; }
+.bbui-zoom-image > .bbui-zoom, .bbui-zoom-block > .bbui-zoom { display: flex; width: 100%; }
 
 @media (prefers-reduced-motion: reduce) {
   .bbui *, .bbui { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }

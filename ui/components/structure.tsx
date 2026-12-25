@@ -392,29 +392,26 @@ function Difference({ from, to, fromLabel, toLabel }: { from: string; to: string
   useEffect(() => {
     let live = true;
     setFound(null);
-    Promise.all([readable(from), readable(to)]).then(
-      ([a, b]) => {
-        if (!live || !canvas.current) return;
-        const width = Math.max(a.naturalWidth, b.naturalWidth);
-        const height = Math.max(a.naturalHeight, b.naturalHeight);
-        if (width * height > MAX_PIXELS) return setFound({ error: "These pictures are too large to compare pixel by pixel. Crop them to the part that matters." });
-        const target = canvas.current;
-        target.width = width;
-        target.height = height;
-        const paint = target.getContext("2d", { willReadFrequently: true })!;
-        const [first, second] = [a, b].map((img) => {
-          paint.clearRect(0, 0, width, height);
-          paint.drawImage(img, 0, 0);
-          return paint.getImageData(0, 0, width, height);
-        });
-        const out = paint.createImageData(width, height);
-        const diff = diffPixels(first!.data, second!.data, width, out.data);
-        paint.putImageData(out, 0, 0);
-        const same = a.naturalWidth === b.naturalWidth && a.naturalHeight === b.naturalHeight;
-        setFound({ diff, width, height, sizes: same ? "" : `The sizes differ: ${fromLabel} is ${a.naturalWidth} × ${a.naturalHeight}, ${toLabel} is ${b.naturalWidth} × ${b.naturalHeight}. What only one of them has counts as changed.` });
-      },
-      (cause: Error) => live && setFound({ error: cause.message }),
-    );
+    Promise.all([readable(from), readable(to)]).then(([a, b]) => {
+      if (!live || !canvas.current) return;
+      const width = Math.max(a.naturalWidth, b.naturalWidth);
+      const height = Math.max(a.naturalHeight, b.naturalHeight);
+      if (width * height > MAX_PIXELS) return setFound({ error: "These pictures are too large to compare pixel by pixel. Crop them to the part that matters." });
+      const target = canvas.current;
+      target.width = width;
+      target.height = height;
+      const paint = target.getContext("2d", { willReadFrequently: true })!;
+      const [first, second] = [a, b].map((img) => {
+        paint.clearRect(0, 0, width, height);
+        paint.drawImage(img, 0, 0);
+        return paint.getImageData(0, 0, width, height);
+      });
+      const out = paint.createImageData(width, height);
+      const diff = diffPixels(first!.data, second!.data, width, out.data);
+      paint.putImageData(out, 0, 0);
+      const same = a.naturalWidth === b.naturalWidth && a.naturalHeight === b.naturalHeight;
+      setFound({ diff, width, height, sizes: same ? "" : `The sizes differ: ${fromLabel} is ${a.naturalWidth} × ${a.naturalHeight}, ${toLabel} is ${b.naturalWidth} × ${b.naturalHeight}. What only one of them has counts as changed.` });
+    }).catch((cause: Error) => live && setFound({ error: cause.message }));
     return () => {
       live = false;
     };

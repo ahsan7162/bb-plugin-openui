@@ -126,8 +126,8 @@ export function buildLibrary(diagramView: DiagramRenderer, groups: ExtraGroup[] 
     Callout: () => CalloutView,
     Buttons: () => ButtonsView,
     Table: () => TableView,
-    Image: withZoom,
-    ImageBlock: withZoom,
+    Image: withZoom("image"),
+    ImageBlock: withZoom("block"),
   };
   for (const [name, draw] of Object.entries(draws)) {
     const stock = current.get(name);
