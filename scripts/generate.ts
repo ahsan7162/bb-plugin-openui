@@ -52,6 +52,7 @@ const stockRules = (openuiPromptOptions.additionalRules ?? []).filter((rule) => 
   }
   return true;
 });
+movedNotes.set("Form", [...(movedNotes.get("Form") ?? []), "- `bb openui read` shows what the user has filled in and picked in this thread's cards so far, sent or not. Read it when they refer to it, not to hurry them."]);
 // Every answer goes to the agent, a password too (server.ts checkProgram says so again).
 movedNotes.set("Input", [
   ...(movedNotes.get("Input") ?? []),

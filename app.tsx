@@ -18,6 +18,7 @@ import {
   type ExperimentalThreadContextSegmentProps,
   type PluginPendingInteractionProps,
 } from "@get-bb/plugin-sdk/app";
+import { toast } from "sonner";
 import { BuiltinActionType, Renderer, type ActionEvent, type ElementNode } from "@openuidev/react-lang";
 import { ChevronDown, CircleCheck, PencilLine, Pin } from "lucide-react";
 import { answerLines, asksPassword, collectForms, hasPasswordInput, missingAnswers, qa, questionOf, toModelMessage } from "./ui/answers";
@@ -31,6 +32,7 @@ import { useProgramState, useSharedState } from "./ui/keep";
 import { LookFence, useLook } from "./ui/LookFence";
 import { buildLibrary } from "./ui/library";
 import { outboxFor, ownOutbox, shown, type Answer, type Outbox } from "./ui/outbox";
+import { readCards } from "./ui/reading";
 import { setPins, usePins } from "./ui/pins";
 import { useBbTheme } from "./ui/theme";
 
@@ -78,8 +80,11 @@ function Receipts({ answers, waiting, onUndo }: { answers: readonly Answer[]; wa
   );
 }
 
-/** Follows every thread message box on screen, once for the app: a block that did this itself would redraw on each keystroke. */
-function DraftWatcher() {
+/**
+ * Once for the app: follows every thread message box on screen (a block that did this itself would redraw on each
+ * keystroke), and answers an agent that reads the cards.
+ */
+function Overlay() {
   const boxes = useComposers().flatMap((composer) => (composer.scope.kind === "thread" ? [{ composer, outbox: outboxFor(composer.scope.threadId) }] : []));
   const now = useRef(boxes);
   now.current = boxes;
@@ -89,6 +94,15 @@ function DraftWatcher() {
   }, [boxes.map(({ composer }) => composer.key).join("\n")]);
   useEffect(() => {
     for (const { composer, outbox } of boxes) outbox.observe(composer);
+  });
+  const rpc = useRpc<typeof rpcContract>();
+  useRealtime("read_cards", (request) => {
+    const { id, threadId } = (request ?? {}) as { id?: unknown; threadId?: unknown };
+    if (typeof id !== "string" || typeof threadId !== "string") return;
+    const cards = readCards(threadId, (block) => outboxFor(threadId).of(block));
+    if (!cards) return;
+    void rpc.call("cards_read", { id, cards }).catch(() => {});
+    toast("The agent read what you filled in on its cards", { id: "openui-read" });
   });
   return null;
 }
@@ -358,7 +372,7 @@ function PinDetails({ threadId, isExpanded }: ExperimentalThreadContextSegmentPr
 
 export default definePluginApp((app) => {
   app.slots.experimental_codeFenceRenderer({ id: "openui", languages: LANGUAGES, component: OpenUiFence });
-  app.slots.experimental_appOverlay({ id: "draft-watcher", component: DraftWatcher });
+  app.slots.experimental_appOverlay({ id: "draft-watcher", component: Overlay });
   app.slots.experimental_threadContextSegment({ id: "pins", title: "Pinned cards", group: "3_pins", useVisible: useHasPins, summary: PinSummary, details: PinDetails });
   app.slots.pendingInteraction({ id: ASK_FORM, component: Ask });
 });

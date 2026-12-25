@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { ElementNode } from "@openuidev/react-lang";
 import { keepable } from "./answers";
+import { onScreen } from "./reading";
 import { load, save, watch } from "./saved";
 
 type State = Record<string, unknown>;
@@ -43,8 +44,11 @@ export function useProgramState(key: string | undefined, root: RefObject<Element
   }, [turn]);
   const now = useRef(streaming);
   now.current = streaming;
+  const latest = useRef<State>(initialState ?? {});
+  useEffect(() => (key === undefined ? undefined : onScreen(() => ({ key, root: root.current, state: latest.current }))), [key, root]);
   const onStateUpdate = useCallback(
     (state: State) => {
+      latest.current = state;
       if (key === undefined || now.current) return; // half-written defaults are not the user's
       const kept = keepable(state, root.current);
       if (kept) save(key, kept, by);

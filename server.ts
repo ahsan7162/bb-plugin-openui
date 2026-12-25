@@ -16,6 +16,7 @@ import { createCli } from "./server/cli";
 import { createDefines } from "./server/defines";
 import { MAX_MEDIA_BYTES, MAX_TEXT_BYTES, readThreadFile } from "./server/files";
 import { createPins } from "./server/pins";
+import { createReads } from "./server/reads";
 import { createWeb, WEB_SETTING, webMethods } from "./server/web";
 import { projectMethods, readChanges, readCommits, readEnvironments, readPatch, readPullRequest } from "./server/project";
 
@@ -49,6 +50,11 @@ export const rpcContract = defineRpcContract({
     output: z.discriminatedUnion("ok", [z.object({ ok: z.literal(true) }), z.object({ ok: z.literal(false), error: z.string() })]),
   },
   pin_remove: { input: z.object({ threadId: z.string().min(1).max(64), block: z.string().min(1).max(256) }), output: z.object({ ok: z.literal(true) }) },
+  // What the cards on screen hold, asked over the "read_cards" signal (server/reads.ts).
+  cards_read: {
+    input: z.object({ id: z.string().max(64), cards: z.array(z.object({ title: z.string().max(200), text: z.string().max(5000) })).max(50) }),
+    output: z.object({ ok: z.literal(true) }),
+  },
   // LiveFile: a program kept in a file, held back while it is cut off or half edited.
   read_program: {
     input: z.object({ threadId: z.string().min(1).max(64), path: z.string().min(1).max(1024), known: z.string().max(64).optional() }),
@@ -139,6 +145,7 @@ export function componentDocs(names: string[]): { text: string; ok: boolean } {
 export default (bb: BbPluginApi) => {
   const defines = createDefines(bb.storage.kv);
   const pins = createPins(bb.storage.kv, (threadId) => bb.realtime.publish("pins", { threadId }));
+  const reads = createReads((request) => bb.realtime.publish("read_cards", request));
   bb.events.on("thread.deleted", ({ thread }) => void Promise.allSettled([defines.forget(thread.id), pins.forget(thread.id)]));
 
   const readProgram = async (threadId: string, path: string, known?: string) => {
@@ -176,7 +183,7 @@ export default (bb: BbPluginApi) => {
     return (file.ok === true && titleOf(parse(file.program).root)) || path.split("/").at(-1)!.slice(0, MAX_TITLE) || "Card";
   };
 
-  bb.cli.register(createCli({ pins, problemsOf, titleFor }));
+  bb.cli.register(createCli({ pins, reads, problemsOf, titleFor }));
 
   bb.agents.registerTool({
     name: "openui_components",
@@ -262,6 +269,10 @@ export default (bb: BbPluginApi) => {
     pin_add: async ({ threadId, ...card }) => pins.add(threadId, { ...card, title: await titleFor(card.program, threadId) }),
     pin_remove: async ({ threadId, block }) => {
       await pins.remove(threadId, block);
+      return { ok: true as const };
+    },
+    cards_read: async ({ id, cards }) => {
+      reads.answer(id, cards);
       return { ok: true as const };
     },
     define_save: (input) => defines.save(input),

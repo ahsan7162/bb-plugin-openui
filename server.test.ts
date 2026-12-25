@@ -118,3 +118,20 @@ test("a block's check reads the files it shows as cards", async () => {
   assert.equal((await run("unpin", "ok.openui")).exitCode, 1);
   await harness.dispose();
 });
+
+test("bb openui read passes on what an open window answers, or says that none did", async () => {
+  const { bb, harness } = createFakePluginHost();
+  await plugin(bb);
+  const run = () => harness.runCli(["read"], { threadId: "t" });
+  const asked = () => harness.realtimeSignals.filter((signal) => signal.channel === "read_cards").at(-1)?.payload as { id: string; threadId: string };
+  const reading = run();
+  await new Promise((done) => setTimeout(done, 5));
+  assert.equal(asked().threadId, "t");
+  await harness.callRpc("cards_read", { id: asked().id, cards: [] }); // a window where nothing is filled in
+  await harness.callRpc("cards_read", { id: "another", cards: [{ title: "No", text: "no" }] });
+  await harness.callRpc("cards_read", { id: asked().id, cards: [{ title: "Trip", text: "Who? Ada" }] });
+  assert.equal((await reading).stdout, "## Trip\nWho? Ada\n");
+  const alone = await run();
+  assert.deepEqual([alone.exitCode, alone.stderr], [1, "No card of this thread is on screen in an open bb window.\n"]);
+  await harness.dispose();
+});

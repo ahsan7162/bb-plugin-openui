@@ -4,10 +4,12 @@ import path from "node:path";
 import type { PluginCliContext, PluginCliRegistration, PluginCliResult } from "@get-bb/plugin-sdk";
 import { THREAD_STORAGE_PREFIX } from "./files";
 import type { createPins } from "./pins";
+import type { createReads } from "./reads";
 
 const COMMANDS = [
   { name: "pin", summary: "Keep a card from a file above the thread's message box", usage: "bb openui pin <file>" },
   { name: "unpin", summary: "Let a pinned card from a file go", usage: "bb openui unpin <file>" },
+  { name: "read", summary: "What the user has filled in, picked and answered so far in this thread's cards on screen, sent or not", usage: "bb openui read" },
 ];
 
 /** The file as a LiveFile names it: the shell has already expanded $BB_THREAD_STORAGE, and a relative path is the shell's. */
@@ -18,19 +20,26 @@ const done = (stdout: string): PluginCliResult => ({ exitCode: 0, stdout: `${std
 
 export function createCli(deps: {
   pins: ReturnType<typeof createPins>;
+  reads: ReturnType<typeof createReads>;
   /** What is wrong with a block; "" when it draws. */
   problemsOf: (spec: string, threadId: string) => Promise<string>;
   titleFor: (spec: string, threadId: string) => Promise<string>;
 }): PluginCliRegistration {
   return {
     name: "openui",
-    summary: "Pin cards from replies and files",
+    summary: "Pin cards, and read what the user has filled in",
     commands: COMMANDS,
     async run([command, ...args]: string[], { threadId, cwd }: PluginCliContext) {
       const usage = COMMANDS.map((c) => `  ${c.usage}\n      ${c.summary}`).join("\n");
       const known = COMMANDS.find((c) => c.name === command);
       if (!known) return fail(`Usage:\n${usage}`);
       if (!threadId) return fail("Run this from a bb thread.");
+      if (command === "read") {
+        if (args.length > 0) return fail(`Usage: ${known.usage}`);
+        const cards = await deps.reads.ask(threadId);
+        if (cards === null) return fail("No card of this thread is on screen in an open bb window.");
+        return done(cards.map(({ title, text }) => `## ${title}\n${text}`).join("\n\n") || "The cards on screen hold nothing from the user yet.");
+      }
       const [name, ...more] = args;
       if (!name || more.length > 0) return fail(`Usage: ${known.usage}`);
       const file = cardFile(name, cwd);
