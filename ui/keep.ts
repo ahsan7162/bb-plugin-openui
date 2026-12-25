@@ -1,5 +1,5 @@
 // Keeps a program's state (form fields, $variables, what the plugin's cards hold through useKept) across remounts.
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { ElementNode } from "@openuidev/react-lang";
 import { keepable } from "./answers";
 import { onScreen } from "./reading";
@@ -45,6 +45,9 @@ export function useProgramState(key: string | undefined, root: RefObject<Element
   const now = useRef(streaming);
   now.current = streaming;
   const latest = useRef<State>(initialState ?? {});
+  useLayoutEffect(() => {
+    if (turn > 0) latest.current = initialState ?? {};
+  }, [turn, initialState]);
   useEffect(() => (key === undefined ? undefined : onScreen(() => ({ key, root: root.current, state: latest.current }))), [key, root]);
   const onStateUpdate = useCallback(
     (state: State) => {

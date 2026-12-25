@@ -13,7 +13,7 @@ import { hasPasswordInput } from "./ui/answers";
 import { ASK_FORM, ASK_TIMEOUT_MS, answerText, label, outcome } from "./ui/ask";
 import { DEFINE_NAME, MAX_DEFINE_CHARS, MAX_USE_DEPTH, callArgs, definedNames } from "./ui/define";
 import { MAX_TITLE, titleOf } from "./ui/title";
-import { ALERT_EVERY_MS, alertKey, alertsIn, checkAlerts } from "./server/alerts";
+import { ALERT_EVERY_MS, alertKey, alertsIn, checkAlerts, type Alert } from "./server/alerts";
 import { createCards } from "./server/cards";
 import { createCli } from "./server/cli";
 import { createDefines } from "./server/defines";
@@ -225,18 +225,29 @@ export default (bb: BbPluginApi) => {
       return false; // that plugin is off
     }
   };
+  /** The alerts in the files a program shows, and in the files those show. */
+  const alertsUnder = async (threadId: string, program: string, inside: readonly string[] = []): Promise<{ alerts: Alert[]; whole: boolean }> => {
+    const found = { alerts: [] as Alert[], whole: true };
+    for (const path of new Set(callArgs(program, "LiveFile"))) {
+      if (inside.includes(path) || inside.length >= MAX_USE_DEPTH) continue;
+      const file = await readProgram(threadId, path);
+      if (file.ok !== true) {
+        found.whole = false;
+        continue;
+      }
+      const under = await alertsUnder(threadId, file.program, [...inside, path]);
+      found.alerts.push(...alertsIn(parse(file.program).root), ...under.alerts);
+      found.whole &&= under.whole;
+    }
+    return found;
+  };
   bb.background.service("alerts", {
     async start(signal) {
       while (!signal.aborted) {
         await checkAlerts({
           kv: bb.storage.kv,
           pins: pins.all,
-          // shortcut: only the file a pinned card shows, not a file inside that file; follow those too if a card needs it.
-          alertsOf: async (threadId, { program }) => {
-            const path = callArgs(program, "LiveFile")[0];
-            const file = path === undefined ? undefined : await readProgram(threadId, path);
-            return file === undefined ? [] : file.ok === true ? alertsIn(parse(file.program).root) : null;
-          },
+          alertsOf: (threadId, { program }) => alertsUnder(threadId, program),
           send: (threadId, { title, value, when, limit }) => notify(threadId, title, `${value} is ${when} the limit of ${limit}`),
         }).catch((cause: unknown) => bb.log.warn(`alerts: ${cause instanceof Error ? cause.message : String(cause)}`));
         await new Promise<void>((done) => {

@@ -1,5 +1,6 @@
 // Alert(title, value, "above" | "below", limit) in a pinned card's file: tells the user when the number passes the
 // limit, wherever they are. Checked here and not in the window, which only runs while they look at it.
+import type { PluginKvStorage } from "@get-bb/plugin-sdk";
 import type { Pin } from "./pins";
 
 export const ALERT_EVERY_MS = 15_000;
@@ -26,8 +27,17 @@ export function alertsIn(root: unknown): Alert[] {
   return found;
 }
 
-type Kv = { get<T>(key: string): Promise<T | undefined>; set(key: string, value: unknown): Promise<void> };
+type Kv = Pick<PluginKvStorage, "get" | "set" | "delete" | "list">;
+const READ_MS = 10_000;
 export const alertKey = (threadId: string) => `alert:${threadId}`;
+
+/** A read that hangs must not hold up the other cards. */
+function inTime(reading: Promise<{ alerts: Alert[]; whole: boolean }>): Promise<{ alerts: Alert[]; whole: boolean }> {
+  const none = { alerts: [], whole: false };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<typeof none>((done) => (timer = setTimeout(done, READ_MS, none)));
+  return Promise.race([reading.catch(() => none), late]).finally(() => clearTimeout(timer));
+}
 
 /**
  * One look at every pinned card. Each alert is sent once per crossing: `told` is kept, so a restart does not repeat it,
@@ -35,20 +45,21 @@ export const alertKey = (threadId: string) => `alert:${threadId}`;
  */
 export async function checkAlerts(deps: {
   pins: () => Promise<Map<string, Pin[]>>;
-  /** The alerts in the card's file; null when it can't be read now. */
-  alertsOf: (threadId: string, pin: Pin) => Promise<Alert[] | null>;
+  /** The alerts in the files the card shows; not `whole` when one of them can't be read now. */
+  alertsOf: (threadId: string, pin: Pin) => Promise<{ alerts: Alert[]; whole: boolean }>;
   send: (threadId: string, alert: Alert) => Promise<boolean>;
   kv: Kv;
 }): Promise<void> {
-  for (const [threadId, pins] of await deps.pins()) {
+  const threads = await deps.pins();
+  // Pinned again later, an alert counts as new.
+  for (const key of await deps.kv.list(alertKey(""))) if (!threads.has(key.slice(alertKey("").length))) await deps.kv.delete(key);
+  for (const [threadId, pins] of threads) {
     const before = (await deps.kv.get<string[]>(alertKey(threadId))) ?? [];
     const told: string[] = [];
     for (const pin of pins) {
-      const alerts = await deps.alertsOf(threadId, pin);
-      if (!alerts) {
-        told.push(...before.filter((name) => name.startsWith(`${pin.block}|`)));
-        continue;
-      }
+      const { alerts, whole } = await inTime(deps.alertsOf(threadId, pin));
+      const seen = new Set(alerts.map((alert) => `${pin.block}|${alert.title}`));
+      if (!whole) told.push(...before.filter((name) => name.startsWith(`${pin.block}|`) && !seen.has(name)));
       for (const alert of alerts) {
         const name = `${pin.block}|${alert.title}`;
         if (passed(alert) && (before.includes(name) || (await deps.send(threadId, alert)))) told.push(name);

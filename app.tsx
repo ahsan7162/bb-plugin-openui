@@ -154,6 +154,10 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
   const turn = useSharedState(stateKey, copy, () => body.current?.contains(document.activeElement) ?? false);
   const kept = useProgramState(stateKey, root, streaming, copy, turn);
 
+  useLayoutEffect(() => {
+    if (turn > 0) vars.current = kept.initialState ?? {};
+  }, [turn, kept.initialState]);
+
   const rpc = useRpc<typeof rpcContract>();
   const pins = usePins(threadId);
   useEffect(() => {

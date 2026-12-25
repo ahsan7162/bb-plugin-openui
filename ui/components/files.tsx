@@ -725,6 +725,9 @@ const Alert = defineComponent({
   props: z.object({ title: z.string(), value: z.number(), when: z.enum(["above", "below"]), limit: z.number() }),
   component: ({ props }) => {
     const fence = useContext(FenceContext);
+    // The server follows files only (server.ts alertsUnder): anywhere else nobody would be told.
+    const path = useContext(ScopeContext).path ?? "";
+    const watched = path !== "" && path.split("/").every((part) => part === "" || part.startsWith("LiveFile:"));
     const pins = usePins(fence?.threadId ?? "");
     const pinned = pins?.some((pin) => fence?.stateKey === `state:${fence?.threadId}:${pin.block}`) ?? false;
     const { value, limit } = props;
@@ -736,7 +739,7 @@ const Alert = defineComponent({
       <p className="bbui-files-alert bbui-label" data-over={over || undefined}>
         <Icon size={14} strokeWidth={1.75} aria-hidden={true} />
         <span>
-          <strong>{props.title}</strong> {over ? `${fmt(value)}, ${when} the limit of ${fmt(limit)}.` : `${fmt(value)} now. Tells you ${when} ${fmt(limit)}${pinned ? "" : ", once this card is pinned"}.`}
+          <strong>{props.title}</strong> {over ? `${fmt(value)}, ${when} the limit of ${fmt(limit)}.` : `${fmt(value)} now, limit ${fmt(limit)}. ${!watched ? "Nobody is told: an alert only works in the file of a LiveFile." : pinned ? `You are told when it goes ${when}.` : `Pin this card to be told when it goes ${when}.`}`}
         </span>
       </p>
     );
@@ -748,7 +751,7 @@ export const filesGroup: ExtraGroup = {
   notes: [
     'Paths are workspace-relative, "$BB_THREAD_STORAGE/..." or "/tmp/..."; write the file first, then show it.',
     'LiveFile is a card you update in place, for a plan that changes or the status of a long job: write an openui-lang program (root = Stack([...]), no ``` fence) to "$BB_THREAD_STORAGE/status.openui" and show it once. Then edit that file, only the lines that change; the card follows within seconds. A workspace path keeps the card in git. check_openui on a LiveFile block checks the file too. A changed file asks its questions again, so keep questions out of a file you edit often; what is typed in it stays. For a long job, `bb openui pin <file>` keeps the card above the message box (`bb openui unpin <file>` when it is done).',
-    "Alert(title, value, when, limit) goes in the program of a LiveFile that is pinned, its numbers written there: bb notifies the user once each time value passes limit. To notify them yourself, run `bb push-notifications send --title <text> --thread $BB_THREAD_ID`.",
+    "Alert(title, value, when, limit) goes in the program of a LiveFile that is pinned, its numbers written there, not worked out: bb notifies the user once each time value passes limit. To notify them yourself, run `bb push-notifications send --title <text> --thread $BB_THREAD_ID`.",
     "Feed(plugin, name) draws the card a plugin offers through its openui.feed.v1 method; `bb plugin rpc list` shows which plugins have one. No other method can be called from a card.",
     "Logs and StackTrace take a file path or the text itself; long logs open at their tail.",
   ],

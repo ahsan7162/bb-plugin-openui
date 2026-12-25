@@ -157,7 +157,11 @@ function hostWith({ files = {}, callRpc, usage = null }: { files?: Record<string
 }
 
 test("an alert in a pinned card's file is sent through bb's notifications, once", async () => {
-  const files = { "job.openui": 'root = Stack([a])\nerrors = 12\na = Alert("Too many errors", errors, "above", 10)' };
+  const files = {
+    "job.openui": 'root = Stack([a, b, c])\na = LiveFile("plain.openui")\nb = LiveFile("deep.openui")\nc = LiveFile("job.openui")',
+    "plain.openui": 'root = Stack([a])\na = TextContent("hi")',
+    "deep.openui": 'root = Stack([a])\nerrors = 12\na = Alert("Too many errors", errors, "above", 10)',
+  };
   const calls: unknown[] = [];
   const { bb, harness } = hostWith({ files, callRpc: async ({ pluginId, method, input }) => (calls.push([pluginId, method, input]), { ok: true, channels: ["desktop"] }) });
   await plugin(bb);
@@ -169,7 +173,7 @@ test("an alert in a pinned card's file is sent through bb's notifications, once"
   };
   await look();
   assert.deepEqual(calls, []); // nothing pinned
-  await harness.runCli(["pin", "job.openui"], { threadId: "t", cwd: "/work" });
+  await harness.callRpc("pin_add", { threadId: "t", block: "b", program: 'root = Stack([a])\na = LiveFile("job.openui")', messageId: "" });
   await look();
   await look();
   assert.deepEqual(calls, [["push-notifications", "notifications.send", { title: "Too many errors", body: "12 is above the limit of 10", threadId: "t" }]]);
