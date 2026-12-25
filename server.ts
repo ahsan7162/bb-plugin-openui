@@ -19,7 +19,8 @@ import { projectMethods, readChanges, readCommits, readEnvironments, readPatch, 
 const MAX_SPEC_CHARS = 60_000;
 
 const fileResult = z.discriminatedUnion("ok", [
-  z.object({ ok: z.literal(true), content: z.string(), encoding: z.enum(["utf8", "base64"]) }),
+  z.object({ ok: z.literal(true), content: z.string(), encoding: z.enum(["utf8", "base64"]), sha256: z.string() }),
+  z.object({ ok: z.literal("same") }),
   z.object({ ok: z.literal(false), error: z.string() }),
 ]);
 
@@ -27,7 +28,7 @@ const fileResult = z.discriminatedUnion("ok", [
 export const rpcContract = defineRpcContract({
   read_file: {
     // media: images and other binaries, allowed up to the larger limit.
-    input: z.object({ threadId: z.string().min(1).max(64), path: z.string().min(1).max(1024), media: z.boolean().optional() }),
+    input: z.object({ threadId: z.string().min(1).max(64), path: z.string().min(1).max(1024), media: z.boolean().optional(), known: z.string().max(64).optional() }),
     output: fileResult,
   },
   // Map and ImageSearch lookups (server/web.ts), behind the webLookups setting.
@@ -180,7 +181,7 @@ export default (bb: BbPluginApi) => {
 
   const web = createWeb(bb.settings.define(WEB_SETTING));
   bb.rpc.register(rpcContract, {
-    read_file: ({ threadId, path, media }) => readThreadFile(bb, threadId, path, media ? MAX_MEDIA_BYTES : MAX_TEXT_BYTES),
+    read_file: ({ threadId, path, media, known }) => readThreadFile(bb, threadId, path, media ? MAX_MEDIA_BYTES : MAX_TEXT_BYTES, known),
     web_geocode: (input) => web.geocode(input),
     web_tile: (input) => web.tile(input),
     web_image_search: (input) => web.imageSearch(input),

@@ -182,15 +182,16 @@ const Define = defineComponent({
     const streaming = useStreaming();
     const rpc = useRpc<typeof rpcContract>();
     const name = typeof props.name === "string" && DEFINE_NAME.test(props.name) ? props.name : null;
+    const { source, threadId, messageId } = fence ?? {};
     useEffect(() => {
-      if (streaming || nested || name === null || !fence?.source) return;
-      const program = fence.source();
+      if (streaming || nested || name === null || !source || !threadId || !messageId) return;
+      const program = source();
       if (program.length > MAX_DEFINE_CHARS) return;
       rpc
-        .call("define_save", { threadId: fence.threadId, messageId: fence.messageId, name, program })
-        .then((saved) => saved.ok && definitions.set(`${fence.threadId}:${name}`, Promise.resolve(program)))
+        .call("define_save", { threadId, messageId, name, program })
+        .then((saved) => saved.ok && definitions.set(`${threadId}:${name}`, Promise.resolve(program)))
         .catch(() => {});
-    }, [streaming, nested, name, fence, rpc]);
+    }, [streaming, nested, name, source, threadId, messageId, rpc]);
     return <>{renderNode(props.view)}</>;
   },
 });

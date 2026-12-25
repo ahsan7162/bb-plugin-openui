@@ -1,5 +1,5 @@
-// "BB project": live views of the reply's own thread, read from BB when the
-// block is shown (never data the agent writes in): its changes, commits, pull
+// "BB project": live views of the reply's own thread, read from BB while the
+// block is on screen (never data the agent writes in): its changes, commits, pull
 // request, subthreads and the project's environments. Git reads go through
 // server/project.ts; thread status comes from BB's live sidebar view.
 import { useContext, useEffect, useState, type ReactNode } from "react";
@@ -19,35 +19,31 @@ import { ChevronRight, FolderGit2, GitCommitHorizontal, GitPullRequest, ListTree
 import type { rpcContract } from "../../server";
 import type { ChangeRow, ChangesResult, CommitsResult, EnvironmentsResult, GitTarget, PatchResult, PullRequestResult, PullRequestView } from "../../server/project";
 import { FenceContext, type Loaded } from "../data";
-import { EmptyState, ErrorState, fmt, Skeleton, useStreaming } from "./kit";
+import { useRead } from "../live";
+import { EmptyState, ErrorState, fmt, Skeleton, Stale, useStreaming } from "./kit";
 import type { ExtraGroup } from "./types";
 
 type Rpc = ReturnType<typeof useRpc<typeof rpcContract>>;
 type Ok<T> = Extract<T, { ok: true }>;
 const ICON = { size: 15, strokeWidth: 1.75, "aria-hidden": true } as const;
-const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
-/** Reads once the block stops streaming (props are final), again when `key` changes. */
-function useLive<T extends { ok: boolean }>(key: string, read: (rpc: Rpc, threadId: string) => Promise<T | { ok: false; error: string }>): Loaded<Ok<T>> {
-  const fence = useContext(FenceContext);
+const GIT_MS = 5000;
+/** Pull requests and every environment's status: these may ask GitHub. */
+const REMOTE_MS = 60_000;
+
+/** Reads once the block stops streaming (props are final) or `key` changes, then again every `every` ms on screen. */
+function useLive<T extends { ok: boolean }>(key: string, read: (rpc: Rpc, threadId: string) => Promise<T | { ok: false; error: string }>, every: number | null = GIT_MS): Loaded<Ok<T>> {
+  const threadId = useContext(FenceContext)?.threadId;
   const rpc = useRpc<typeof rpcContract>();
   const streaming = useStreaming();
-  const [loaded, setLoaded] = useState<Loaded<Ok<T>>>({ state: "loading" });
-  useEffect(() => {
-    if (fence === null || streaming) return;
-    let live = true;
-    setLoaded({ state: "loading" });
-    read(rpc, fence.threadId).then(
-      (result) => live && setLoaded("error" in result ? { state: "error", error: result.error } : { state: "ready", value: result as Ok<T> }),
-      (cause: unknown) => live && setLoaded({ state: "error", error: messageOf(cause) }),
-    );
-    return () => {
-      live = false;
-    };
-    // `read` is rebuilt every render; `key` carries its inputs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, fence, rpc, streaming]);
-  return loaded;
+  return useRead(
+    threadId && !streaming ? key : null,
+    async () => {
+      const result = await read(rpc, threadId!);
+      return "error" in result ? { ok: false, error: result.error } : { ok: true, value: result as Ok<T> };
+    },
+    every,
+  );
 }
 
 /** server/project.ts NOT_GIT: the thread runs in a plain folder, a state rather than an error. */
@@ -60,7 +56,12 @@ function Region<T>({ loaded, failed, lines = 3, children }: { loaded: Loaded<T>;
     return <EmptyState title="Not a git checkout" hint="This reads a git checkout or worktree; this thread runs in a plain folder." />;
   }
   if (loaded.state === "error") return <ErrorState title={failed} detail={`${loaded.error.replace(/\.$/, "")}. Ask again once it is fixed.`} />;
-  return <>{children(loaded.value)}</>;
+  return (
+    <>
+      {children(loaded.value)}
+      {loaded.stale ? <Stale /> : null}
+    </>
+  );
 }
 
 function Block({ icon, title, meta, label, children }: { icon: ReactNode; title: ReactNode; meta?: ReactNode; label: string; children: ReactNode }) {
@@ -104,6 +105,7 @@ function FileDiff({ file, target }: { file: ChangeRow; target: GitTarget }) {
   const needsLoad = file.patch === null && !file.binary && !file.tooLarge;
   const loaded = useLive<PatchResult>(needsLoad ? `${file.path}|${file.revision}` : "", (rpc, threadId) =>
     needsLoad ? rpc.call("project_patch", { threadId, target, path: file.path, revision: file.revision }) : Promise.resolve({ ok: true, patch: file.patch ?? "", truncated: file.patchTruncated }),
+    null, // its key holds the revision
   );
   if (file.binary) return <p className="bbui-label bbui-project-note">Binary file, no text diff.</p>;
   if (file.tooLarge) return <p className="bbui-label bbui-project-note">Too large to show here. Open BB’s Diff tab to read it.</p>;
@@ -360,7 +362,7 @@ const PullRequest = defineComponent({
   description: "This thread's branch's GitHub pull request, live: title and link, state, checks, review and merge state. No arguments.",
   props: z.object({}),
   component: () => {
-    const loaded = useLive<PullRequestResult>("pr", (rpc, threadId) => rpc.call("project_pull_request", { threadId }));
+    const loaded = useLive<PullRequestResult>("pr", (rpc, threadId) => rpc.call("project_pull_request", { threadId }), REMOTE_MS);
     return (
       <Block icon={<GitPullRequest {...ICON} />} title="Pull request" label="Pull request">
         <Region loaded={loaded} failed="The pull request could not be read" lines={4}>
@@ -538,7 +540,7 @@ const Environments = defineComponent({
   description: "This project's environments (checkouts and worktrees): branch, its live threads, uncommitted and ahead counts, pull request. No arguments.",
   props: z.object({}),
   component: () => {
-    const loaded = useLive<EnvironmentsResult>("environments", (rpc, threadId) => rpc.call("project_environments", { threadId }));
+    const loaded = useLive<EnvironmentsResult>("environments", (rpc, threadId) => rpc.call("project_environments", { threadId }), REMOTE_MS);
     const sidebar = useLiveThreads();
     const byEnvironment = new Map<string, PluginSidebarThread[]>();
     for (const thread of sidebar.threads ?? []) {
@@ -575,7 +577,7 @@ const Environments = defineComponent({
 export const projectGroup: ExtraGroup = {
   name: "BB project",
   notes: [
-    "These read this thread's live state from BB when shown: pass no data, only the arguments listed. Prefer them to listing files, commits or statuses by hand.",
+    "These read this thread's live state from BB when shown: pass no data, only the arguments listed. They follow changes while on screen. Prefer them to listing files, commits or statuses by hand.",
   ],
   components: [Changes, Commits, PullRequest, Threads, Environments],
   examples: {

@@ -195,3 +195,5 @@
   .bbui *, .bbui { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
   .bbui-skeleton > span { animation: none; }
 }
+
+.bbui-stale { margin: var(--bbui-s2) 0 0; }

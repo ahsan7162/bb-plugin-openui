@@ -1,8 +1,11 @@
 // What components know about the reply they sit in, and the one way they read
 // files: through the server's read_file RPC, scoped to that reply's thread.
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useRef, useState } from "react";
 import { useRpc } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "../server";
+import { useRead, type Loaded, type Read } from "./live";
+
+export type { Loaded };
 
 export const FenceContext = createContext<{
   threadId: string;
@@ -37,39 +40,29 @@ export const useScopeId = (prefix: string) => useState(() => `${prefix}${(++scop
 /** The scope root's style: no box of its own, so the agent's :scope rules can't turn it into an overlay. */
 export const SCOPE_ROOT = { display: "contents" } as const;
 
-export type Loaded<T> = { state: "loading" } | { state: "error"; error: string } | { state: "ready"; value: T };
-
 const MEDIA_TYPES: Record<string, string> = {
   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml", avif: "image/avif",
 };
 
-/** Reads a text file, or with `media` an image as a data URL. Null path = idle in loading state. */
+const FILE_MS = 3000;
+
+/** Reads a text file and follows its changes, or with `media` an image as a data URL, once. Null path = idle in loading state. */
 export function useThreadFile(path: string | null | undefined, { media = false } = {}): Loaded<string> {
-  const fence = useContext(FenceContext);
+  const threadId = useContext(FenceContext)?.threadId;
   const rpc = useRpc<typeof rpcContract>();
-  const [loaded, setLoaded] = useState<Loaded<string>>({ state: "loading" });
-  useEffect(() => {
-    if (!path || fence === null) return;
-    let live = true;
-    setLoaded({ state: "loading" });
+  // The version last read, so an unchanged file is not sent again.
+  const known = useRef<{ path: string; sha256: string } | null>(null);
+  const read = async (): Promise<Read<string>> => {
+    if (!path || !threadId) return null;
     const type = MEDIA_TYPES[/\.([^./\\]+)$/.exec(path)?.[1]?.toLowerCase() ?? ""];
-    if (media && type === undefined) {
-      setLoaded({ state: "error", error: `only ${Object.keys(MEDIA_TYPES).join(", ")} images can be shown` });
-      return;
-    }
-    rpc
-      .call("read_file", { threadId: fence.threadId, path, media })
-      .then((file) => {
-        if (!live) return;
-        if (!file.ok) return setLoaded({ state: "error", error: file.error });
-        if (!media) return setLoaded({ state: "ready", value: file.encoding === "utf8" ? file.content.replace(/^﻿/, "") : atob(file.content) });
-        const base64 = file.encoding === "base64" ? file.content : btoa(unescape(encodeURIComponent(file.content)));
-        setLoaded({ state: "ready", value: `data:${type};base64,${base64}` });
-      })
-      .catch((cause: unknown) => live && setLoaded({ state: "error", error: cause instanceof Error ? cause.message : String(cause) }));
-    return () => {
-      live = false;
-    };
-  }, [path, media, fence, rpc]);
-  return loaded;
+    if (media && type === undefined) return { ok: false, error: `only ${Object.keys(MEDIA_TYPES).join(", ")} images can be shown` };
+    const file = await rpc.call("read_file", { threadId, path, media, known: known.current?.path === path ? known.current.sha256 : undefined });
+    if (file.ok === "same") return null;
+    if (!file.ok) return file;
+    known.current = { path, sha256: file.sha256 };
+    if (!media) return { ok: true, value: file.encoding === "utf8" ? file.content.replace(/^﻿/, "") : atob(file.content) };
+    const base64 = file.encoding === "base64" ? file.content : btoa(unescape(encodeURIComponent(file.content)));
+    return { ok: true, value: `data:${type};base64,${base64}` };
+  };
+  return useRead(path && threadId ? `${threadId}|${media}|${path}` : null, read, media ? null : FILE_MS);
 }

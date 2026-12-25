@@ -9,7 +9,8 @@ export const THREAD_STORAGE_PREFIX = "$BB_THREAD_STORAGE/";
 export const MAX_TEXT_BYTES = 2 * 1024 * 1024;
 export const MAX_MEDIA_BYTES = 10 * 1024 * 1024;
 
-export type FileResult = { ok: true; content: string; encoding: "utf8" | "base64" } | { ok: false; error: string };
+/** "same": the file is the version the caller already `known`s. */
+export type FileResult = { ok: true; content: string; encoding: "utf8" | "base64"; sha256: string } | { ok: "same" } | { ok: false; error: string };
 type Root = { path: string; hostId: string };
 
 /** True when target is root itself or inside it (no "..", no other absolute path). */
@@ -56,7 +57,7 @@ async function threadRoots(bb: BbPluginApi, threadId: string) {
   };
 }
 
-export async function readThreadFile(bb: BbPluginApi, threadId: string, requested: string, maxBytes: number): Promise<FileResult> {
+export async function readThreadFile(bb: BbPluginApi, threadId: string, requested: string, maxBytes: number, known?: string): Promise<FileResult> {
   let attempts: { root: Root; target: string }[];
   try {
     attempts = resolveAttempts(requested, await threadRoots(bb, threadId));
@@ -73,7 +74,8 @@ export async function readThreadFile(bb: BbPluginApi, threadId: string, requeste
         continue;
       }
       if (result.sizeBytes > maxBytes) return { ok: false, error: `${result.sizeBytes} bytes is over the ${maxBytes}-byte limit` };
-      return { ok: true, content: result.content, encoding: result.contentEncoding };
+      if (result.sha256 === known) return { ok: "same" };
+      return { ok: true, content: result.content, encoding: result.contentEncoding, sha256: result.sha256 };
     } catch (cause) {
       const status = typeof cause === "object" && cause !== null && "status" in cause ? cause.status : null;
       first ??= { ok: false, error: status === 404 ? "file not found" : cause instanceof Error ? cause.message : String(cause) };

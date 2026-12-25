@@ -9,7 +9,7 @@ Agents put OpenUI Lang blocks in their replies wherever a picture beats a paragr
 - **Decisions you can click**: weighted comparisons that re-rank live, options to pick from, and plans you approve before work starts. Your answer goes into your message box, together with any others, and you send it when ready.
 - **Questions the agent waits on**: when it can't go on without your answer, the agent opens a form above the message box. Send it and the agent carries on at once, or skip it.
 - **Planning and reports**: roadmaps, kanban boards, timelines, estimates, milestones, test runs failures first, findings, coverage, CI pipelines, benchmarks and waterfalls.
-- **Code and BB project**: diffs, file snippets that open at the line, logs, stack traces, and the thread's changed files, commits and pull request, live.
+- **Code and BB project**: diffs, file snippets that open at the line, logs, stack traces, and the thread's changed files, commits and pull request. These follow changes while they are on screen.
 - **Tools and learning**: what-if calculators, quizzes, flashcards, checklists, time zones, tracked-changes edits, a regex tester, a cron explainer, maps and sandboxed HTML apps.
 - **Looks**: seven presets or your own accent, colours and fonts, with five bundled display faces loaded only when named.
 - **Build your own**: when nothing fits, the agent draws a component from boxes, text and shapes with CSS scoped to the block, and can reuse it later in the thread.

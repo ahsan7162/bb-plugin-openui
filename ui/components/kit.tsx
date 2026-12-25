@@ -1,7 +1,7 @@
 // Shared pieces every component group uses: the loading, empty and error
 // states, the button, number formatting and sending a message to the agent.
 // Styles and tokens are in kit.css (see DESIGN.md); CSS is loaded by styles.css, never imported here.
-import { useContext, useEffect, useMemo, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
 import { BuiltinActionType, useIsStreaming, useStateField, useTriggerAction } from "@openuidev/react-lang";
 import { FenceContext, ScopeContext, type Loaded } from "../data";
 import { useMotion } from "../motion";
@@ -43,6 +43,11 @@ export function ErrorState({ title, detail }: { title: string; detail?: string }
   );
 }
 
+/** Under what is shown after a refresh failed: it may no longer be true. */
+export function Stale() {
+  return <p className="bbui-label bbui-stale" role="status">Couldn't refresh this. Showing the last version.</p>;
+}
+
 /**
  * Draws the four states of a region that loads data. `parse` turns the file's
  * text into the value (throw to report a parse error); `isEmpty` decides empty.
@@ -64,16 +69,26 @@ export function LoadedView<T>({
   skeleton?: ReactNode;
   children: (value: T) => ReactNode;
 }) {
+  const good = useRef<{ value: T } | null>(null);
   if (loaded.state === "loading") return <>{skeleton ?? <Skeleton />}</>;
   if (loaded.state === "error") return <ErrorState title={errorTitle} detail={loaded.error} />;
   let value: T;
+  let stale = loaded.stale;
   try {
     value = parse(loaded.value);
+    good.current = { value };
   } catch (cause) {
-    return <ErrorState title={errorTitle} detail={cause instanceof Error ? cause.message : String(cause)} />;
+    // A file read while it is being written: what was there before it still stands.
+    if (good.current) [value, stale] = [good.current.value, true];
+    else return <ErrorState title={errorTitle} detail={cause instanceof Error ? cause.message : String(cause)} />;
   }
   if (isEmpty?.(value)) return <EmptyState {...empty} />;
-  return <>{children(value)}</>;
+  return (
+    <>
+      {children(value)}
+      {stale ? <Stale /> : null}
+    </>
+  );
 }
 
 export function Button({

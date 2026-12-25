@@ -9,6 +9,7 @@ import { blockImage } from "./capture";
 import { SCOPE_ROOT, ScopeContext, useScopeId } from "./data";
 import { loadFont } from "./fonts";
 import { resolveLook, type LookInput, type ResolvedLook } from "./look";
+import { createSight, SightContext } from "./live";
 import { MotionContext, useFenceMotion } from "./motion";
 import { lookTheme } from "./theme";
 
@@ -74,6 +75,7 @@ export function LookFence({
 }) {
   const fenceId = useScopeId("f");
   const frame = useRef<HTMLDivElement>(null);
+  const [sight] = useState(() => createSight(() => frame.current));
   const motion = useFenceMotion(motionKey || fenceId, streaming, frame);
   const own = useMemo(() => (look ? lookTheme(look, dark) : null), [look, dark]);
   const active = own ?? theme;
@@ -183,9 +185,11 @@ export function LookFence({
         {look ? <PortalLook vars={look.vars} /> : null}
         <ScopeContext.Provider value={scope}>
           <MotionContext.Provider value={motion}>
-            <div data-bbui-css={fenceId} style={SCOPE_ROOT}>
-              {children}
-            </div>
+            <SightContext.Provider value={sight}>
+              <div data-bbui-css={fenceId} style={SCOPE_ROOT}>
+                {children}
+              </div>
+            </SightContext.Provider>
           </MotionContext.Provider>
         </ScopeContext.Provider>
       </ThemeProvider>
