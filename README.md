@@ -164,7 +164,7 @@ Every finished block also has these buttons on hover: **Pin**, **Open wide** sho
 | --- | --- |
 | Snippet | Lines from..to (1-based, inclusive; omit for the whole file) of a file, numbered and highlighted, with a link that opens it at those lines. |
 | File | A compact link to one workspace or thread-storage file that opens it in BB, optionally at a line. |
-| FileImage | An image file (png, jpg, gif, webp, svg, avif) from the workspace or thread storage, at its natural aspect ratio. |
+| FileImage | An image file (png, jpg, gif, webp, svg, avif) from the workspace or thread storage, at its natural aspect ratio. **Mark a part** lets the user box or point at parts of it, note what is wrong and put that in their message. |
 | Video | A video or audio recording to play and seek, from the thread's files (streamed, so any size) or an https URL. |
 | Logs | Build or server output: source is a log file path or the text itself (ANSI and JSONL fine); errors and warnings counted and jumpable. |
 | StackTrace | An error and its stack (JS/TS, Python, Java/Kotlin, Go, Rust, Ruby): trace is the printed text or a file path. |

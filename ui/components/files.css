@@ -95,6 +95,26 @@
   background: var(--bbui-well);
 }
 .bbui-files-imgskeleton { max-width: 100%; }
+/* Marking a picture (files/marks.tsx) */
+.bbui-files-markable, .bbui-files-marking { display: grid; gap: var(--bbui-s2); min-width: 0; }
+.bbui-files-canvas { position: relative; width: fit-content; max-width: 100%; min-width: 0; }
+.bbui-btn.bbui-files-markbtn { position: absolute; right: 8px; bottom: 8px; background: var(--bbui-surface); opacity: 0; transition: opacity var(--bbui-micro) var(--bbui-ease-out); }
+.bbui-files-canvas:is(:hover, :focus-within) > .bbui-files-markbtn { opacity: 1; }
+@media (hover: none) { .bbui-btn.bbui-files-markbtn { opacity: 1; } }
+.bbui-files-marks { position: absolute; inset: 0; pointer-events: none; }
+.bbui-files-marks[data-on] { pointer-events: auto; cursor: crosshair; touch-action: none; }
+.bbui-files-mark { position: absolute; box-sizing: border-box; border: 2px solid var(--bbui-action); border-radius: 3px; box-shadow: 0 0 0 1px var(--bbui-surface), inset 0 0 0 1px var(--bbui-surface); pointer-events: none; }
+.bbui-files-mark[data-point] { width: 0 !important; height: 0 !important; border: 0; box-shadow: none; }
+.bbui-files-mark > button, .bbui-files-marknum { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 999px; background: var(--bbui-action); color: var(--bbui-action-ink); font: var(--bbui-tiny); font-weight: 650; font-variant-numeric: tabular-nums; }
+.bbui-files-mark > button { position: absolute; top: -11px; left: -11px; box-shadow: 0 0 0 1px var(--bbui-surface); outline: 2px solid transparent; outline-offset: 2px; }
+.bbui-files-marks[data-on] .bbui-files-mark > button { pointer-events: auto; cursor: pointer; }
+.bbui-files-mark > button:focus-visible { outline-color: var(--bbui-ring); }
+.bbui-files-marking > p, .bbui-files-marking > ol { margin: 0; padding: 0; list-style: none; }
+.bbui-files-marking > ol { display: grid; gap: var(--bbui-s2); }
+.bbui-files-marking li { display: flex; align-items: center; gap: var(--bbui-s2); min-width: 0; }
+.bbui-files-marknum { flex: none; }
+.bbui-files-note { flex: 1 1 0; min-width: 0; height: 32px; box-sizing: border-box; padding: 0 var(--bbui-s2); border: 1px solid var(--bbui-rule); border-radius: var(--bbui-r-control); background: var(--bbui-surface); color: var(--bbui-ink); font: var(--bbui-text); outline: 2px solid transparent; outline-offset: 1px; }
+.bbui-files-note:focus-visible { outline-color: var(--bbui-ring); }
 .bbui-files-video { display: block; width: 100%; max-height: 480px; aspect-ratio: auto 16 / 9; object-fit: contain; border-radius: var(--bbui-r-well); background: var(--bbui-well); }
 .bbui-files-audio { display: block; width: 100%; height: 54px; }
 

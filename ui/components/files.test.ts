@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { markFrom, marksText, nudge } from "./files/marks";
 import assert from "node:assert/strict";
 import { ansiRuns, exitWords, parseLog, recordLine, stripAnsi, textLevel } from "./files/logs";
 import { fence, fileTarget, framePath, isPath, languageOf, sliceLines, mediaKind } from "./files/paths";
@@ -265,4 +266,17 @@ test("image: sizes from data URL heads", () => {
 
 test("Video knows a recording by its name, on disk or on the web", () => {
   assert.deepEqual(["run.webm", "$BB_THREAD_STORAGE/a.MP4", "https://x.dev/a.mov?sig=1.txt", "note.wav", "a.png", "mp4"].map(mediaKind), ["video", "video", "video", "audio", null, null]);
+});
+
+test("a marked picture is told in its own pixels", () => {
+  const box = { ...markFrom({ x: 50, y: 60 }, { x: 25, y: 120 }), note: " cut off " };
+  assert.deepEqual(box, { x: 25, y: 60, w: 25, h: 40, note: " cut off " });
+  const point = markFrom({ x: 10, y: 10 }, { x: 11, y: 10 });
+  assert.deepEqual(point, { x: 10, y: 10, w: 0, h: 0, note: "" });
+  assert.equal(
+    marksText("a.png", [box, point], { width: 1280, height: 720 }),
+    "I marked 2 parts of a.png (1280 × 720 pixels):\n1. x 320 to 640, y 432 to 720: cut off\n2. the point x 128, y 72",
+  );
+  assert.equal(marksText("a.svg", [point], null), "I marked a part of a.svg:\n1. the point x 10%, y 10%");
+  assert.deepEqual([nudge(box, "ArrowDown", false)?.y, nudge(box, "ArrowRight", true)?.w, nudge(point, "a", false)], [60, 26, null]);
 });

@@ -17,6 +17,7 @@ import { Button, EmptyState, ErrorState, LoadedView, Skeleton, Stale, cx, fmt, u
 import type { ExtraGroup } from "./types";
 import { imageSize } from "./files/image";
 import { imageSource } from "./structure/logic";
+import { Markable } from "./files/markable";
 import { exitWords, parseLog, type Log, type Run } from "./files/logs";
 import { fence, framePath, isPath, languageOf, mediaKind, sliceLines, splitPath } from "./files/paths";
 import { FileRef, useMounted } from "./files/ref";
@@ -162,9 +163,10 @@ const FileImage = defineComponent({
   name: "FileImage",
   description: "An image file (png, jpg, gif, webp, svg, avif) from the workspace or thread storage, at its natural aspect ratio.",
   props: z.object({ path: z.string(), alt: z.string().optional() }),
-  component: ({ props }) => {
+  component: ({ props, statementId }) => {
     const path = text(props.path);
     const alt = text(props.alt);
+    const card = useCardId("FileImage", { statementId, props });
     return (
       <figure className="bbui bbui-files bbui-files-image">
         <Source
@@ -175,7 +177,11 @@ const FileImage = defineComponent({
           errorTitle="This image could not be shown"
           skeleton={<div className="bbui-files-imgskeleton"><Skeleton height={240} /></div>}
         >
-          {(src) => <ImageView src={src} alt={alt || splitPath(path).base} />}
+          {(src) => (
+            <Markable path={path} card={card}>
+              <ImageView src={src} alt={alt || splitPath(path).base} />
+            </Markable>
+          )}
         </Source>
         <figcaption className="bbui-files-head">
           {alt ? <span>{alt}</span> : null}
@@ -789,6 +795,7 @@ export const filesGroup: ExtraGroup = {
     'LiveFile is a card you update in place, for a plan that changes or the status of a long job: write an openui-lang program (root = Stack([...]), no ``` fence) to "$BB_THREAD_STORAGE/status.openui" and show it once. Then edit that file, only the lines that change; the card follows within seconds. A workspace path keeps the card in git. check_openui on a LiveFile block checks the file too. A changed file asks its questions again, so keep questions out of a file you edit often; what is typed in it stays. For a long job, `bb openui pin <file>` keeps the card above the message box (`bb openui unpin <file>` when it is done).',
     "Alert(title, value, when, limit) goes in the program of a LiveFile that is pinned, its numbers written there, not worked out: bb notifies the user once each time value passes limit. To notify them yourself, run `bb push-notifications send --title <text> --thread $BB_THREAD_ID`.",
     "Feed(plugin, name) draws the card a plugin offers through its openui.feed.v1 method; `bb plugin rpc list` shows which plugins have one. No other method can be called from a card.",
+    "The user can mark parts of a FileImage and say what is wrong there; their message then names the file and each part in its own pixels. Crop to a part to see what they mean.",
     "Logs and StackTrace take a file path or the text itself; long logs open at their tail.",
     "Pictures open in a viewer with zoom, and step to the others in the block. For a gallery, put a few FileImage in a row: Stack([a, b, c], \"row\").",
   ],
