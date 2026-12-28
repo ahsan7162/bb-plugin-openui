@@ -366,7 +366,7 @@ export default (bb: BbPluginApi) => {
   bb.agents.registerTool({
     name: "openui_components",
     description:
-      "Returns the signatures, usage notes and an example of OpenUI components, by name or by words for what you need. Call it before using one the prompt only names.",
+      "Returns the signatures, usage notes and an example of OpenUI components that the prompt only names in its index (\"More components exist\"). Call it before using one of them.",
     parameters: z.object({
       names: z.array(z.string().min(1).max(100)).min(1).max(12).describe('Names or words, e.g. ["Gauge", "word cloud"]'),
     }),

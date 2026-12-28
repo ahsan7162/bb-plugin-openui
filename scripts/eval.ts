@@ -40,7 +40,7 @@ const CASES: Case[] = [
 ];
 
 const TOOLS = [
-  { name: "openui_components", description: 'Returns the signatures, usage notes and an example of OpenUI components, by name or by words for what you need. Call it before using one the prompt only names.', inputSchema: { type: "object", properties: { names: { type: "array", items: { type: "string" } } }, required: ["names"] } },
+  { name: "openui_components", description: 'Returns the signatures, usage notes and an example of OpenUI components that the prompt only names in its index ("More components exist"). Call it before using one of them.', inputSchema: { type: "object", properties: { names: { type: "array", items: { type: "string" } } }, required: ["names"] } },
   { name: "check_openui", description: "Parses a ```openui-lang block before you put it in your reply and lists errors. Optional.", inputSchema: { type: "object", properties: { spec: { type: "string" } }, required: ["spec"] } },
 ];
 
