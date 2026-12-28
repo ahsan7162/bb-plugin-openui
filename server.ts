@@ -22,6 +22,7 @@ import { createCli } from "./server/cli";
 import { createDefines } from "./server/defines";
 import { readFeed } from "./server/feeds";
 import { MAX_MEDIA_BYTES, MAX_TEXT_BYTES, NOT_FOUND, mediaUrls, readThreadFile } from "./server/files";
+import { gallery } from "./server/gallery";
 import { createPins } from "./server/pins";
 import { createReads } from "./server/reads";
 import { createWeb, WEB_SETTING, webMethods } from "./server/web";
@@ -93,6 +94,12 @@ export const rpcContract = defineRpcContract({
     input: z.object({}),
     output: z.array(z.object({ threadId: z.string(), title: z.string().nullable(), text: z.string(), at: z.number() })),
   },
+  // The Gallery (server/gallery.ts), and its box for trying a program.
+  gallery_list: {
+    input: z.object({}),
+    output: z.array(z.object({ name: z.string(), group: z.string(), signature: z.string(), about: z.string(), example: z.string(), live: z.boolean() })),
+  },
+  gallery_check: { input: z.object({ program: z.string().max(MAX_SPEC_CHARS) }), output: z.string() },
   // LiveFile: a program kept in a file, held back while it is cut off or half edited.
   read_program: {
     input: z.object({ threadId: z.string().min(1).max(64), path: z.string().min(1).max(1024), known: z.string().max(64).optional() }),
@@ -429,6 +436,8 @@ export default (bb: BbPluginApi) => {
       return { ok: true as const };
     },
     answers_list: () => cards.answers(),
+    gallery_list: () => gallery((program) => parse(program).root),
+    gallery_check: ({ program }) => checkProgram(program),
     cards_read: async ({ id, cards }) => {
       reads.answer(id, cards);
       return { ok: true as const };

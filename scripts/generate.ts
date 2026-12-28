@@ -13,6 +13,7 @@ import { ACTIONS } from "../ui/actions";
 import { EXTRA_GROUPS } from "../ui/components";
 import { buildLibrary, CORE } from "../ui/library";
 import { DESIGNED_EXAMPLES } from "./examples";
+import { STOCK_EXAMPLES } from "./stock-examples";
 
 const LIMIT = 32_768;
 
@@ -125,7 +126,7 @@ for (const group of builtinGroups) {
   for (const name of group.components) {
     const signature = signatureOf(name);
     if (signature === null) continue;
-    docs[name] = { group: group.name, signature, notes: [...(group.notes ?? []), ...(movedNotes.get(name) ?? [])], example: null };
+    docs[name] = { group: group.name, signature, notes: [...(group.notes ?? []), ...(movedNotes.get(name) ?? [])], example: STOCK_EXAMPLES[name] ?? null };
   }
 }
 
@@ -148,13 +149,16 @@ chart = LineChart(sales.rows.month, [Series("Revenue", sales.rows.revenue)])
 rows = Table([Col("Month", sales.rows.month), Col("Revenue", sales.rows.revenue, "number")])`,
 };
 
+// What the prompt describes in full, for the Gallery alone: openui_components has the others.
+const coreDocs = Object.fromEntries([...CORE].filter((name) => STOCK_EXAMPLES[name]).map((name) => [name, { group: "In every reply", signature: signatureOf(name)!, notes: [], example: STOCK_EXAMPLES[name]! }]));
+
 const schema = full.toJSONSchema();
 const parser = createParser(schema as never, full.root!);
 const parses = (program: string) => {
   const result = parser.parse(program);
   return result.root !== null && result.meta.errors.length === 0 && result.meta.unresolved.length === 0;
 };
-for (const [name, doc] of Object.entries(docs)) {
+for (const [name, doc] of Object.entries({ ...docs, ...coreDocs })) {
   if (doc.example !== null && !parses(doc.example)) throw new Error(`Example for ${name} does not parse:\n${doc.example}`);
 }
 for (const example of DESIGNED_EXAMPLES) if (!parses(example)) throw new Error(`A designed example does not parse:\n${example}`);
@@ -168,7 +172,8 @@ writeFileSync(
     `export const ROOT = ${JSON.stringify(full.root)};\n` +
     `export const SCHEMA = ${JSON.stringify(schema)} as const;\n` +
     `export const EXAMPLES: string[] = ${JSON.stringify(examples)};\n` +
-    `export const DOCS: Record<string, { group: string; signature: string; notes: string[]; example: string | null }> = ${JSON.stringify(docs)};\n`,
+    `export const DOCS: Record<string, { group: string; signature: string; notes: string[]; example: string | null }> = ${JSON.stringify(docs)};\n` +
+    `export const CORE_DOCS: typeof DOCS = ${JSON.stringify(coreDocs)};\n`,
 );
 console.log(
   `prompt ${prompt.length}/${LIMIT} chars, ${Object.keys(core.components).length} core + ${onDemand.size} on-demand components, ${examples.length} examples (${examples.join("").length} chars)`,

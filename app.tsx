@@ -159,6 +159,8 @@ type ProgramProps = {
   pinnable?: boolean;
   /** What its Query reads, for a program made to show one file. */
   data?: FileData;
+  /** An example in the Gallery: its buttons and forms work, and send nothing. */
+  sample?: boolean;
   /** Shown instead of a program that has no root. */
   broken: ReactNode;
   /** Set by a form the agent waits on, whose Send reads the forms in it too: what the ones not submitted hold, and their required fields still empty. */
@@ -166,7 +168,7 @@ type ProgramProps = {
 };
 
 /** A program with everything around it: its look, its answers and what the user did in it. */
-function Program({ code, streaming, threadId, messageId, block, outbox, motionKey, pinnable, data, broken, forms }: ProgramProps) {
+function Program({ code, streaming, threadId, messageId, block, outbox, motionKey, pinnable, sample, data, broken, forms }: ProgramProps) {
   const sdk = useSdk();
   const navigate = useBbNavigate();
   const dark = useDarkMode();
@@ -231,11 +233,12 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
 
   const answer = useCallback(
     (given: Omit<Answer, "sent">) => {
+      if (sample) return void toast("Only an example: nothing was sent");
       if (outbox.put(given)) return;
       // No message box for this thread on screen: send it at once.
       void sdk.threads.send({ threadId, mode: "queue-if-active", input: [{ type: "text", text: given.text, mentions: [] }] });
     },
-    [outbox, sdk, threadId],
+    [outbox, sdk, threadId, sample],
   );
   const onComment = (about: string, note: string) =>
     answer({ block, question: `comment:${about}:${note}`, text: commentText(titleOf(root.current), about, note), secret: asksPassword(root.current) });
@@ -271,6 +274,7 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
           if (!opened) toast.error(path ? `Could not open ${path}` : "This button names no file");
         });
       } else if (event.type === "NewThread") {
+        if (sample) return void toast("Only an example: no thread was started");
         const prompt = String(event.params?.prompt ?? "").trim();
         if (!prompt) return void toast.error("This button has no prompt for a new thread");
         const open = (projectId?: string) => {
@@ -281,7 +285,7 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
         void sdk.threads.get({ threadId }).then((thread) => open(thread.projectId ?? undefined), () => open());
       }
     },
-    [answer, navigate, outbox, block, forms, sdk, threadId, cut],
+    [answer, navigate, outbox, block, forms, sdk, threadId, cut, sample],
   );
   const onStateUpdate = useCallback(
     (state: Record<string, unknown>) => {
@@ -506,6 +510,22 @@ function CsvView({ path, text, onBroken }: { path: string; text: string; onBroke
   );
 }
 
+/** A program in the Gallery, as a reply would show it. */
+const drawSample = (program: string, name: string) => (
+  <Program
+    key={name}
+    code={program}
+    streaming={false}
+    threadId=""
+    messageId=""
+    block={`gallery:${name}`}
+    outbox={NO_BOX.outbox}
+    motionKey={`gallery:${name}`}
+    sample
+    broken={<ErrorState title="Nothing to draw yet" detail="A program needs a line that starts with root = Stack([...])." />}
+  />
+);
+
 /** Test results, coverage and OpenUI files as the card a reply shows for them. Any other XML or .info file gets bb's preview. */
 function CardTab({ path, source, Original }: PluginFileOpenerProps) {
   const rpc = useRpc<typeof rpcContract>();
@@ -542,7 +562,7 @@ const CardFile = perFile(CardTab);
 export default definePluginApp((app) => {
   app.slots.experimental_codeFenceRenderer({ id: "openui", languages: LANGUAGES, component: OpenUiFence });
   app.slots.experimental_appOverlay({ id: "draft-watcher", component: Overlay });
-  app.slots.navPanel({ id: "cards", title: "Cards", icon: "AppWindow", path: "cards", component: CardsPage });
+  app.slots.navPanel({ id: "cards", title: "Cards", icon: "AppWindow", path: "cards", component: () => <CardsPage draw={drawSample} /> });
   app.slots.experimental_threadContextSegment({ id: "pins", title: "Pinned cards", group: "3_pins", useVisible: useHasPins, summary: PinSummary, details: PinDetails });
   app.slots.fileOpener({ id: "table", title: "Table to sort and search", extensions: ["csv"], component: CsvFile });
   app.slots.fileOpener({ id: "card", title: "Card", extensions: ["openui", "xml", "info"], component: CardFile });

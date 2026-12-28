@@ -58,22 +58,40 @@ html[data-bbui-viewer] > body > [role="dialog"][aria-modal="true"] { z-index: 10
 
 /* The Cards page (ui/CardsPage.tsx). */
 .bbui-cards { display: grid; align-content: start; gap: 20px; max-width: 760px; margin: 0 auto; padding: 24px 20px 40px; }
-.bbui-cards input { width: 100%; box-sizing: border-box; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--foreground); font: 400 14px/1.4 var(--font-sans); }
-.bbui-cards :is(input, button):focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.bbui-cards > input { width: 100%; box-sizing: border-box; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--foreground); font: 400 14px/1.4 var(--font-sans); }
+.bbui-cards :is(input, button, textarea):not(.openui-fence *):focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 .bbui-cards-thread { padding: 0; border: 0; background: none; color: var(--foreground); font: 560 14px/1.4 var(--font-sans); text-align: start; cursor: pointer; }
 .bbui-cards-thread:hover { text-decoration: underline; }
-.bbui-cards ul { margin: 6px 0 0; padding: 0; list-style: none; }
-.bbui-cards li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--border); font: 400 13px/1.45 var(--font-sans); color: var(--foreground); }
-.bbui-cards li svg { flex: none; }
-.bbui-cards li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bbui-cards li[data-answer] { align-items: baseline; }
-.bbui-cards li[data-answer] span { white-space: pre-wrap; overflow-wrap: anywhere; }
-.bbui-cards q { quotes: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
-.bbui-cards small { display: block; margin-top: 2px; color: var(--muted-foreground); font-size: 12px; }
+.bbui-cards > section ul { margin: 6px 0 0; padding: 0; list-style: none; }
+.bbui-cards > section li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--border); font: 400 13px/1.45 var(--font-sans); color: var(--foreground); }
+.bbui-cards > section li svg { flex: none; }
+.bbui-cards > section li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bbui-cards > section li[data-answer] { align-items: baseline; }
+.bbui-cards > section li[data-answer] span { white-space: pre-wrap; overflow-wrap: anywhere; }
+.bbui-cards > section q { quotes: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
+.bbui-cards > section small { display: block; margin-top: 2px; color: var(--muted-foreground); font-size: 12px; }
 .bbui-cards-views { display: flex; gap: 6px; }
 .bbui-cards-views button { min-height: 30px; padding: 4px 12px; border: 1px solid var(--border); border-radius: 8px; background: none; color: var(--muted-foreground); font: 500 13px/1.4 var(--font-sans); cursor: pointer; }
 .bbui-cards-views button[aria-pressed="true"] { background: var(--muted); color: var(--foreground); }
-.bbui-cards time { flex: none; color: var(--muted-foreground); font-size: 12px; }
+.bbui-cards[data-wide] { max-width: 1100px; container-type: inline-size; }
+.bbui-gallery { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: start; gap: 28px; }
+@container (max-width: 700px) { .bbui-gallery { grid-template-columns: minmax(0, 1fr); } }
+.bbui-gallery nav { display: grid; gap: 14px; }
+.bbui-gallery nav section { display: flex; flex-wrap: wrap; gap: 4px; }
+.bbui-gallery nav h2 { flex: 1 0 100%; margin: 0 0 2px; font: 560 12px/1.4 var(--font-sans); color: var(--muted-foreground); }
+.bbui-gallery-show > h1 { margin: 0; font: 620 18px/1.3 var(--font-sans); color: var(--foreground); }
+.bbui-gallery button:not(.openui-fence *) { min-height: 28px; padding: 3px 10px; border: 1px solid var(--border); border-radius: 8px; background: none; color: var(--foreground); font: 500 12px/1.4 var(--font-sans); cursor: pointer; }
+.bbui-gallery button[aria-pressed="true"]:not(.openui-fence *) { background: var(--muted); border-color: var(--ring); }
+.bbui-gallery-show { position: sticky; top: 16px; display: grid; gap: 12px; min-width: 0; }
+.bbui-gallery-show > p { margin: 0; font: 400 13px/1.5 var(--font-sans); color: var(--foreground); }
+.bbui-gallery-show > .openui-fence, .bbui-gallery-show > div > .openui-fence { margin: 0; }
+.bbui-gallery :is(pre, textarea):not(.openui-fence *) { box-sizing: border-box; width: 100%; margin: 8px 0 0; padding: 10px 12px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: color-mix(in oklab, var(--muted) 40%, transparent); color: var(--foreground); font: 400 12px/1.6 var(--font-mono, monospace); white-space: pre-wrap; overflow-wrap: anywhere; }
+.bbui-gallery-show > label > textarea { resize: vertical; }
+.bbui-gallery-show > details > summary { font: 500 13px/1.4 var(--font-sans); cursor: pointer; }
+.bbui-gallery-end { display: flex; gap: 8px; }
+.bbui-gallery-show > .bbui-gallery-problems { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--bbui-warning-text, var(--foreground)); }
+.bbui-gallery-problems:empty { display: none; }
+.bbui-cards > section time { flex: none; color: var(--muted-foreground); font-size: 12px; }
 
 /* The block's answers: waiting in the message box, or sent (app.tsx Receipts). Always there, so screen readers hear one arrive. */
 /* Under a block that isn't whole (app.tsx FixNote). */

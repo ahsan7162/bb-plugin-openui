@@ -10,7 +10,7 @@ Agents put OpenUI Lang blocks in their replies wherever a picture beats a paragr
 - **Approvals and commands**: a risky change shows what it does, where and how to undo it before you say yes. A command you should run yourself is typed in a terminal for you, and runs only when you press Enter there.
 - **Questions the agent waits on**: when it can't go on without your answer, the agent opens a form above the message box. Send it and the agent carries on at once, or skip it.
 - **Cards that update in place**: a plan or the status of a long job lives in a file, and the card changes as the agent edits it. A changed plan asks for your approval again.
-- **Pinned cards**: keep up to five cards above the message box, such as the status of a long job. One in a file can alert you when a number passes a limit. A Cards page lists the ones you have seen.
+- **Pinned cards**: keep up to five cards above the message box, such as the status of a long job. One in a file can alert you when a number passes a limit. A Cards page lists the ones you have seen, and its Gallery shows every component with a working example.
 - **Tables you can use**: sort, search, copy and save as CSV, on every table.
 - **Data from files**: charts, tables and totals read a CSV or JSON file directly, so the numbers are the file's own.
 - **Planning and reports**: roadmaps, kanban boards, timelines, estimates, milestones, test runs failures first, findings, coverage, CI pipelines, benchmarks and waterfalls.
