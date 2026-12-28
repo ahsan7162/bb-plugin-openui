@@ -123,6 +123,7 @@
 .bbui-inputs-swatch-value { color: var(--bbui-muted); overflow-wrap: anywhere; }
 .bbui-inputs-copy { color: var(--bbui-muted); opacity: 0; transition: opacity var(--bbui-micro) var(--bbui-ease-out); }
 .bbui-inputs-swatch:focus-visible .bbui-inputs-copy { opacity: 1; }
+@media (hover: none) { .bbui-inputs-copy { opacity: 1; } }
 @media (hover: hover) {
   .bbui-inputs-swatch:hover .bbui-inputs-copy { opacity: 1; }
 }

@@ -25,7 +25,8 @@
 .bbui-table-search input::placeholder { color: var(--bbui-muted); }
 .bbui-table-search:focus-within { outline: 2px solid var(--bbui-ring); outline-offset: 1px; }
 .bbui-table-found { flex: 1; font: var(--bbui-small); color: var(--bbui-muted); }
-.bbui-table-sort { display: inline-flex; align-items: center; gap: var(--bbui-s1); margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: inherit; cursor: pointer; border-radius: var(--bbui-r-control); }
+.bbui-table-sort { position: relative; display: inline-flex; align-items: center; gap: var(--bbui-s1); margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: inherit; cursor: pointer; border-radius: var(--bbui-r-control); }
+.bbui-table-sort::before { content: ""; position: absolute; inset: -8px -4px; }
 .bbui-table-sort > svg { flex: none; opacity: .35; }
 .bbui-table-sort[data-on] { color: var(--bbui-ink); }
 .bbui-table-sort[data-on] > svg { opacity: 1; }
