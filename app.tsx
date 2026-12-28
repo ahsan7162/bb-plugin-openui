@@ -37,7 +37,7 @@ import type { rpcContract } from "./server";
 import { useProgramState, useSharedState } from "./ui/keep";
 import { LookFence, useLook } from "./ui/LookFence";
 import { buildLibrary } from "./ui/library";
-import { outboxFor, ownOutbox, shown, type Answer, type Outbox } from "./ui/outbox";
+import { logged, onSent, outboxFor, ownOutbox, shown, type Answer, type Outbox } from "./ui/outbox";
 import { readCards } from "./ui/reading";
 import { CardsPage } from "./ui/CardsPage";
 import { commentText } from "./ui/parts";
@@ -108,6 +108,7 @@ function Overlay() {
     for (const { composer, outbox } of boxes) outbox.observe(composer);
   });
   const rpc = useRpc<typeof rpcContract>();
+  useEffect(() => onSent((threadId, sent) => logAnswers(rpc, threadId, null, logged(sent))), [rpc]);
   useRealtime("read_cards", (request) => {
     const { id, threadId } = (request ?? {}) as { id?: unknown; threadId?: unknown };
     if (typeof id !== "string" || typeof threadId !== "string") return;
@@ -117,6 +118,12 @@ function Overlay() {
     toast("The agent read what you filled in on its cards", { id: "openui-read" });
   });
   return null;
+}
+
+/** Keeps answers for the Cards page; a log that fails is not worth telling the user about. */
+function logAnswers(rpc: ReturnType<typeof useRpc<typeof rpcContract>>, threadId: string, title: string | null, sent: readonly { block: string; text: string }[]) {
+  const answers = sent.map(({ block, text }) => ({ block, text: text.slice(0, 2000) }));
+  if (answers.length > 0) void rpc.call("answers_sent", { threadId, title, answers }).catch(() => {});
 }
 
 /** Blocks already listed on the Cards page by this window. */
@@ -139,7 +146,7 @@ type ProgramProps = {
   /** Shown instead of a program that has no root. */
   broken: ReactNode;
   /** Set by a form the agent waits on, whose Send reads the forms in it too: what the ones not submitted hold, and their required fields still empty. */
-  forms?: RefObject<(() => { text: string; missing: string[] }) | null>;
+  forms?: RefObject<(() => { text: string; missing: string[]; secret: boolean }) | null>;
 };
 
 /** A program with everything around it: its look, its answers and what the user did in it. */
@@ -200,7 +207,7 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
       const all = collectForms(root.current);
       for (const { form } of outbox.of(block)) if (form) all.delete(form.name);
       const state = { ...declared.current, ...vars.current };
-      return { text: answerLines(all, state).join("\n"), missing: missingAnswers(all, state) };
+      return { text: answerLines(all, state).join("\n"), missing: missingAnswers(all, state), secret: asksPassword(root.current) };
     };
   }
 
@@ -308,6 +315,7 @@ function AskForm({ interaction, submit, cancel }: PluginPendingInteractionProps)
   const spec = (interaction.payload as { spec?: unknown } | null)?.spec;
   const [box] = useState(() => ownOutbox(`asked:${interaction.id}`));
   const forms: NonNullable<ProgramProps["forms"]> = useRef(null);
+  const rpc = useRpc<typeof rpcContract>();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const end = (finish: () => Promise<void>) => {
@@ -319,11 +327,14 @@ function AskForm({ interaction, submit, cancel }: PluginPendingInteractionProps)
     });
   };
   const send = () => {
-    const rest = forms.current?.() ?? { text: "", missing: [] };
+    const rest = forms.current?.() ?? { text: "", missing: [], secret: true };
     if (rest.missing.length > 0) return setProblem(`Still to answer: ${rest.missing.join(", ")}`);
     const text = [box.text(), rest.text].filter((part) => part.trim()).join("\n\n");
     if (!text) return setProblem("Answer something first, or skip the question.");
-    end(() => submit({ text }));
+    end(async () => {
+      await submit({ text });
+      if (!rest.secret) logAnswers(rpc, interaction.threadId, interaction.title.slice(0, 200), [{ block: interaction.id, text }]);
+    });
   };
   return (
     <section className="bbui-ask" aria-label={interaction.title}>

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createOutbox, locate, shown, swap } from "./outbox";
+import { createOutbox, locate, logged, shown, swap, type Answer } from "./outbox";
 import { encode, load } from "./saved";
 
 type Draft = Parameters<typeof swap>[0];
@@ -183,4 +183,27 @@ test("answering again keeps the sent mark until the new answer is sent", () => {
   put("a", "Three");
   c.accept();
   assert.deepEqual(state(), ["Three (sent)"]);
+});
+
+test("each answer is told once, when its message is sent", () => {
+  const told: string[][] = [];
+  const out = createOutbox("told", (sent) => told.push(sent.map((a) => a.text)));
+  const { c, on } = box();
+  on(out);
+  const put = (question: string, text: string) => (out.put({ block: "b", question, text }), out.observe(c as never));
+  put("q", "One");
+  put("q", "Two");
+  put("r", "Three");
+  assert.equal(told.length, 0);
+  c.accept();
+  c.accept();
+  assert.deepEqual(told, [["Two", "Three"]]);
+  const alone = createOutbox("alone", (sent) => told.push(sent.map((a) => a.text)));
+  alone.put({ block: "b", question: "s", text: "No box" });
+  assert.deepEqual(told.at(-1), ["No box"]);
+});
+
+test("the log leaves out passwords and comments", () => {
+  const a = (question: string, secret?: boolean) => ({ block: "b", question, text: question, sent: false, secret }) as Answer;
+  assert.deepEqual(logged([a("pick"), a("key", true), a('comment:the row "EMEA"')]).map((x) => x.text), ["pick"]);
 });

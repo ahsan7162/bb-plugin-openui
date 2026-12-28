@@ -62,6 +62,13 @@ html[data-bbui-viewer] > body > [role="dialog"][aria-modal="true"] { z-index: 10
 .bbui-cards li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--border); font: 400 13px/1.45 var(--font-sans); color: var(--foreground); }
 .bbui-cards li svg { flex: none; }
 .bbui-cards li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bbui-cards li[data-answer] { align-items: baseline; }
+.bbui-cards li[data-answer] span { white-space: pre-wrap; overflow-wrap: anywhere; }
+.bbui-cards q { quotes: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
+.bbui-cards small { display: block; margin-top: 2px; color: var(--muted-foreground); font-size: 12px; }
+.bbui-cards-views { display: flex; gap: 6px; }
+.bbui-cards-views button { min-height: 30px; padding: 4px 12px; border: 1px solid var(--border); border-radius: 8px; background: none; color: var(--muted-foreground); font: 500 13px/1.4 var(--font-sans); cursor: pointer; }
+.bbui-cards-views button[aria-pressed="true"] { background: var(--muted); color: var(--foreground); }
 .bbui-cards time { flex: none; color: var(--muted-foreground); font-size: 12px; }
 
 /* The block's answers: waiting in the message box, or sent (app.tsx Receipts). Always there, so screen readers hear one arrive. */

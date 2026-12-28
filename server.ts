@@ -40,6 +40,8 @@ const programResult = z.union([
 ]);
 
 /** Browser-callable methods; components reach them through ui/data.tsx. */
+const MAX_ANSWER_CHARS = 2000;
+
 export const rpcContract = defineRpcContract({
   read_file: {
     // media: images and other binaries, allowed up to the larger limit.
@@ -79,6 +81,14 @@ export const rpcContract = defineRpcContract({
   cards_list: {
     input: z.object({}),
     output: z.array(z.object({ threadId: z.string(), block: z.string(), title: z.string(), at: z.number(), pinned: z.boolean() })),
+  },
+  answers_sent: {
+    input: z.object({ threadId: z.string().min(1).max(64), title: z.string().max(200).nullable(), answers: z.array(z.object({ block: z.string().min(1).max(256), text: z.string().min(1).max(MAX_ANSWER_CHARS) })).max(200) }),
+    output: z.object({ ok: z.literal(true) }),
+  },
+  answers_list: {
+    input: z.object({}),
+    output: z.array(z.object({ threadId: z.string(), title: z.string().nullable(), text: z.string(), at: z.number() })),
   },
   // LiveFile: a program kept in a file, held back while it is cut off or half edited.
   read_program: {
@@ -394,6 +404,11 @@ export default (bb: BbPluginApi) => {
       const pinned = new Set([...(await pins.all())].flatMap(([threadId, own]) => own.map((pin) => `${threadId} ${pin.block}`)));
       return cards.list().map((card) => ({ ...card, pinned: pinned.has(`${card.threadId} ${card.block}`) }));
     },
+    answers_sent: ({ threadId, title, answers }) => {
+      for (const { block, text } of answers) cards.answered(threadId, block, text, title);
+      return { ok: true as const };
+    },
+    answers_list: () => cards.answers(),
     cards_read: async ({ id, cards }) => {
       reads.answer(id, cards);
       return { ok: true as const };
