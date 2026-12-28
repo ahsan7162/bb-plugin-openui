@@ -1,7 +1,7 @@
 // Commenting on one part of a block: a layer over it finds the part under the pointer (or the arrow keys' next one),
 // and a line under it takes the words. Each comment is an answer of its own in the user's message (ui/outbox.ts).
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { partAt, partsOf, type Part } from "./parts";
+import { MARKS, marked, partAt, partsOf, type Part } from "./parts";
 
 type Place = { name: string; left: number; top: number; width: number; height: number };
 
@@ -61,6 +61,11 @@ export function CommentLayer({ body, onComment, onClose }: { body: RefObject<HTM
     setPicked(part ?? { name: "", left: 0, top: 0, width: 0, height: 0 });
     setNote("");
   };
+  const add = (words: string) => {
+    if (!picked || !words.trim()) return;
+    onComment(picked.name, words);
+    back();
+  };
   const back = () => {
     setPicked(null);
     layer.current?.focus({ preventScroll: true });
@@ -98,9 +103,7 @@ export function CommentLayer({ body, onComment, onClose }: { body: RefObject<HTM
         data-bbui-toolbar=""
         onSubmit={(e) => {
           e.preventDefault();
-          if (!picked || !note.trim()) return;
-          onComment(picked.name, note);
-          back();
+          add(note);
         }}
         onKeyDown={(e) => {
           if (e.key !== "Escape") return;
@@ -114,9 +117,10 @@ export function CommentLayer({ body, onComment, onClose }: { body: RefObject<HTM
           <>
             <label>
               <span>About {picked.name || "the whole card"}</span>
-              <input ref={field} value={note} maxLength={1000} placeholder="What should change?" onChange={(e) => setNote(e.target.value)} />
+              <input ref={field} value={note} maxLength={1000} placeholder="What should change, or why" onChange={(e) => setNote(e.target.value)} />
             </label>
             <button type="submit" data-variant="primary" disabled={!note.trim()}>Add to message</button>
+            {MARKS.map((mark) => <button key={mark} type="button" onClick={() => add(marked(mark, note))}>{mark}</button>)}
             <button type="button" onClick={back}>Cancel</button>
           </>
         ) : (

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Markdown } from "@get-bb/plugin-sdk/app";
 import { CircleCheck, X } from "lucide-react";
 import { Button, EmptyState, useAsk, useCardId, useKept, useStreaming } from "../kit";
+import { MARKS, marked } from "../../parts";
 import { noteLine, notesText, quoteOf, type Block, type Note } from "./blocks";
 
 const NONE: Note[] = [];
@@ -83,7 +84,10 @@ export function ReviewView({ card, name, blocks, plain }: { card: string; name: 
                       close(block.id);
                     }}
                   />
-                  <Button onClick={() => close(block.id)}>Done</Button>
+                  <span className="bbui-files-quick">
+                    <Button onClick={() => close(block.id)}>Done</Button>
+                    {MARKS.map((mark) => <Button key={mark} onClick={() => (write(at, marked(mark, note?.note ?? "")), close(block.id))}>{mark}</Button>)}
+                  </span>
                 </div>
               ) : note ? (
                 <button type="button" className="bbui-files-reviewsaid" onClick={() => setOpen(block.id)}>{note.note}</button>

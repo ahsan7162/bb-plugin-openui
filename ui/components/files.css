@@ -109,7 +109,8 @@
 .bbui-files-prose > :last-child { margin-bottom: 0; }
 .bbui-files-plain { min-width: 0; margin: 0; padding: 4px 0; overflow-x: auto; font: 12px/18px var(--bbui-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .bbui-files-reviewnote, .bbui-files-reviewsaid { grid-column: 2; margin: var(--bbui-s1) var(--bbui-s2) var(--bbui-s1) 0; }
-.bbui-files-reviewnote { display: flex; align-items: flex-start; gap: var(--bbui-s2); }
+.bbui-files-reviewnote { display: grid; gap: var(--bbui-s2); }
+.bbui-files-quick { display: flex; flex-wrap: wrap; gap: var(--bbui-s2); }
 .bbui-files-reviewnote > textarea { height: auto; field-sizing: content; max-height: 40vh; padding: var(--bbui-s2); resize: vertical; }
 .bbui-files-reviewsaid { justify-self: start; padding: 0; border: 0; background: none; color: var(--bbui-ink); font: var(--bbui-text); font-weight: 560; text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; cursor: pointer; outline: 2px solid transparent; outline-offset: 2px; }
 .bbui-files-reviewlost > p { display: flex; align-items: center; gap: var(--bbui-s2); margin: var(--bbui-s1) 0 0; }

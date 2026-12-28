@@ -128,3 +128,11 @@ export function partsOf(root: Element): Part[] {
 /** The message: one comment on one part. */
 export const commentText = (title: string, about: string, note: string) =>
   `About ${about || "the card"}${title ? (about ? ` on the card "${title}"` : ` "${title}"`) : ""}: ${note.trim()}`;
+
+/** What a comment can say in one press; what was typed goes after it, and a second press takes the first one's place. */
+export const MARKS = ["Agree", "Disagree", "Tell me more"];
+const MARKED = new RegExp(`^(${MARKS.join("|")})(: |$)`);
+export const marked = (mark: string, note: string) => {
+  const own = note.trim().replace(MARKED, "");
+  return own ? `${mark}: ${own}` : mark;
+};
