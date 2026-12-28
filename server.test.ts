@@ -259,20 +259,12 @@ test("context usage passes on totals, never what is in them", async () => {
   await none.harness.dispose();
 });
 
-test("the Cards page lists each card once, marks pinned ones and forgets a deleted thread", async () => {
-  const { bb, harness } = hostWith({ files: { "a.openui": 'root = Stack([h])\nh = CardHeader("Inside")' } });
+test("deleting a thread lets its pins go", async () => {
+  const { bb, harness } = createFakePluginHost();
   await plugin(bb);
-  const see = (threadId: string, block: string, program: string) => harness.callRpc("card_seen", { threadId, block, program });
-  const card = 'root = Stack([h])\nh = CardHeader("Plan")';
-  await see("t1", "a", card);
-  await see("t1", "a", card);
-  await see("t2", "b", 'root = Stack([c])\nc = LiveFile("a.openui")');
-  await see("t2", "broken", "root = Stack([a");
-  await harness.callRpc("pin_add", { threadId: "t1", block: "a", program: card, messageId: "m" });
-  const list = async () => ((await harness.callRpc("cards_list", {})) as { title: string; pinned: boolean }[]).map(({ title, pinned }) => [title, pinned]);
-  assert.deepEqual(await list(), [["Inside", false], ["Plan", true]]);
+  await harness.callRpc("pin_add", { threadId: "t1", block: "a", program: 'root = Stack([h])\nh = CardHeader("Plan")', messageId: "m" });
+  assert.equal(((await harness.callRpc("pins_list", { threadId: "t1" })) as unknown[]).length, 1);
   await harness.emitThreadEvent("thread.deleted", { thread: { id: "t1" } } as never);
-  assert.deepEqual(await list(), [["Inside", false]]);
   assert.deepEqual(await harness.callRpc("pins_list", { threadId: "t1" }), []);
   await harness.dispose();
 });
@@ -302,6 +294,7 @@ test("a card saved as a recipe is read back by name from the command line", asyn
   assert.deepEqual(await harness.callRpc("recipe_save", { threadId: "t", program }), { ok: true, name: "weekly-review" });
   assert.match((await run("recipe")).stdout ?? "", /^weekly-review {2}Weekly review/);
   assert.match((await run("recipe", "weekly-review")).stdout ?? "", /Week 51/);
+  assert.deepEqual(await harness.callRpc("recipes_list", {}), [{ name: "weekly-review", title: "Weekly review", program }]);
   const wrong = await run("recipe", "nope");
   assert.ok(wrong.exitCode === 1 && /weekly-review/.test(wrong.stderr ?? ""));
   await harness.dispose();

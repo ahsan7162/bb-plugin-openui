@@ -86,11 +86,9 @@ Answers go to the agent, so don't type a key or password into a block. `ask_open
 
 **Show as a card.** A longer reply that is plain text has this button, and text you select in a reply has it too. It puts the request in your message box; you send it. The command **Cards: ask for a card** (command palette, and Settings can give it a shortcut) does the same for your next question, or for the last reply when the box is empty.
 
-**The Gallery** on the Cards page shows every component with a working example, finds one by word ("map", "approve"), and has a box to change an example or try a program of your own. Its buttons and forms send nothing. A number beside a name says on how many of your cards it was; that count is kept in the plugin's own database, and deleting a thread deletes its part.
+**The Playground** is a page in the sidebar with a wall of every card, drawn live. It is off at first: turn on **Show the Playground** in the plugin's settings and let bb's window load again. Search it ("map", "approve"), pick a kind, or press **Surprise me**. An opened card works as it does in a reply, and has controls for its settings, its look and its numbers, a phone, reply or wide width, **Watch it arrive** to see it stream in, and its code to edit. Buttons and forms there send nothing and nothing you do is kept. The map and picture examples look themselves up online, as they do in a reply.
 
-**Recipes.** A card you want again next week: **Save as recipe** in its More menu keeps its layout. **Recipes** on the Cards page then starts a thread that asks for it with new values, or copies that request for a thread you have open. The agent reads the layout with `bb openui recipe <name>`, and is told to replace everything in it. A card kept in a file, or with a drawing saved in its thread, can't be saved this way.
-
-**The Cards page** in the sidebar lists the cards of every thread opened since the page was added, so you can find an old one. **Your answers** there lists what you sent from cards and when: picks, forms and approvals, but not password forms or comments; **Save as CSV** downloads what is listed. It is kept in the plugin's own data on your machine and goes when the thread is deleted.
+**Recipes.** A card you want again next week: **Save as recipe** in its More menu keeps its layout. To have it made again, tell an agent to run `bb openui recipe <name>`. In the Playground it stands under **Saved by you**, where you can start a thread that asks for it with new values, or copy that request for a thread you have open. The command gives the agent the layout, and it is told to replace everything in it. A card kept in a file, or with a drawing saved in its thread, can't be saved this way.
 
 A part of a block that can't be drawn is left out. The block then says so under it, as it does when the reply was cut off, and **Ask to fix** puts a request for the agent in your message, with what went wrong.
 
@@ -156,7 +154,7 @@ Every finished block also has these buttons on hover: **Pin**, **Comment on a pa
 | Board | Kanban board: one column per status with counts. |
 | Status | Workstream health rows: worded status, progress, owner, due and a note. |
 | Plan | A plan the user approves before work starts: numbered steps with files, risk and estimate, then Approve or Change something. |
-| Approval | One risky change you say yes or no to: where it happens, each value before and after, the side effects and how to undo it. Your answer repeats all of that, so a yes counts only for what you saw, and **Your answers** on the Cards page keeps it. |
+| Approval | One risky change you say yes or no to: where it happens, each value before and after, the side effects and how to undo it. Your answer repeats all of that, so a yes counts only for what you saw. |
 | Decision | Weighted comparison the user tunes: weights (0-5, default 3) per criterion re-rank options live; Go with X puts the pick in the message box. |
 | Choice | Options the user picks from, one large slide each in a carousel (arrows, dots, swipe): directions, designs, approaches; `sideBySide` shows them all at once to compare. |
 | Estimate | Three-point estimates: a range bar and PERT mean per task, total P50 and P90. |

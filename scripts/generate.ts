@@ -152,7 +152,7 @@ chart = LineChart(sales.rows.month, [Series("Revenue", sales.rows.revenue)])
 rows = Table([Col("Month", sales.rows.month), Col("Revenue", sales.rows.revenue, "number")])`,
 };
 
-// What the prompt describes in full, for the Gallery alone: openui_components has the others.
+// What the prompt describes in full, for the Playground alone: openui_components has the others.
 const coreDocs = Object.fromEntries([...CORE].filter((name) => STOCK_EXAMPLES[name]).map((name) => [name, { group: "In every reply", signature: signatureOf(name)!, notes: [], example: STOCK_EXAMPLES[name]! }]));
 
 const schema = full.toJSONSchema();

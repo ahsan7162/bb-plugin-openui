@@ -4,7 +4,7 @@
 import "@openuidev/react-ui/layered/styles/index.css";
 import "./app.css";
 import "./ui/components/styles.css";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import {
   definePluginApp,
   experimental_FilePreview as FilePreview,
@@ -41,9 +41,10 @@ import type { rpcContract } from "./server";
 import { useProgramState, useSharedState } from "./ui/keep";
 import { LookFence, useLook } from "./ui/LookFence";
 import { buildLibrary } from "./ui/library";
-import { logged, onSent, outboxFor, ownOutbox, shown, type Answer, type Outbox } from "./ui/outbox";
+import { outboxFor, ownOutbox, shown, type Answer, type Outbox } from "./ui/outbox";
 import { readCards } from "./ui/reading";
-import { CardsPage } from "./ui/CardsPage";
+import type { Draw } from "./ui/Playground";
+import { followPlayground, playgroundOn } from "./ui/playgroundSetting";
 import { commentText } from "./ui/parts";
 import { setHouse } from "./ui/house";
 import { setStill } from "./ui/motion";
@@ -126,11 +127,15 @@ function Overlay() {
   useEffect(() => {
     for (const { composer, outbox } of boxes) outbox.observe(composer);
   });
-  const { animation, styleAccent, styleColors, styleFont } = useSettings().values ?? {};
+  const { animation, styleAccent, styleColors, styleFont, playground } = useSettings().values ?? {};
+  useEffect(() => {
+    if (typeof playground === "boolean" && followPlayground(playground)) {
+      toast(playground ? "The Playground shows once bb's window loads again" : "The Playground goes once bb's window loads again", { id: "openui-playground", duration: 20_000, action: { label: "Load it now", onClick: () => location.reload() } });
+    }
+  }, [playground]);
   useEffect(() => setStill(animation === false), [animation]);
   useEffect(() => setHouse({ styleAccent, styleColors, styleFont }), [styleAccent, styleColors, styleFont]);
   const rpc = useRpc<typeof rpcContract>();
-  useEffect(() => onSent((threadId, sent) => logAnswers(rpc, threadId, null, logged(sent))), [rpc]);
   useRealtime("read_cards", (request) => {
     const { id, threadId } = (request ?? {}) as { id?: unknown; threadId?: unknown };
     if (typeof id !== "string" || typeof threadId !== "string") return;
@@ -141,15 +146,6 @@ function Overlay() {
   });
   return null;
 }
-
-/** Keeps answers for the Cards page; a log that fails is not worth telling the user about. */
-function logAnswers(rpc: ReturnType<typeof useRpc<typeof rpcContract>>, threadId: string, title: string | null, sent: readonly { block: string; text: string }[]) {
-  const answers = sent.map(({ block, text }) => ({ block, text: text.slice(0, 2000) }));
-  if (answers.length > 0) void rpc.call("answers_sent", { threadId, title, answers }).catch(() => {});
-}
-
-/** Blocks already listed on the Cards page by this window. */
-const listed = new Set<string>();
 
 type ProgramProps = {
   code: string;
@@ -165,7 +161,7 @@ type ProgramProps = {
   pinnable?: boolean;
   /** What its Query reads, for a program made to show one file. */
   data?: FileData;
-  /** An example in the Gallery: its buttons and forms work, and send nothing. */
+  /** A card of the Playground: its buttons and forms work, send nothing and are not kept. */
   sample?: boolean;
   /** Shown instead of a program that has no root. */
   broken: ReactNode;
@@ -198,7 +194,7 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
   const [copy] = useState(() => ({}));
   const body = useRef<HTMLDivElement>(null);
   const turn = useSharedState(stateKey, copy, () => body.current?.contains(document.activeElement) ?? false);
-  const kept = useProgramState(stateKey, root, streaming, copy, turn);
+  const kept = useProgramState(sample ? undefined : stateKey, root, streaming, copy, turn);
 
   useLayoutEffect(() => {
     if (turn > 0) vars.current = kept.initialState ?? {};
@@ -206,12 +202,6 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
 
   const rpc = useRpc<typeof rpcContract>();
   const pins = usePins(threadId);
-  useEffect(() => {
-    const name = `${threadId} ${block}`;
-    if (!pinnable || streaming || !code || listed.has(name)) return;
-    listed.add(name);
-    rpc.call("card_seen", { threadId, block, program: code }).catch(() => listed.delete(name));
-  }, [pinnable, streaming, code, threadId, block, rpc]);
   const pinned = pins?.some((pin) => pin.block === block) ?? false;
   const pin = pinnable && pins ? {
     on: pinned,
@@ -234,7 +224,7 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
         toast.error(result.error);
         return "Not saved";
       }
-      toast.success(`Saved as the recipe ${result.name}`, { description: "Find it on the Cards page, to have it made again with new values." });
+      toast.success(`Saved as the recipe ${result.name}`, { description: playgroundOn() ? "Find it in the Playground, to have it made again with new values." : `To have it made again, tell an agent: run "bb openui recipe ${result.name}" and make that card with new values.` });
       return "Saved";
     } catch {
       return "That did not reach bb. Try again.";
@@ -388,7 +378,6 @@ function AskForm({ interaction, submit, cancel }: PluginPendingInteractionProps)
   const spec = (interaction.payload as { spec?: unknown } | null)?.spec;
   const [box] = useState(() => ownOutbox(`asked:${interaction.id}`));
   const forms: NonNullable<ProgramProps["forms"]> = useRef(null);
-  const rpc = useRpc<typeof rpcContract>();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const end = (finish: () => Promise<void>) => {
@@ -404,12 +393,7 @@ function AskForm({ interaction, submit, cancel }: PluginPendingInteractionProps)
     if (rest.missing.length > 0) return setProblem(`Still to answer: ${rest.missing.join(", ")}`);
     const text = [box.text(), rest.text].filter((part) => part.trim()).join("\n\n");
     if (!text) return setProblem("Answer something first, or skip the question.");
-    // A password form may stand in a nested card, whose answer says so itself.
-    const sent = [...logged(box.outbox.of(interaction.id)), ...(rest.text.trim() && !rest.secret ? [{ block: interaction.id, text: rest.text }] : [])];
-    end(async () => {
-      await submit({ text });
-      logAnswers(rpc, interaction.threadId, interaction.title.slice(0, 200), sent);
-    });
+    end(async () => void (await submit({ text })));
   };
   return (
     <section className="bbui-ask" aria-label={interaction.title}>
@@ -530,17 +514,19 @@ function CsvView({ path, text, onBroken }: { path: string; text: string; onBroke
   );
 }
 
-/** A program in the Gallery, as a reply would show it. */
-const drawSample = (program: string, name: string) => (
+/** Its code is read when the page is opened. */
+const Playground = lazy(() => import("./ui/Playground").then((page) => ({ default: page.Playground })));
+
+/** A card of the Playground, as a reply would show it. */
+const drawSample: Draw = (program, id, streaming) => (
   <Program
-    key={name}
     code={program}
-    streaming={false}
+    streaming={streaming}
     threadId=""
     messageId=""
-    block={`gallery:${name}`}
+    block={`play:${id}`}
     outbox={NO_BOX.outbox}
-    motionKey={`gallery:${name}`}
+    motionKey={`play:${id}`}
     sample
     broken={<ErrorState title="Nothing to draw yet" detail="A program needs a line that starts with root = Stack([...])." />}
   />
@@ -582,7 +568,9 @@ const CardFile = perFile(CardTab);
 export default definePluginApp((app) => {
   app.slots.experimental_codeFenceRenderer({ id: "openui", languages: LANGUAGES, component: OpenUiFence });
   app.slots.experimental_appOverlay({ id: "draft-watcher", component: Overlay });
-  app.slots.navPanel({ id: "cards", title: "Cards", icon: "AppWindow", path: "cards", component: () => <CardsPage draw={drawSample} /> });
+  if (playgroundOn()) {
+    app.slots.navPanel({ id: "cards", title: "Playground", icon: "AppWindow", path: "cards", component: ({ subPath }) => <Suspense><Playground subPath={subPath} draw={drawSample} /></Suspense> });
+  }
   app.slots.experimental_threadContextSegment({ id: "pins", title: "Pinned cards", group: "3_pins", useVisible: useHasPins, summary: PinSummary, details: PinDetails });
   app.slots.fileOpener({ id: "table", title: "Table to sort and search", extensions: ["csv"], component: CsvFile });
   app.slots.fileOpener({ id: "card", title: "Card", extensions: ["openui", "xml", "info"], component: CardFile });

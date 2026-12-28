@@ -1,5 +1,5 @@
 // An example for each of OpenUI's own components, which come without one: openui_components returns it with the
-// signature, and the Gallery draws it. scripts/generate.ts parses every one. Parts that only sit inside another
+// signature, and the Playground draws it. scripts/generate.ts parses every one. Parts that only sit inside another
 // (AccordionItem, Series) are shown by it; Image and ImageBlock need a picture's web address, so they have none.
 export const STOCK_EXAMPLES: Record<string, string> = {
   Stack: `root = Stack([a, b])

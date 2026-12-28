@@ -37,6 +37,12 @@ export const SETTINGS = {
     experimental_optionLabels: { inter: "bb's font", sans: "Your system's", serif: "Serif", mono: "Monospace", rounded: "Rounded", archivo: "Archivo", bricolage: "Bricolage", fraunces: "Fraunces", grotesk: "Grotesk", "jetbrains-mono": "JetBrains Mono" },
     default: "inter",
   },
+  playground: {
+    type: "boolean",
+    label: "Show the Playground",
+    description: "A page in the sidebar with every card, to use and change by hand. Off: the page is hidden and nothing of it runs. bb shows or hides it when its window loads again.",
+    default: false,
+  },
   stepBackFor: {
     type: "string",
     label: "Step back for these plugins",

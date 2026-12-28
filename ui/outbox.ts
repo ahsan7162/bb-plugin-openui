@@ -76,8 +76,7 @@ const isAnswer = (value: unknown): value is Answer => {
 /** The question without the version of the LiveFile it stands in: the answer to a changed plan replaces the one to the old. */
 const asked = (question: string) => question.replace(/@[0-9a-f]{12}\//g, "@/");
 
-/** `told` hears the answers of each message as it is sent. */
-export function createOutbox(key: string, told?: (sent: readonly Answer[]) => void) {
+export function createOutbox(key: string) {
   const stored = load(key);
   let answers: Answer[] = Array.isArray(stored) ? stored.filter(isAnswer) : [];
   let text = "";
@@ -146,7 +145,6 @@ export function createOutbox(key: string, told?: (sent: readonly Answer[]) => vo
       const waiting = write(old?.text ?? null, answer.text);
       answers = [...answers.filter((a) => !same(a, answer.block, answer.question) || (waiting && a.sent)), { ...answer, sent: !waiting }];
       changed();
-      if (!waiting) told?.(answers.slice(-1));
       return waiting;
     },
     /** Takes an answer back out of the message box. */
@@ -160,13 +158,11 @@ export function createOutbox(key: string, told?: (sent: readonly Answer[]) => vo
       composers.push(composer);
       const off = composer.onSubmitted(() => {
         // What the draft held was kept in step by observe, so every answer still waiting was in it.
-        const gone = answers.filter((a) => !a.sent);
         const sent = answers.map((a) => (a.sent ? a : { ...a, sent: true }));
         answers = sent.filter((a, i) => !sent.some((b, j) => j > i && same(b, a.block, a.question)));
         text = "";
         before = null;
         changed();
-        if (gone.length > 0) told?.(gone);
       });
       return () => {
         off();
@@ -191,17 +187,9 @@ export function createOutbox(key: string, told?: (sent: readonly Answer[]) => vo
 export type Outbox = ReturnType<typeof createOutbox>;
 
 const outboxes = new Map<string, Outbox>();
-let listener: ((threadId: string, sent: readonly Answer[]) => void) | undefined;
-/** Hears what is answered in every thread, as it is sent. */
-export function onSent(next: NonNullable<typeof listener>): () => void {
-  listener = next;
-  return () => void (listener = undefined);
-}
-/** What the list of answers keeps: not a password form's, and not a comment on a card or a request to fix one, which decide nothing. */
-export const logged = (sent: readonly Answer[]) => sent.filter((a) => !a.secret && !a.question.startsWith("comment:") && a.question !== "fix");
 export function outboxFor(threadId: string): Outbox {
   let outbox = outboxes.get(threadId);
-  if (!outbox) outboxes.set(threadId, (outbox = createOutbox(`answers:${threadId}`, (sent) => listener?.(threadId, sent))));
+  if (!outbox) outboxes.set(threadId, (outbox = createOutbox(`answers:${threadId}`)));
   return outbox;
 }
 

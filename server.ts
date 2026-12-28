@@ -16,7 +16,6 @@ import { brief } from "./ui/fix";
 import { FILE_TOOL, columnProblems, queriesOf, readData } from "./ui/rows";
 import { MAX_TITLE, titleOf } from "./ui/title";
 import { ALERT_EVERY_MS, alertKey, alertsIn, checkAlerts, hasWorkedOutAlert, type Alert } from "./server/alerts";
-import { createCards } from "./server/cards";
 import { adviceOn, chartProblems, elementsOf, filesNamed } from "./server/check";
 import { createCli } from "./server/cli";
 import { createDefines } from "./server/defines";
@@ -47,7 +46,6 @@ const programResult = z.union([
 ]);
 
 /** Browser-callable methods; components reach them through ui/data.tsx. */
-const MAX_ANSWER_CHARS = 2000;
 
 export const rpcContract = defineRpcContract({
   read_file: {
@@ -80,34 +78,17 @@ export const rpcContract = defineRpcContract({
     input: z.object({ id: z.string().max(64), cards: z.array(z.object({ title: z.string().max(200), text: z.string().max(5000) })).max(50) }),
     output: z.object({ ok: z.literal(true) }),
   },
-  // The Cards page (server/cards.ts).
-  card_seen: {
-    input: z.object({ threadId: z.string().min(1).max(64), block: z.string().min(1).max(256), program: z.string().min(1).max(MAX_SPEC_CHARS) }),
-    output: z.object({ ok: z.literal(true) }),
-  },
-  cards_list: {
-    input: z.object({}),
-    output: z.array(z.object({ threadId: z.string(), block: z.string(), title: z.string(), at: z.number(), pinned: z.boolean() })),
-  },
-  answers_sent: {
-    input: z.object({ threadId: z.string().min(1).max(64), title: z.string().max(200).nullable(), answers: z.array(z.object({ block: z.string().min(1).max(256), text: z.string().min(1).max(MAX_ANSWER_CHARS) })).max(200) }),
-    output: z.object({ ok: z.literal(true) }),
-  },
-  answers_list: {
-    input: z.object({}),
-    output: z.array(z.object({ threadId: z.string(), title: z.string().nullable(), text: z.string(), at: z.number() })),
-  },
   // Cards kept to be made again (server/recipes.ts).
   recipe_save: {
     input: z.object({ threadId: z.string().min(1).max(64), program: z.string().min(1).max(MAX_SPEC_CHARS) }),
     output: z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), name: z.string() }), z.object({ ok: z.literal(false), error: z.string() })]),
   },
-  recipes_list: { input: z.object({}), output: z.array(z.object({ name: z.string(), title: z.string(), at: z.number() })) },
+  recipes_list: { input: z.object({}), output: z.array(z.object({ name: z.string(), title: z.string(), program: z.string() })) },
   recipe_remove: { input: z.object({ name: z.string().min(1).max(80) }), output: z.object({ ok: z.literal(true) }) },
-  // The Gallery (server/gallery.ts), and its box for trying a program.
+  // The Playground (server/gallery.ts), and its box for trying a program.
   gallery_list: {
     input: z.object({}),
-    output: z.array(z.object({ name: z.string(), group: z.string(), signature: z.string(), about: z.string(), example: z.string(), live: z.boolean(), uses: z.number() })),
+    output: z.array(z.object({ name: z.string(), group: z.string(), signature: z.string(), about: z.string(), example: z.string() })),
   },
   gallery_check: { input: z.object({ program: z.string().max(MAX_SPEC_CHARS) }), output: z.string() },
   // LiveFile: a program kept in a file, held back while it is cut off or half edited.
@@ -223,11 +204,9 @@ export default (bb: BbPluginApi) => {
   bb.events.on("thread.created", () => void seePlugins());
   const defines = createDefines(bb.storage.kv);
   const pins = createPins(bb.storage.kv, (threadId) => bb.realtime.publish("pins", { threadId }));
-  const cards = createCards(bb.storage);
   const recipes = createRecipes(bb.storage.kv);
   const reads = createReads((request) => bb.realtime.publish("read_cards", request));
   bb.events.on("thread.deleted", ({ thread }) => {
-    cards.forget(thread.id);
     void Promise.allSettled([defines.forget(thread.id), pins.forget(thread.id), bb.storage.kv.delete(alertKey(thread.id))]);
   });
 
@@ -457,29 +436,13 @@ export default (bb: BbPluginApi) => {
       await pins.remove(threadId, block);
       return { ok: true as const };
     },
-    card_seen: async ({ threadId, block, program }) => {
-      if (!unfinished(program)) cards.seen(threadId, block, await titleFor(program, threadId), elementsOf(parse(program).root).map((el) => el.typeName));
-      return { ok: true as const };
-    },
-    cards_list: async () => {
-      const pinned = new Set([...(await pins.all())].flatMap(([threadId, own]) => own.map((pin) => `${threadId} ${pin.block}`)));
-      return cards.list().map((card) => ({ ...card, pinned: pinned.has(`${card.threadId} ${card.block}`) }));
-    },
-    answers_sent: ({ threadId, title, answers }) => {
-      for (const { block, text } of answers) cards.answered(threadId, block, text, title);
-      return { ok: true as const };
-    },
-    answers_list: () => cards.answers(),
     recipe_save: async ({ threadId, program }) => recipes.save({ title: await titleFor(program, threadId), program }),
-    recipes_list: async () => (await recipes.list()).map(({ name, title, at }) => ({ name, title, at })),
+    recipes_list: async () => (await recipes.list()).map(({ name, title, program }) => ({ name, title, program })),
     recipe_remove: async ({ name }) => {
       await recipes.remove(name);
       return { ok: true as const };
     },
-    gallery_list: () => {
-      const uses = cards.uses();
-      return gallery((program) => parse(program).root).map((item) => ({ ...item, uses: uses.get(item.name) ?? 0 }));
-    },
+    gallery_list: () => gallery((program) => parse(program).root),
     gallery_check: ({ program }) => checkProgram(program),
     cards_read: async ({ id, cards }) => {
       reads.answer(id, cards);

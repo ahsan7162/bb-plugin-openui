@@ -10,7 +10,8 @@ Agents put OpenUI Lang blocks in their replies wherever a picture beats a paragr
 - **Approvals and commands**: a risky change shows what it does, where and how to undo it before you say yes. A command you should run yourself is typed in a terminal for you, and runs only when you press Enter there.
 - **Questions the agent waits on**: when it can't go on without your answer, the agent opens a form above the message box. Send it and the agent carries on at once, or skip it.
 - **Cards that update in place**: a plan or the status of a long job lives in a file, and the card changes as the agent edits it. A changed plan asks for your approval again.
-- **Pinned cards**: keep up to five cards above the message box, such as the status of a long job. One in a file can alert you when a number passes a limit. A Cards page lists the ones you have seen, and its Gallery shows every component with a working example.
+- **Pinned cards**: keep up to five cards above the message box, such as the status of a long job. One in a file can alert you when a number passes a limit.
+- **A Playground** (off until you turn it on in the settings): a wall of every card, drawn live. Open one to use it, change its settings, look and numbers, and watch it arrive.
 - **Tables you can use**: sort, search, copy and save as CSV, on every table.
 - **Data from files**: charts, tables and totals read a CSV or JSON file directly, so the numbers are the file's own.
 - **Planning and reports**: roadmaps, kanban boards, timelines, estimates, milestones, test runs failures first, findings, coverage, CI pipelines, benchmarks and waterfalls.
@@ -32,6 +33,6 @@ The full component list and screenshots are in the [README](https://github.com/a
 - Blocks load the image URLs the agent writes, and source components load site icons from Google's favicon service. These see your IP address and the domains shown.
 - A click writes the answer into your message box; nothing is sent until you send it. The agent can still look: `bb openui read` gives it what is filled in on the cards on screen, except a card with a password field, and you see a note when it does. Where the thread has no message box on screen, the click sends it.
 - What you type, tick and answer in a block is kept in this browser, for the last 300 blocks, and does not follow you to another device. A block with a password field keeps nothing and hides its answer under the block, but the answer still goes into your message, where bb and the agent see it: do not type secrets there. Such a block carries a warning, and agents are told to ask for keys with `bb secret request`, bb's own form that writes them to a file the agent does not read. EditableTable edits are kept once you press Save.
-- Pinned cards, and the names of cards you have seen, are kept in bb until their thread is deleted.
+- Pinned cards are kept in bb until their thread is deleted.
 - An Alert is sent by bb's push-notifications plugin: to open bb windows with permission, and to phones you registered there, through its relay.
 - Running it together with genui gives agents two UI languages and both prompts. Turn one off.

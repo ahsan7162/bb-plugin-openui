@@ -30,7 +30,7 @@ export function createRecipes(kv: Kv, now: () => number = Date.now) {
       const all = await list();
       const same = all.find((recipe) => recipe.program === program);
       if (same) return { ok: true, name: same.name };
-      if (all.length >= MAX_RECIPES) return { ok: false, error: `At most ${MAX_RECIPES} recipes are kept. Delete one on the Cards page first.` };
+      if (all.length >= MAX_RECIPES) return { ok: false, error: `At most ${MAX_RECIPES} recipes are kept. Delete one in the Playground first.` };
       const slug = slugOf(title);
       let name = slug;
       for (let i = 2; all.some((recipe) => recipe.name === name); i++) name = `${slug}-${i}`;
