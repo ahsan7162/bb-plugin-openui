@@ -196,15 +196,17 @@ svg .openui-diagram [class~="bg-surface-recessed"] > [class~="justify-between"] 
    !important because Mermaid's own <style> uses #id selectors. */
 .openui-diagram svg .flowchart-link,
 .openui-diagram svg .relation,
+.openui-diagram svg .relationshipLine,
+.openui-diagram svg .transition,
 .openui-diagram svg [class^="messageLine"] {
   stroke: var(--muted-foreground) !important;
   stroke-width: 1.5px !important;
 }
 .openui-diagram svg marker path,
-.openui-diagram svg .arrowheadPath {
-  fill: var(--muted-foreground) !important;
-  stroke: var(--muted-foreground) !important;
-}
+.openui-diagram svg .arrowheadPath { stroke: var(--muted-foreground) !important; }
+/* In entity and class diagrams a hollow end and a filled one mean different things; those keep Mermaid's fill. */
+.openui-diagram svg:not([aria-roledescription="er"], [aria-roledescription^="class"]) marker path,
+.openui-diagram svg .arrowheadPath { fill: var(--muted-foreground) !important; }
 .openui-diagram svg .node :is(rect, polygon, circle, ellipse, path),
 .openui-diagram svg .cluster rect {
   stroke: color-mix(in oklab, var(--foreground) 22%, transparent) !important;
