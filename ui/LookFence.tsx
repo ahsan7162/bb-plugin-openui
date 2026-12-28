@@ -14,7 +14,7 @@ import { loadFont } from "./fonts";
 import { resolveLook, type LookInput, type ResolvedLook } from "./look";
 import { createSight, SightContext } from "./live";
 import { MotionContext, useFenceMotion } from "./motion";
-import { fileNameOf } from "./title";
+import { fileNameOf, unmarked } from "./title";
 import { lookTheme } from "./theme";
 
 const isCssColor = (css: string) => typeof CSS !== "undefined" && CSS.supports("color", css);
@@ -199,7 +199,8 @@ export function LookFence({
   const savePage = () => {
     const fence = frame.current;
     if (!fence) return;
-    const title = titled?.() || "Card";
+    // A card shown from a file has its title in that file: its first line says it.
+    const title = titled?.() || unmarked((asText(fence).split("\n")[0] ?? "").replace(/[#|]/g, "")) || "Card";
     blockPage(fence, title)
       .then((blob) => experimental_saveFile({ fileName: fileNameOf(title, "html"), blob }))
       .then((outcome) => say(outcome === "started" ? "Saved" : "Could not save"), () => say("Could not save"));
