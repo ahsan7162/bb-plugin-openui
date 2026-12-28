@@ -13,11 +13,11 @@ import { qa } from "../answers";
 import { Chart, useWidth } from "./numbers";
 import { ticks as axisTicks } from "./numbers/math";
 import { initials } from "./expressive/logic";
-import { useThreadFile } from "../data";
+import { useCut, useThreadFile } from "../data";
 import type { ExtraGroup } from "./types";
 import {
-  NO_UNDO, approvalText, dayOf, elbow, humanize, monthGrid, monthKey, monthOf, monthShort, monthTitle, moved, normalCdf, normalShape, ordered, personHue, pert, pertShape, rank,
-  shiftMonth, shortDate, sparkPath, stoneState, today, totals, weightedScore, Z90, type Change, type Month,
+  NO_UNDO, approvalText, dayOf, elbow, humanize, monthGrid, monthKey, monthOf, monthShort, monthTitle, moved, normalCdf, normalShape, ordered, personHue, pert, pertShape, rank, readChange,
+  shiftMonth, shortDate, sparkPath, stoneState, today, totals, weightedScore, Z90, type Month,
 } from "./planning/logic";
 
 const tone = z.enum(["neutral", "accent", "good", "warn", "bad", "info"]);
@@ -591,6 +591,7 @@ const PlanStep = defineComponent({ name: "PlanStep", props: planStep, descriptio
 function Sendbar({ card, actions }: { card: string; actions: { label: string; text: string; primary?: boolean }[] }) {
   const streaming = useStreaming();
   const { ask, answer } = useAsk(card);
+  if (useCut()) return <p className="bbui-label" role="status">The reply was cut off, so this may not be all of it. Ask for it again before you decide.</p>;
   return (
     <div className="bbui-planning-actions">
       {actions.map((a) => (
@@ -658,34 +659,33 @@ const Plan = defineComponent({
 
 // ---------------------------------------------------------------- Approval
 
-// OpenUI drops a value of another type without a word, and a change must never lose its figure.
-const changeValue = z.union([z.string(), z.number(), z.boolean()]);
 const Approval = defineComponent({
   name: "Approval",
-  description: "One risky change the user says yes or no to before you make it: where it happens, each value before and after, and how to undo it.",
+  description: "One risky change the user says yes or no to before you make it: where it happens, changes as {what, from?, to?}, how to undo it and the risk (low, medium, high).",
   props: z.object({
     action: z.string(),
     target: z.string(),
-    changes: z.array(z.object({ what: z.string(), from: changeValue.optional(), to: changeValue.optional() })),
+    // any and string: OpenUI drops a value of another type without a word, and nothing here may go missing unseen.
+    changes: z.array(z.any()),
     undo: z.string().optional(),
-    risk: risk.optional(),
+    risk: z.string().optional(),
   }),
   component: ({ props, statementId }) => {
     const card = useCardId("Approval", { statementId, props });
     const action = str(props.action);
     const target = str(props.target);
-    const text = (v: unknown) => (typeof v === "number" || typeof v === "boolean" ? String(v) : str(v));
-    const changes = objects(props.changes).map((c): Change => ({ what: text(c.what) ?? "Unnamed change", from: text(c.from), to: text(c.to) }));
+    const changes = (Array.isArray(props.changes) ? props.changes : []).map(readChange);
+    const level = str(props.risk)?.toLowerCase();
     if (!action || !target || changes.length === 0) return <EmptyState title="Nothing to approve yet" hint="Give the action, where it happens and at least one change." />;
     const undo = str(props.undo);
-    const seen = { action, target, changes, undo };
+    const seen = { action, target, risk: level, changes, undo };
     return (
       <section className="bbui bbui-planning-approval" aria-label="Approval">
         <div>
           <p className="bbui-head">{action}</p>
           <p className="bbui-planning-meta">
             <span className="bbui-label">Where: <span className="bbui-planning-target">{target}</span></span>
-            {props.risk === "high" ? <State icon={TriangleAlert} tone="warn">High risk</State> : props.risk ? <span className="bbui-label">{humanize(props.risk)} risk</span> : null}
+            {level === undefined ? null : level === "low" || level === "medium" ? <span className="bbui-label">{humanize(level)} risk</span> : <State icon={TriangleAlert} tone="warn">{humanize(level)} risk</State>}
           </p>
         </div>
         <ul className="bbui-planning-changes" aria-label="What changes">

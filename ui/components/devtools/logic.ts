@@ -668,7 +668,7 @@ export const MAX_COMMAND_BYTES = 1000;
 export function commandProblem(command: string): string | null {
   if (command === "") return "There is no command.";
   if (/[\r\n\u2028\u2029]/.test(command)) return "It has more than one line, so the first would run by itself. Put it in a script file.";
-  if (/[\p{Cc}\p{Cf}]/u.test(command) || /\p{Zs}/u.test(command.replaceAll(" ", ""))) return "It holds characters you can't see, so it may not be what it looks like.";
+  if (/[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]/u.test(command) || /\p{Zs}/u.test(command.replaceAll(" ", ""))) return "It holds characters you can't see, so it may not be what it looks like.";
   if (new TextEncoder().encode(command).length > MAX_COMMAND_BYTES) return "It is too long to type in one go. Put it in a script file.";
   return null;
 }

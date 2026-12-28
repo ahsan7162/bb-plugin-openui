@@ -187,9 +187,24 @@ export function personHue(name: string): number {
 export type Change = { what: string; from?: string; to?: string };
 export const NO_UNDO = "No way to undo this was given.";
 
+/** Any value as the user should read it. */
+const shown = (v: unknown): string => (typeof v === "string" ? v.trim() || "(empty)" : (JSON.stringify(v) ?? "unknown"));
+
+/** What an agent gave as one change. Nothing is left out, keys it made up included: a change that is not shown would be approved unseen. */
+export function readChange(given: unknown): Change {
+  if (given === null || typeof given !== "object" || Array.isArray(given)) return { what: shown(given) };
+  const { what, from, to, ...rest } = given as Record<string, unknown>;
+  const more = Object.keys(rest).length > 0 ? JSON.stringify(rest) : "";
+  return {
+    what: [what === undefined || what === null ? (more ? "" : "Unnamed change") : shown(what), more].filter(Boolean).join(" "),
+    ...(from === undefined ? {} : { from: shown(from) }),
+    ...(to === undefined ? {} : { to: shown(to) }),
+  };
+}
+
 const changeText = ({ what, from, to }: Change) => (from && to ? `${what}: ${from} → ${to}` : to ? `${what}: ${to}` : from ? `${what}: was ${from}` : what);
 
 /** The user's answer to an Approval. It says all of what they saw, so an approval can't pass to a card that changed since. */
-export function approvalText(verdict: "Approved" | "Not approved", { action, target, changes, undo }: { action: string; target: string; changes: Change[]; undo?: string }): string {
-  return [`${verdict}: ${action}`, `Where: ${target}`, "Changes:", ...changes.map((c) => `- ${changeText(c)}`), `Undo: ${undo ?? NO_UNDO}`].join("\n");
+export function approvalText(verdict: "Approved" | "Not approved", { action, target, risk, changes, undo }: { action: string; target: string; risk?: string; changes: Change[]; undo?: string }): string {
+  return [`${verdict}: ${action}`, `Where: ${target}`, ...(risk ? [`Risk: ${risk}`] : []), "Changes:", ...changes.map((c) => `- ${changeText(c)}`), `Undo: ${undo ?? NO_UNDO}`].join("\n");
 }

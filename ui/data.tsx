@@ -24,7 +24,12 @@ export const FenceContext = createContext<{
   stateKey?: string;
   /** This copy of the block: a pinned card is drawn twice (ui/keep.ts). */
   copy?: object;
+  /** The reply stopped before the block was whole, so what it shows may be half of what was meant. */
+  cut?: boolean;
 } | null>(null);
+
+/** True in a block that was cut off: a card whose words the user acts on must not take their yes. */
+export const useCut = () => useContext(FenceContext)?.cut ?? false;
 
 /**
  * Where a Style's CSS applies: inside the element with data-bbui-css="id" (display: contents), whose parent with

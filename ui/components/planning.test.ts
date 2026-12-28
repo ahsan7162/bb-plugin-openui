@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  approvalText, dayOf, elbow, humanize, monthGrid, monthOf, moved, normalCdf, normalShape, ordered, personHue, pert, pertShape, rank, shiftMonth, sparkPath, stoneState,
+  approvalText, dayOf, elbow, humanize, monthGrid, monthOf, moved, normalCdf, normalShape, ordered, personHue, pert, pertShape, rank, readChange, shiftMonth, sparkPath, stoneState,
   totals, weightedScore, Z90,
 } from "./planning/logic";
 
@@ -116,9 +116,18 @@ test("personHue is a stable 0-7 per name, ignoring case and spacing, and spreads
 });
 
 test("an approval says what was approved, so one changed value is another approval", () => {
-  const card = { action: "Raise the timeout", target: "production", changes: [{ what: "Timeout", from: "5 s", to: "30 s" }, { what: "Restarts the service" }], undo: "Set it back" };
+  const card = { action: "Raise the timeout", target: "production", risk: "low", changes: [{ what: "Timeout", from: "5 s", to: "30 s" }, { what: "Restarts the service" }], undo: "Set it back" };
   const said = approvalText("Approved", card);
-  assert.equal(said, "Approved: Raise the timeout\nWhere: production\nChanges:\n- Timeout: 5 s → 30 s\n- Restarts the service\nUndo: Set it back");
-  for (const other of [{ ...card, target: "staging" }, { ...card, undo: undefined }, { ...card, changes: [{ what: "Timeout", from: "5 s", to: "60 s" }, card.changes[1]!] }]) assert.notEqual(approvalText("Approved", other), said);
+  assert.equal(said, "Approved: Raise the timeout\nWhere: production\nRisk: low\nChanges:\n- Timeout: 5 s → 30 s\n- Restarts the service\nUndo: Set it back");
+  for (const other of [{ ...card, target: "staging" }, { ...card, risk: "high" }, { ...card, undo: undefined }, { ...card, changes: [{ what: "Timeout", from: "5 s", to: "60 s" }, card.changes[1]!] }]) assert.notEqual(approvalText("Approved", other), said);
   assert.match(approvalText("Not approved", { ...card, undo: undefined }), /^Not approved: [\s\S]*No way to undo/);
+});
+
+test("no change in an approval goes missing, whatever shape the agent gave it", () => {
+  assert.deepEqual(readChange("Restarts the service"), { what: "Restarts the service" });
+  assert.deepEqual(readChange({ what: "Origins", from: "a.com", to: ["a.com", "*"] }), { what: "Origins", from: "a.com", to: '["a.com","*"]' });
+  assert.deepEqual(readChange({ what: "Retries", from: 3, to: 0 }), { what: "Retries", from: "3", to: "0" });
+  assert.deepEqual(readChange({ what: "Cache", from: true, to: "" }), { what: "Cache", from: "true", to: "(empty)" });
+  assert.deepEqual(readChange({ what: "Limit", before: 5, after: 9 }), { what: 'Limit {"before":5,"after":9}' });
+  assert.deepEqual(readChange(null), { what: "null" });
 });

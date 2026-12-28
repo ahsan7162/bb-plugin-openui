@@ -161,6 +161,7 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
   const { look, setLook } = useLook(dark);
   const [failed, setFailed] = useState(false);
   const [password, setPassword] = useState(false);
+  const [cut, setCut] = useState(false);
   const root = useRef<ElementNode | null>(null);
   // The program's $variables, which a form's event leaves out: its bound fields are answered from here.
   const declared = useRef<Record<string, unknown>>({});
@@ -245,6 +246,7 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
       } else if (event.type === "Copy") {
         const text = String(event.params?.text ?? "");
         if (!text) return void toast.error("There is nothing to copy");
+        if (cut) return void toast.error("The reply was cut off, so this may be only half of it");
         void experimental_copyToClipboard({ text }).then((ok) => (ok ? toast.success("Copied", { description: copiedNote(text) }) : toast.error("Could not copy that")));
       } else if (event.type === "OpenFile") {
         const path = String(event.params?.path ?? "").trim();
@@ -265,7 +267,7 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
         void sdk.threads.get({ threadId }).then((thread) => open(thread.projectId ?? undefined), () => open());
       }
     },
-    [answer, navigate, outbox, block, forms, sdk, threadId],
+    [answer, navigate, outbox, block, forms, sdk, threadId, cut],
   );
   const onStateUpdate = useCallback(
     (state: Record<string, unknown>) => {
@@ -283,8 +285,8 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
     [kept.onStateUpdate, outbox, block],
   );
   const fence = useMemo(
-    () => ({ threadId, messageId, setLook, source, library, onAction, answers, stateKey, copy }),
-    [threadId, messageId, setLook, source, onAction, answers, stateKey, copy],
+    () => ({ threadId, messageId, setLook, source, library, onAction, answers, stateKey, copy, cut: cut && !streaming }),
+    [threadId, messageId, setLook, source, onAction, answers, stateKey, copy, cut && !streaming],
   );
 
   if (failed && !streaming) return broken;
@@ -305,6 +307,7 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
             root.current = result?.root ?? null;
             declared.current = { ...result?.stateDeclarations, ...kept.initialState };
             setPassword(hasPasswordInput(root.current));
+            setCut(result !== null && (result.meta.incomplete || result.meta.unresolved.length > 0));
             setFailed(result === null || result.root === null);
           }}
         />

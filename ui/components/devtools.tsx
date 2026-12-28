@@ -7,7 +7,7 @@ import { Markdown, experimental_copyToClipboard, useBbNavigate, useSdk } from "@
 import { defineComponent } from "@openuidev/react-lang";
 import { ArrowRight, Check, CircleAlert, CircleCheck, CircleX, Copy, Eye, EyeOff, SquareTerminal } from "lucide-react";
 import { z } from "zod/v4";
-import { FenceContext } from "../data";
+import { FenceContext, useCut } from "../data";
 import { useMounted, useThreadEnv } from "./files/ref";
 import { Button, EmptyState, ErrorState, Skeleton, cx, fmt, useAsk, useCardId, useKept, useStreaming } from "./kit";
 import type { ExtraGroup } from "./types";
@@ -1000,8 +1000,6 @@ const Contrast = defineComponent({
   },
 });
 
-// ---------------------------------------------------------------- Group
-
 // ---------------------------------------------------------------- Command
 
 /**
@@ -1047,11 +1045,11 @@ function OpenInTerminal({ command, card }: { command: string; card: string }) {
     setOpened({ id, command });
     setState("typed");
   };
-  const told = `I used the terminal ${current} for: ${command}\nRead what it printed with \`bb terminal output ${current} --plain\`.`;
+  const told = `This command was typed in terminal ${current}: ${command}\nCheck whether it ran and what it printed, with \`bb terminal output ${current} --plain\`.`;
   return (
     <>
       <p className="bbui-label bbui-devtools-note-line" role="status">
-        {state === "typed" ? "It is typed in the terminal, not run. Press Enter there to run it." : state === "shown" ? "The terminal it was typed in is on screen." : folder ? <>Opens in <span className="bbui-devtools-code">{folder}</span></> : "Opens in this thread's folder"}
+        {state === "typed" ? "Typed in the terminal. It runs only when you press Enter there." : state === "shown" ? "The terminal it was typed in is on screen." : folder ? <>Opens in <span className="bbui-devtools-code">{folder}</span></> : "Opens in this thread's folder"}
       </p>
       {problem ? <p className="bbui-devtools-error bbui-devtools-bad" role="alert"><CircleAlert {...ICON} />{problem}</p> : null}
       <div className="bbui-devtools-actions">
@@ -1080,16 +1078,19 @@ const Command = defineComponent({
     const streaming = useStreaming();
     const command = str(props.command).trim();
     const note = str(props.note).trim();
-    const problem = streaming ? null : commandProblem(command);
+    const cut = useCut();
+    const problem = streaming ? null : cut ? "The reply was cut off, so this may be half a command. Ask for it again." : commandProblem(command);
     return (
       <section className="bbui bbui-devtools" aria-label="Command">
         {note ? <p className="bbui-devtools-note-line">{note}</p> : null}
         <pre className="bbui-devtools-command bbui-devtools-code" tabIndex={0} aria-label="The command">{command}</pre>
-        {problem ? <ErrorState title="This command can't be typed for you" detail={problem} /> : mounted ? <OpenInTerminal command={command} card={card} /> : null}
+        {problem ? <ErrorState title="This command can't be typed for you" detail={problem} /> : mounted ? <OpenInTerminal key={command} command={command} card={card} /> : null}
       </section>
     );
   },
 });
+
+// ---------------------------------------------------------------- Group
 
 export const devtoolsGroup: ExtraGroup = {
   name: "Developer tools",

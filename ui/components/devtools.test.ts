@@ -347,7 +347,7 @@ test("a command is typed only when it is one short line the user can read whole"
   for (const fine of ["git push -u origin retry", `gh pr comment 12 --body "Fixed; thanks — Zoë"`, "rm -rf ./dist && npm run build"]) assert.equal(commandProblem(fine), null, fine);
   assert.match(commandProblem("")!, /no command/);
   assert.match(commandProblem("ls\nrm -rf x")!, /more than one line/);
-  // Escape codes, a tab, a right-to-left override, a zero-width space and a no-break space.
-  for (const hidden of ["ls \u001b[2K", "ls\t-a", "echo \u202egnp.exe", "ls\u200b", "ls\u00a0-a"]) assert.match(commandProblem(hidden)!, /can't see/, JSON.stringify(hidden));
+  // Escape codes, a tab, a right-to-left override, a zero-width and a no-break space, a Hangul filler, a variation selector.
+  for (const hidden of ["ls \u001b[2K", "ls\t-a", "echo \u202egnp.exe", "ls\u200b", "ls\u00a0-a", "ls\u3164", "ls\ufe0f"]) assert.match(commandProblem(hidden)!, /can't see/, JSON.stringify(hidden));
   assert.match(commandProblem(`echo ${"é".repeat(500)}`)!, /too long/);
 });
