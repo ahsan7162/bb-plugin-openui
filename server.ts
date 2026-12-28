@@ -25,7 +25,7 @@ import { MAX_MEDIA_BYTES, MAX_TEXT_BYTES, NOT_FOUND, mediaUrls, readThreadFile }
 import { gallery } from "./server/gallery";
 import { createPins } from "./server/pins";
 import { createReads } from "./server/reads";
-import { SETTINGS, promptFor } from "./server/settings";
+import { SETTINGS, promptFor, stepsBackFor } from "./server/settings";
 import { createWeb, webMethods } from "./server/web";
 import { projectMethods, readChanges, readCommits, readContext, readEnvironments, readPatch, readPullRequest } from "./server/project";
 
@@ -204,10 +204,21 @@ function wholeProgram(from: string, program: string, sha256: string) {
 
 export default (bb: BbPluginApi) => {
   const settings = bb.settings.define(SETTINGS);
-  // agents.configure can't wait for a setting, so the last known one is kept here.
+  // agents.configure can't wait, so the last known settings and plugins are kept here.
   let frequency: string = SETTINGS.cardFrequency.default;
-  void settings.get().then((now) => (frequency = now.cardFrequency), () => {});
-  settings.onChange((now) => (frequency = now.cardFrequency));
+  let stepBackFor: string = SETTINGS.stepBackFor.default;
+  let pluginsOn: ReadonlySet<string> = new Set();
+  const seePlugins = () => {
+    if (stepBackFor.trim() !== "") void bb.sdk.plugins.list().then(({ plugins }) => (pluginsOn = new Set(plugins.filter((p) => p.status === "running").map((p) => p.id))), () => {});
+  };
+  const follow = (now: { cardFrequency: string; stepBackFor: string }) => {
+    ({ cardFrequency: frequency, stepBackFor } = now);
+    seePlugins();
+  };
+  void settings.get().then(follow, () => {});
+  settings.onChange(follow);
+  // shortcut: no event says that a plugin was turned on or off, so the list is read again as threads and sessions start.
+  bb.events.on("thread.created", seePlugins);
   const defines = createDefines(bb.storage.kv);
   const pins = createPins(bb.storage.kv, (threadId) => bb.realtime.publish("pins", { threadId }));
   const cards = createCards(bb.storage);
@@ -472,7 +483,8 @@ export default (bb: BbPluginApi) => {
       context.pluginMetadata.audience === "person" ||
       (context.thread.parentThreadId === null &&
         (context.origin.pluginId === null || context.origin.pluginId === "side-chat"));
-    if (!forPerson) return { tools: [], skills: [] };
+    seePlugins();
+    if (!forPerson || stepsBackFor(stepBackFor, pluginsOn)) return { tools: [], skills: [] };
     return { tools: ["ask_openui", "check_openui", "openui_examples", "openui_components"], skills: [], instructions: promptFor(frequency) };
   });
 };

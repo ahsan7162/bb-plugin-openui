@@ -275,3 +275,19 @@ test("the Cards page lists each card once, marks pinned ones and forgets a delet
   assert.deepEqual(await harness.callRpc("pins_list", { threadId: "t1" }), []);
   await harness.dispose();
 });
+
+test("a named plugin that is on takes the place of the prompt and the tools", async () => {
+  let status = "running";
+  const { bb, harness } = createFakePluginHost({ sdk: { plugins: { list: async () => ({ plugins: [{ id: "genui", status }] }) as never } } });
+  await plugin(bb);
+  const tools = async () => (await harness.resolveAgentConfiguration(makePluginAgentConfigurationContext({ thread: { parentThreadId: null } }))).tools.length;
+  assert.equal(await tools(), 4);
+  await harness.setSettings({ stepBackFor: "genui" });
+  await new Promise((done) => setTimeout(done, 5));
+  assert.equal(await tools(), 0);
+  status = "disabled";
+  await tools(); // reads the list again
+  await new Promise((done) => setTimeout(done, 5));
+  assert.equal(await tools(), 4);
+  await harness.dispose();
+});

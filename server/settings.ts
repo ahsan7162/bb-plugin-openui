@@ -17,8 +17,17 @@ export const SETTINGS = {
     description: "Lets charts draw in, figures count up and effects play. Off: every card shows its final state at once. Your computer's own reduced-motion setting always turns it off.",
     default: true,
   },
+  stepBackFor: {
+    type: "string",
+    label: "Step back for these plugins",
+    description: "While one of these plugins is on, agents are not told about cards, so they don't learn two ways to draw. Names as `bb plugin list` shows them, with commas, for example: genui. Cards already in a thread still draw. Empty: never.",
+    default: "",
+  },
   ...WEB_SETTING,
 } as const;
+
+/** The first plugin of the list the user wrote that is on; undefined when none is. */
+export const stepsBackFor = (written: string, on: ReadonlySet<string>) => written.split(/[\s,]+/).find((id) => on.has(id));
 
 /** What the prompt says about when to add a block, and what it says instead. Each must match (settings.test.ts). */
 export const OFTEN = [
