@@ -196,17 +196,23 @@ export default (bb: BbPluginApi) => {
   let frequency: string = SETTINGS.cardFrequency.default;
   let stepBackFor: string = SETTINGS.stepBackFor.default;
   let pluginsOn: ReadonlySet<string> = new Set();
-  const seePlugins = () => {
-    if (stepBackFor.trim() !== "") void bb.sdk.plugins.list().then(({ plugins }) => (pluginsOn = new Set(plugins.filter((p) => p.status === "running").map((p) => p.id))), () => {});
+  const seePlugins = async () => {
+    if (stepBackFor.trim() === "") return;
+    try {
+      const { plugins } = await bb.sdk.plugins.list();
+      pluginsOn = new Set(plugins.filter((p) => p.status === "running").map((p) => p.id));
+    } catch {
+      // The last list stays; the next thread, session or minute asks again.
+    }
   };
   const follow = (now: { cardFrequency: string; stepBackFor: string }) => {
     ({ cardFrequency: frequency, stepBackFor } = now);
-    seePlugins();
+    void seePlugins();
   };
   void settings.get().then(follow, () => {});
   settings.onChange(follow);
-  // shortcut: no event says that a plugin was turned on or off, so the list is read again as threads and sessions start.
-  bb.events.on("thread.created", seePlugins);
+  // shortcut: no event says that a plugin was turned on or off, so the list is read again now and then.
+  bb.events.on("thread.created", () => void seePlugins());
   const defines = createDefines(bb.storage.kv);
   const pins = createPins(bb.storage.kv, (threadId) => bb.realtime.publish("pins", { threadId }));
   const cards = createCards(bb.storage);
@@ -313,6 +319,7 @@ export default (bb: BbPluginApi) => {
   bb.background.service("alerts", {
     async start(signal) {
       while (!signal.aborted) {
+        void seePlugins(); // bb.sdk is ready by now, which it is not while the plugin loads
         await checkAlerts({
           kv: bb.storage.kv,
           pins: pins.all,
@@ -351,7 +358,7 @@ export default (bb: BbPluginApi) => {
     description:
       "Returns the signatures, usage notes and an example of OpenUI components, by name or by words for what you need. Call it before using one the prompt only names.",
     parameters: z.object({
-      names: z.array(z.string().min(1).max(40)).min(1).max(12).describe('Names or words, e.g. ["Gauge", "word cloud"]'),
+      names: z.array(z.string().min(1).max(100)).min(1).max(12).describe('Names or words, e.g. ["Gauge", "word cloud"]'),
     }),
     presentation: { label: { pending: "Reading OpenUI components", completed: "Read OpenUI components" }, suppress: true },
     async execute({ names }) {
@@ -473,7 +480,7 @@ export default (bb: BbPluginApi) => {
       context.pluginMetadata.audience === "person" ||
       (context.thread.parentThreadId === null &&
         (context.origin.pluginId === null || context.origin.pluginId === "side-chat"));
-    seePlugins();
+    void seePlugins();
     if (!forPerson || stepsBackFor(stepBackFor, pluginsOn)) return { tools: [], skills: [] };
     return { tools: ["ask_openui", "check_openui", "openui_examples", "openui_components"], skills: [], instructions: promptFor(frequency) };
   });

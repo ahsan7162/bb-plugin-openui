@@ -78,7 +78,7 @@ Answers go to the agent, so don't type a key or password into a block. `ask_open
 
 **What a button can do.** Ask the agent something, open a link, copy text (`@Copy`), open a file in bb at a line (`@OpenFile`), or open New thread with a prompt that you check and send (`@NewThread`). After a copy you see the start of what was copied.
 
-**From the command line.** `bb openui check <file>` says what is wrong with a card kept in a file: its grammar, empty or uneven charts, and files that aren't there. `bb openui components <name>` prints how a component is written.
+**From the command line.** `bb openui check <file>` says what is wrong with a card kept in a file: its grammar, empty or uneven charts, and files that aren't there. `bb openui components <name>` prints how a component is written, and takes words such as "word cloud" too.
 
 **What the agent can read.** `bb openui read` tells the agent what you have filled in, picked and answered on the cards on screen, sent or not. It asks the open bb windows when it runs and stores nothing; you see a note each time, and a card with a password field is left out. It can't fill anything in.
 

@@ -11,7 +11,7 @@ const COMMANDS = [
   { name: "unpin", summary: "Let a pinned card from a file go", usage: "bb openui unpin <file>" },
   { name: "read", summary: "What the user has filled in, picked and answered so far in this thread's cards on screen, sent or not", usage: "bb openui read" },
   { name: "check", summary: "Check a card in a file: its grammar, its charts and the files it names", usage: "bb openui check <file>" },
-  { name: "components", summary: "Signatures, notes and an example of components, by name", usage: "bb openui components <name> [<name>...]" },
+  { name: "components", summary: "Signatures, notes and an example of components, by name or by words such as \"word cloud\"", usage: "bb openui components <name or words> [...]" },
 ];
 
 /** The file as a LiveFile names it: the shell has already expanded $BB_THREAD_STORAGE, and a relative path is the shell's. */
