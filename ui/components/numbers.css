@@ -445,3 +445,16 @@
   [data-bbui-focus] :is(.openui-bar-chart-bars g, .openui-line-chart-lines > g, .openui-area-chart-areas > g) { transition: none; }
   :is(.bbui-numbers-flow, .bbui-numbers-region, .bbui-numbers-copy) { transition: none; }
 }
+
+/* Plot (numbers/plot.tsx): curves in their category colour, zero lines a shade stronger, the readout in the key. */
+.bbui-numbers-plot svg { display: block; touch-action: pan-y; }
+.bbui-numbers-plot svg:focus-visible { outline: 2px solid var(--bbui-ring); outline-offset: 2px; border-radius: var(--bbui-r-control); }
+.bbui-numbers-plot .bbui-numbers-grid[data-zero] { stroke: var(--bbui-muted); }
+.bbui-numbers-plot-line { fill: none; background: none; stroke: var(--bbui-cat); stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; }
+.bbui-numbers-plot-point { stroke: var(--bbui-ink); stroke-opacity: .4; stroke-width: 1px; }
+.bbui-numbers-plot-key { display: flex; flex-wrap: wrap; gap: var(--bbui-s1) var(--bbui-s4); margin: 0; padding: 0; list-style: none; min-height: 20px; font: var(--bbui-small); color: var(--bbui-muted); font-variant-numeric: tabular-nums; }
+.bbui-numbers-plot-key > li { display: inline-flex; align-items: center; gap: var(--bbui-s2); }
+.bbui-numbers-plot-key strong { font-weight: 600; color: var(--bbui-ink); }
+.bbui-numbers-plot-swatch { width: 12px; height: 3px; border-radius: 2px; }
+.bbui-numbers-plot-error { color: var(--bbui-danger-text); }
+.bbui-numbers-plot-x { margin-left: auto; }

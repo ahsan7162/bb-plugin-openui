@@ -111,6 +111,7 @@ Every finished block also has these buttons on hover: **Pin**, **Open wide** sho
 | Waffle | Shares as a 10 by 10 grid, so "7 in 10" reads at a glance. |
 | Rings | Progress toward targets as nested rings, fitness-watch style. |
 | LiquidGauge | A level as a round tank filled to it, e.g. storage used. |
+| Plot | Curves from formulas such as `sin(x)` or `a x^2 + 1`; Sliders and Steppers can bend them, and the pointer reads values. |
 | Candlestick | Open, high, low and close per period, the last close tagged on the axis. |
 | Versus | Two things head to head with mirrored bars per attribute, each winner marked. |
 

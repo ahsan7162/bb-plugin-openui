@@ -10,6 +10,7 @@ import { Focus } from "./numbers/charts";
 import { Insight, LiquidGauge, SparkCard, SparkMarks } from "./numbers/tiles";
 import { Rings, Versus, Waffle } from "./numbers/shares";
 import { Candlestick } from "./numbers/candles";
+import { Plot } from "./numbers/plot";
 import type { ExtraGroup } from "./types";
 import {
   arc,
@@ -1310,9 +1311,10 @@ export const numbersGroup: ExtraGroup = {
     "For bar, line, area, pie, radar and scatter charts and tables use the built-ins; these cover KPI tiles, levels, shares, distributions, matrices, flows, overlaps and targets.",
     'Object arguments are written inline: Funnel([{label: "Visited", value: 1200}, {label: "Paid", value: 90}]).',
     "Focus(chart, emphasis, $selected): highlight is a label or a series name; notes point at labels; ask fills {label}, {series} and {value} and shows a button once a point is clicked; goodWhen colours the first-to-last change; a shared $selected links charts. For a forecast or an estimate, range: {low: [null, null, 40, 38], high: [null, null, 52, 60], label: \"80% range\"} shades between them on a LineChart (no other chart), one value per label and null where there is no doubt. steps go fourth: Focus(chart, {target: 400}, null, [{title, text, highlight, notes}]).",
+    "Plot formulas know + - * / ^, brackets, pi, e, sin cos tan asin acos atan sinh cosh tanh exp ln log (base 10) log2 sqrt cbrt abs sign floor ceil round min max. y = in front is fine.",
     "KPI tiles: several SparkCards in a Grid, e.g. Grid([a, b, c, d], 4).",
   ],
-  components: [Progress, Gauge, Sparkline, SegmentedBar, SegmentedBarPart, CalendarHeatmap, Treemap, Histogram, BoxPlot, Heatmap, Funnel, KeyValue, Grid, Sankey, Quadrant, Bullet, Venn, Bridge, Focus, SparkCard, Insight, Waffle, Rings, LiquidGauge, Candlestick, Versus],
+  components: [Progress, Gauge, Sparkline, SegmentedBar, SegmentedBarPart, CalendarHeatmap, Treemap, Histogram, BoxPlot, Heatmap, Funnel, KeyValue, Grid, Sankey, Quadrant, Bullet, Venn, Bridge, Focus, SparkCard, Insight, Waffle, Rings, LiquidGauge, Candlestick, Versus, Plot],
   examples: {
     Focus: `root = Stack([title, chart])
 title = TextContent("Signups this week (sample)", "large-heavy")
@@ -1408,6 +1410,12 @@ title = TextContent("Build machine, sample", "large-heavy")
 grid = Grid([disk, memory], 2)
 disk = LiquidGauge(68, 100, "Disk used")
 memory = LiquidGauge(7.2, 8, "Memory", "warn", "GB")`,
+    Plot: `root = Stack([wave, size, speed])
+wave = Plot(["a sin(b x)", "a"], 0, 10, {a: $size, b: $speed}, "How size and speed shape a wave")
+size = Stepper("size", $size, 1, 5, 0.5, "Size a")
+speed = Stepper("speed", $speed, 0.5, 4, 0.5, "Speed b")
+$size = 2
+$speed = 1`,
     Candlestick: `root = Stack([prices])
 prices = Candlestick([["Mar 2", 182.4, 183.9, 181.9, 183.5], ["Mar 3", 183.2, 184.1, 181.3, 182.4], ["Mar 4", 182.3, 186, 181.8, 184.6], ["Mar 5", 184.7, 185.7, 183.6, 185.3], ["Mar 6", 185.6, 186.5, 182.2, 182.7], ["Mar 9", 182.4, 183.8, 180.1, 181.2], ["Mar 10", 181.1, 181.9, 180.6, 181.5], ["Mar 11", 181.6, 185.6, 180.5, 184.7], ["Mar 12", 185, 188.2, 184.5, 186.8], ["Mar 13", 186.5, 186.9, 184.9, 186], ["Mar 16", 185.9, 189, 185.4, 188.1], ["Mar 17", 188.2, 189.6, 185.5, 186.6], ["Mar 18", 186.9, 188.2, 186.4, 187.8], ["Mar 19", 187.5, 191.1, 186.4, 190.2], ["Mar 20", 190.1, 191.5, 189.3, 189.8]], "USD", "Share price, March (sample)")`,
     Versus: `root = Stack([title, vs])
