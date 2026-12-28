@@ -102,8 +102,11 @@ const attrs = (el: Element, skip: string[] = []) =>
 /** The block as one self-contained SVG document, without its toolbar and with entrances already finished. */
 export async function blockSvg(fence: HTMLElement): Promise<{ svg: string; w: number; h: number }> {
   const { width, height } = fence.getBoundingClientRect();
-  const w = Math.ceil(width);
-  const h = Math.ceil(height);
+  // The wide view scrolls and keeps room for its buttons; its image is the whole card without either.
+  const wide = fence.hasAttribute("data-wide");
+  const spare = wide ? parseFloat(getComputedStyle(fence).paddingTop) - 16 : 0;
+  const w = wide ? fence.scrollWidth + 2 : Math.ceil(width);
+  const h = wide ? fence.scrollHeight + 2 - spare : Math.ceil(height);
   const clone = fence.cloneNode(true) as HTMLElement;
   const families = new Set<string>();
   carryOver(fence, clone, families);
@@ -113,7 +116,7 @@ export async function blockSvg(fence: HTMLElement): Promise<{ svg: string; w: nu
   const computed = getComputedStyle(fence);
   const inherited = ["color", "font-family", "font-size", "line-height", "color-scheme"].map((n) => `${n}:${computed.getPropertyValue(n)}`);
   const tokens = Array.from(computed).filter((n) => n.startsWith("--")).map((n) => `${n}:${computed.getPropertyValue(n).replace(REMOTE_URL, "none")}`);
-  clone.setAttribute("style", [...tokens, ...inherited, clone.getAttribute("style") ?? "", "margin:0"].join(";"));
+  clone.setAttribute("style", [...tokens, ...inherited, clone.getAttribute("style") ?? "", "margin:0", ...(wide ? ["position:static", "max-height:none", "overflow:visible", "padding-top:16px"] : [])].join(";"));
   for (const el of Array.from(clone.querySelectorAll("[data-bbui-toolbar], iframe, object, embed, img:not([src^='data:'])"))) {
     const box = document.createElement("div");
     box.setAttribute("style", `width:${(el as HTMLElement).offsetWidth || 0}px;height:${(el as HTMLElement).offsetHeight || 0}px`);

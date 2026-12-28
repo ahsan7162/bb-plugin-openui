@@ -162,6 +162,8 @@ html[data-bbui-viewer] > body > [role="dialog"][aria-modal="true"] { z-index: 10
   transition: opacity 0.15s;
 }
 .openui-diagram [class~="justify-between"] > [class~="uppercase"] { display: none; }
+/* Inside an <svg> it is a copied image (ui/capture.ts), where buttons have no use. */
+svg .openui-diagram [class~="bg-surface-recessed"] > [class~="justify-between"] { display: none; }
 .openui-diagram-stage { position: relative; }
 /* shortcut: 96px clears bb 0.52's three buttons; re-measure if it adds one. */
 .openui-diagram-tools { position: absolute; right: 96px; bottom: 0; z-index: 1; display: flex; padding: 2px; border-radius: var(--radius); background: var(--card); transition: opacity 0.15s; }
