@@ -220,7 +220,7 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
     [outbox, sdk, threadId],
   );
   const onComment = (about: string, note: string) =>
-    answer({ block, question: `comment:${about}`, text: commentText(titleOf(root.current), about, note), secret: asksPassword(root.current) });
+    answer({ block, question: `comment:${about}:${note}`, text: commentText(titleOf(root.current), about, note), secret: asksPassword(root.current) });
   const onAction = useCallback(
     (event: ActionEvent, from?: { path: string; root: ElementNode | null }) => {
       if (event.type === BuiltinActionType.ContinueConversation) {
@@ -331,9 +331,11 @@ function AskForm({ interaction, submit, cancel }: PluginPendingInteractionProps)
     if (rest.missing.length > 0) return setProblem(`Still to answer: ${rest.missing.join(", ")}`);
     const text = [box.text(), rest.text].filter((part) => part.trim()).join("\n\n");
     if (!text) return setProblem("Answer something first, or skip the question.");
+    // A password form may stand in a nested card, whose answer says so itself.
+    const sent = [...logged(box.outbox.of(interaction.id)), ...(rest.text.trim() && !rest.secret ? [{ block: interaction.id, text: rest.text }] : [])];
     end(async () => {
       await submit({ text });
-      if (!rest.secret) logAnswers(rpc, interaction.threadId, interaction.title.slice(0, 200), [{ block: interaction.id, text }]);
+      logAnswers(rpc, interaction.threadId, interaction.title.slice(0, 200), sent);
     });
   };
   return (

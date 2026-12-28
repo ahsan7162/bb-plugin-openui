@@ -9,6 +9,7 @@ export function CommentLayer({ body, onComment, onClose }: { body: RefObject<HTM
   const layer = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const at = useRef(-1);
+  const stepped = useRef(false);
   const [over, setOver] = useState<Place | null>(null);
   const [picked, setPicked] = useState<Place | null>(null);
   const [note, setNote] = useState("");
@@ -30,6 +31,11 @@ export function CommentLayer({ body, onComment, onClose }: { body: RefObject<HTM
     if (picked) field.current?.focus();
   }, [picked]);
 
+  useEffect(() => {
+    if (stepped.current) layer.current!.querySelector("[data-over]")?.scrollIntoView({ block: "nearest" });
+    stepped.current = false;
+  }, [over]);
+
   const placed = ({ name, box }: Part): Place => {
     const from = layer.current!.getBoundingClientRect();
     return { name, left: box.left - from.left, top: box.top - from.top, width: box.width, height: box.height };
@@ -48,8 +54,8 @@ export function CommentLayer({ body, onComment, onClose }: { body: RefObject<HTM
     if (parts.length === 0) return;
     at.current = by === Infinity ? parts.length - 1 : by === -Infinity ? 0 : Math.min(parts.length - 1, Math.max(0, at.current + by));
     const next = parts[at.current]!;
+    stepped.current = true;
     setOver(placed(next));
-    layer.current!.querySelector("[data-over]")?.scrollIntoView({ block: "nearest" });
   };
   const pick = (part: Place | null) => {
     setPicked(part ?? { name: "", left: 0, top: 0, width: 0, height: 0 });

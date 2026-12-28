@@ -8,9 +8,10 @@ export type Part = { name: string; box: { left: number; top: number; width: numb
 type Row = Record<string, string | number>;
 
 const MAX_NAME = 90;
-const charts = new WeakMap<Element, Row[]>();
+type Chart = { rows: Row[]; stacked: boolean };
+const charts = new WeakMap<Element, Chart>();
 /** A ref for a chart whose marks carry no words: what it draws, one row per label. */
-export const drawsRows = (rows: Row[]) => (el: HTMLElement | null) => void (el && charts.set(el, rows));
+export const drawsRows = (chart: Chart) => (el: HTMLElement | null) => void (el && charts.set(el, chart));
 
 const short = (text: string) => (text.length > MAX_NAME ? `${text.slice(0, MAX_NAME - 1).trimEnd()}…` : text);
 const quoted = (text: string) => `"${short(text)}"`;
@@ -18,7 +19,7 @@ const quoted = (text: string) => `"${short(text)}"`;
 const words = (el: Element) =>
   ((el as HTMLElement).innerText ?? el.textContent ?? "").split(/\s*[\n\t]\s*/).map((line) => line.replace(/\s+/g, " ").trim()).filter((line, i, all) => line && line !== all[i - 1]).join(" · ");
 
-const NAMED = "[data-bbui-about], [data-tip], tr, td, th, li, figure, img[alt], svg[aria-label], [aria-label], .node, .cluster, [data-bbui-chart], h1, h2, h3, h4, h5, h6, p, pre";
+const NAMED = "[data-tip], tr, td, th, li, figure, img[alt], svg[aria-label], [aria-label], .node, .cluster, [data-bbui-chart], h1, h2, h3, h4, h5, h6, p, pre";
 const SKIP = "[data-bbui-toolbar], [data-bbui-picker], .bbui-sr, [class$='-sr'], defs, style, script, option";
 const hasWords = (el: Element) => Array.from(el.childNodes).some((node) => node.nodeType === 3 && node.nodeValue!.trim() !== "");
 // A stock chart's own svg is only called "Bar chart": its marks and the chart around them say more.
@@ -42,8 +43,6 @@ export function markName(kind: "bar" | "point", row: Row, series?: string): stri
 const seriesOf = (rows: Row[]) => [...new Set(rows.flatMap((row) => Object.keys(row).filter((key) => key !== "category")))];
 
 function nameOf(el: Element): string {
-  const about = el.getAttribute("data-bbui-about");
-  if (about) return about;
   const tip = el.getAttribute("data-tip");
   if (tip) return quoted(tip);
   if (el.matches("td, th, tr")) {
@@ -57,7 +56,7 @@ function nameOf(el: Element): string {
   const label = el.getAttribute("aria-label") ?? el.getAttribute("alt");
   if (label) return quoted(label);
   if (el.matches("figure")) return `the figure ${quoted(words(el.querySelector("figcaption") ?? el) || (el.querySelector("[aria-label]")?.getAttribute("aria-label") ?? ""))}`;
-  if (charts.has(el)) return `the chart of ${short(seriesOf(charts.get(el)!).join(", "))}`;
+  if (charts.has(el)) return `the chart of ${short(seriesOf(charts.get(el)!.rows).join(", "))}`;
   const own = words(el);
   if (!own || /[\p{L}]{2}/u.test(own)) return own && quoted(own);
   // A figure on its own says little: name it with the nearest words around it. A step's number is the step.
@@ -69,11 +68,16 @@ function nameOf(el: Element): string {
 }
 
 /** The bars of a stock chart, or its labels where it draws lines. */
-function marksOf(chart: Element, rows: Row[]): (Part & { el?: Element })[] {
+function marksOf(chart: Element, { rows, stacked }: Chart): (Part & { el?: Element })[] {
   const names = seriesOf(rows);
   const bars = Array.from(chart.querySelectorAll(".openui-bar-chart-bars > g"));
   if (bars.length > 0) {
-    return bars.flatMap((group, i) => (rows[i] ? Array.from(group.children).map((el, j) => ({ name: markName("bar", rows[i]!, names[j]), box: el.getBoundingClientRect(), el })) : []));
+    // OpenUI groups the bars by label, or in a stacked chart by series.
+    const marks = bars.flatMap((group, g) => Array.from(group.children).map((el, k) => ({ el, label: stacked ? k : g, series: stacked ? g : k })));
+    return marks
+      .filter(({ label }) => rows[label])
+      .sort((a, b) => a.label - b.label || a.series - b.series)
+      .map(({ el, label, series }) => ({ name: markName("bar", rows[label]!, names[series]), box: el.getBoundingClientRect(), el }));
   }
   const drawn = chart.firstElementChild!; // the chart's own element has no box (display: contents)
   const g = readGeometry(drawn, rows.map((row) => String(row.category)));
@@ -92,8 +96,8 @@ export function partAt(root: Element, hit: Element, x: number, y: number): Part 
   const cell = hit.closest("td, th, pre");
   for (let el: Element | null = cell && root.contains(cell) ? cell : hit; el && el !== root && root.contains(el); el = el.parentElement) {
     if (el.matches(SKIP)) return null;
-    const rows = charts.get(el);
-    const mark = rows && marksOf(el, rows).find((m) => (m.el ? m.el.contains(hit) : holds(m.box, x, y)));
+    const chart = charts.get(el);
+    const mark = chart && marksOf(el, chart).find((m) => (m.el ? m.el.contains(hit) : holds(m.box, x, y)));
     if (mark) return mark;
     if (!isPart(el)) continue;
     const found = part(el);
@@ -110,8 +114,8 @@ export function partsOf(root: Element): Part[] {
   };
   const walk = (el: Element) => {
     if (el.matches(SKIP)) return;
-    const rows = charts.get(el);
-    if (rows) return marksOf(el, rows).forEach(add);
+    const chart = charts.get(el);
+    if (chart) return marksOf(el, chart).forEach(add);
     if (isPart(el)) add(part(el));
     // A mark or a diagram's box is one thing; a row, a list item and a section also hold smaller ones.
     if (el.matches("[data-tip], .node, td, th, pre, h1, h2, h3, h4, h5, h6, p, button, img")) return;

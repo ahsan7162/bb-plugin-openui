@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Markdown } from "@get-bb/plugin-sdk/app";
 import { CircleCheck, X } from "lucide-react";
-import { Button, EmptyState, useAsk, useKept, useStreaming } from "../kit";
+import { Button, EmptyState, useAsk, useCardId, useKept, useStreaming } from "../kit";
 import { noteLine, notesText, quoteOf, type Block, type Note } from "./blocks";
 
 const NONE: Note[] = [];
@@ -12,6 +12,9 @@ export function ReviewView({ card, name, blocks, plain }: { card: string; name: 
   const streaming = useStreaming();
   const { ask, answer, sent } = useAsk(card);
   const [notes, setNotes] = useKept(card, "notes", NONE);
+  // The words that were approved: once the file says something else, it is to be approved again.
+  const version = useCardId("version", { props: blocks });
+  const [approvedVersion, setApprovedVersion] = useKept(card, "approved", "");
   const [open, setOpen] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -21,7 +24,7 @@ export function ReviewView({ card, name, blocks, plain }: { card: string; name: 
   // Sent comments are done with here (the block says they were sent): what is left is what the user writes next.
   useEffect(() => {
     if (!sent || !answer) return;
-    const left = notes.filter((n) => !answer.includes(noteLine(n)));
+    const left = notes.filter((n) => !`${answer}\n`.includes(`${noteLine(n)}\n`));
     if (left.length < notes.length) setNotes(left);
   }, [sent, answer]);
 
@@ -41,6 +44,7 @@ export function ReviewView({ card, name, blocks, plain }: { card: string; name: 
   const comments = notesText(name, now);
   const added = answer === comments && !sent;
   const approve = `I approve ${name}.`;
+  const approved = answer === approve && approvedVersion === version;
   if (blocks.length === 0) return <EmptyState title="Nothing to review yet" hint="The document is empty." />;
   return (
     <div ref={root} className="bbui-files-review">
@@ -112,9 +116,17 @@ export function ReviewView({ card, name, blocks, plain }: { card: string; name: 
             <Button disabled={streaming} onClick={() => setNotes(NONE)}>Clear comments</Button>
           </>
         ) : (
-          <Button variant="primary" state={answer === approve ? "success" : undefined} disabled={streaming || answer === approve} onClick={() => ask(approve)}>
-            {answer === approve ? <CircleCheck size={14} strokeWidth={1.75} aria-hidden={true} /> : null}
-            {answer === approve ? (sent ? "Approved" : "In your message") : "Approve"}
+          <Button
+            variant="primary"
+            state={approved ? "success" : undefined}
+            disabled={streaming || approved}
+            onClick={() => {
+              setApprovedVersion(version);
+              ask(approve);
+            }}
+          >
+            {approved ? <CircleCheck size={14} strokeWidth={1.75} aria-hidden={true} /> : null}
+            {approved ? (sent ? "Approved" : "In your message") : "Approve"}
           </Button>
         )}
       </div>

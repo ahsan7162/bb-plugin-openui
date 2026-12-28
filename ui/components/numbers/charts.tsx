@@ -97,7 +97,7 @@ const skeletonHeight = (chart: ChartProps) => {
 export function ChartView({ kind, chart, onClick }: { kind: ChartKind; chart: ChartProps; onClick?: (row: Row, index: number) => void }) {
   const draw = useDrawIn();
   const data = useMemo(() => chartData(chart.labels, chart.series), [chart.labels, chart.series]);
-  const rows = useMemo(() => drawsRows(data), [data]);
+  const rows = useMemo(() => drawsRows({ rows: data, stacked: chart.variant === "stacked" }), [data, chart.variant]);
   const loading = useIsQueryLoading();
   if (chart.labels == null || chart.series == null || data.length === 0) return loading ? <Skeleton height={skeletonHeight(chart)} /> : null;
   if (data.length > MAX_POINTS) return <EmptyState title={`${data.length.toLocaleString("en-US")} points are too many for a chart`} hint={`Summarise them to ${MAX_POINTS.toLocaleString("en-US")} or fewer, by day or by group.`} />;
