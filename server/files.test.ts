@@ -10,7 +10,7 @@ test("paths resolve inside the thread's roots only", () => {
   assert.deepEqual(targets("src/a.ts"), ["/work/repo/src/a.ts"]);
   assert.deepEqual(targets("$BB_THREAD_STORAGE/tests.json"), ["/store/thr/tests.json"]);
   assert.deepEqual(targets("/store/thr/x.log"), ["/store/thr/x.log"]);
-  assert.deepEqual(targets("/tmp/out.txt"), ["/tmp/out.txt"]);
+  assert.deepEqual(targets("/tmp/out.txt"), ["/private/tmp/out.txt", "/tmp/out.txt"]);
 });
 
 test("escapes are refused", () => {

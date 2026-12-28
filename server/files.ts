@@ -39,8 +39,9 @@ export function resolveAttempts(
   if (found.length > 0) return found.slice(0, 1);
   const hostId = roots.workspace?.hostId ?? roots.storage?.hostId;
   if (hostId === undefined) return [];
-  // macOS keeps /tmp as a link to /private/tmp; accept either spelling.
-  return ["/tmp", "/private/tmp"].flatMap((tmp) => inside({ path: tmp, hostId }, target));
+  // macOS keeps /tmp as a link to /private/tmp, and bb takes no link for a root: try the folder it points to first.
+  const real = contains("/tmp", target) ? `/private${target}` : target;
+  return [...inside({ path: "/private/tmp", hostId }, real), ...inside({ path: "/tmp", hostId }, target)];
 }
 
 async function threadRoots(bb: BbPluginApi, threadId: string) {
@@ -96,14 +97,10 @@ export async function mediaUrls(bb: BbPluginApi, threadId: string, requested: st
   try {
     const attempts = resolveAttempts(requested, await threadRoots(bb, threadId));
     if (attempts.length === 0) return { ok: false, error: "only files in this thread's workspace, its thread storage or /tmp can be played" };
-    // A preview's root can't be a link, and on macOS /tmp is one: try the folder it points to as well.
-    const roots = attempts.flatMap(({ root, target }) =>
-      [...(root.path === "/tmp" ? [{ root: { ...root, path: "/private/tmp" }, target: `/private${target}` }] : []), { root, target }],
-    );
     return {
       ok: true,
       urls: await Promise.all(
-        roots.map(async ({ root, target }) => {
+        attempts.map(async ({ root, target }) => {
           const { baseUrl } = await bb.sdk.files.createPreview({ rootPath: root.path, hostId: root.hostId, ttlMs: MEDIA_MS });
           return `${baseUrl}/${path.relative(root.path, target).split(path.sep).map(encodeURIComponent).join("/")}`;
         }),
