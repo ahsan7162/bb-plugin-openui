@@ -54,8 +54,9 @@
   "description": "BB plugin: agents add OpenUI (openui.com) generative UI to their replies, rendered inline in chat.",
   "scripts": {
     "generate": "npx --yes tsx scripts/generate.ts",
+    "vendor": "npx --yes tsx scripts/vendor.ts",
     "typecheck": "tsc --noEmit",
-    "test": "npx --yes tsx --test \"*.test.ts\" \"server/**/*.test.ts\" \"ui/**/*.test.ts\"",
+    "test": "npx --yes tsx --test \"*.test.ts\" \"server/**/*.test.ts\" \"scripts/**/*.test.ts\" \"ui/**/*.test.ts\"",
     "build": "bb plugin build"
   },
   "license": "MIT",

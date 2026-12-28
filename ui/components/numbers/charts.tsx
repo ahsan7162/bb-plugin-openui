@@ -4,7 +4,7 @@
 // Over OpenUI's PieChart or Table, Focus highlights a slice or row and asks about the one clicked (PickView).
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement, type RefObject } from "react";
 import { defineComponent, isReactiveAssign, reactive, useIsQueryLoading, useStateField, type StateField } from "@openuidev/react-lang";
-import { AreaChartCondensed, BarChartCondensed, LineChartCondensed } from "@openuidev/react-ui";
+import { AreaChartCondensed, BarChartCondensed, LineChartCondensed } from "../../../vendor/react-ui";
 import { z } from "zod/v4";
 import { Markdown } from "@get-bb/plugin-sdk/app";
 import { SCOPE_ROOT, useScopeId } from "../../data";

@@ -2,7 +2,7 @@
 // font, 13px text scale, colours and borders. BB's variables already flip with
 // its light/dark theme, so one token set serves both modes.
 import { useMemo } from "react";
-import { createTheme, type Theme } from "@openuidev/react-ui";
+import { createTheme, type Theme } from "../vendor/react-ui";
 import type { ResolvedLook } from "./look";
 
 const FONT = "var(--font-sans)";

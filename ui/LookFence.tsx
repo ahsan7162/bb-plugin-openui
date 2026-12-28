@@ -1,10 +1,11 @@
 // The block's frame (div.openui-fence) and its look: a Look(...) in the program calls setLook through FenceContext,
 // and the frame takes the look's CSS variables and attributes, loads its fonts and nests an OpenUI theme scoped to
 // the block. A block without a Look renders exactly as before. Shared by app.tsx and the preview harness.
-import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { experimental_copyToClipboard, experimental_saveFile } from "@get-bb/plugin-sdk/app";
-import { ThemeProvider, useTheme, type Theme } from "@openuidev/react-ui";
+import type { Theme } from "../vendor/react-ui";
+import { BlockTheme } from "./BlockTheme";
 import { Ellipsis, Maximize2, MessageSquarePlus, Minimize2, Pin, PinOff } from "lucide-react";
 import { asText } from "./astext";
 import { blockImage, blockPage } from "./capture";
@@ -31,27 +32,6 @@ export function useLook(dark: boolean) {
     for (const font of fonts.split(",")) void loadFont(font).catch(() => {});
   }, [fonts]);
   return { look, setLook };
-}
-
-/**
- * Popups (chart tooltips, Select, date pickers) portal to the page body, outside the block, so the look's variables
- * are declared on the provider's portal class too; the theme's var() references then resolve to the look there.
- * The values are the resolved look's: fixed names, checked colours and fixed font stacks.
- */
-function PortalLook({ vars }: { vars: Record<string, string> }) {
-  const { portalThemeClassName } = useTheme();
-  const css = useMemo(
-    () => `.${portalThemeClassName}{${Object.entries(vars).map(([name, value]) => `${name}:${value}`).join(";")}}`,
-    [portalThemeClassName, vars],
-  );
-  useInsertionEffect(() => {
-    const style = document.createElement("style");
-    style.dataset.bbuiLookPortal = portalThemeClassName;
-    style.textContent = css;
-    document.head.appendChild(style);
-    return () => style.remove();
-  }, [css, portalThemeClassName]);
-  return null;
 }
 
 /** What else a block can do, behind one button: mostly, ways to take it elsewhere. `items` is asked for as it opens. */
@@ -92,12 +72,7 @@ function MoreMenu({ items }: { items: () => [string, () => void][] }) {
   );
 }
 
-/**
- * One OpenUI theme provider per block, so the tree never changes shape when a look arrives (the program is not
- * parsed again and keeps its state). Without a look it themes the page body, as before: unscoped on purpose, Radix
- * popups such as Select and Tooltip portal to the body and need the variables there. With a look it themes this
- * block only, plus its popups through PortalLook.
- */
+/** One theme per block, so the tree never changes shape when a look arrives: the program is not parsed again and keeps its state. */
 export function LookFence({
   look,
   dark,
@@ -274,13 +249,7 @@ export function LookFence({
       style={look?.vars}
     >
       {tools}
-      <ThemeProvider
-        mode={look?.mode ?? (dark ? "dark" : "light")}
-        lightTheme={active}
-        darkTheme={active}
-        cssSelector={look ? `[data-openui-fence="${fenceId}"]` : "body"}
-      >
-        {look ? <PortalLook vars={look.vars} /> : null}
+      <BlockTheme theme={active} mode={look?.mode ?? (dark ? "dark" : "light")} look={look} fence={fenceId}>
         <ScopeContext.Provider value={scope}>
           <MotionContext.Provider value={motion}>
             <SightContext.Provider value={sight}>
@@ -292,7 +261,7 @@ export function LookFence({
             </SightContext.Provider>
           </MotionContext.Provider>
         </ScopeContext.Provider>
-      </ThemeProvider>
+      </BlockTheme>
       {commenting && onComment && !streaming ? (
         <CommentLayer
           body={body}

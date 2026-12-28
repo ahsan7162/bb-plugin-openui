@@ -3,7 +3,7 @@
 import { useEffect, type CSSProperties, type MouseEvent } from "react";
 import { Markdown } from "@get-bb/plugin-sdk/app";
 import { useStateField, type ComponentRenderer } from "@openuidev/react-lang";
-import { Buttons as OpenUIButtons, Callout as OpenUICallout, MarkDownRenderer, Tag as OpenUITag, TagBlock as OpenUITagBlock } from "@openuidev/react-ui";
+import { Buttons as OpenUIButtons, Callout as OpenUICallout, MarkDownRenderer, Tag as OpenUITag, TagBlock as OpenUITagBlock } from "../../vendor/react-ui";
 import { parseFigure } from "./figure";
 import { hasFormula, repairFormula } from "./formula";
 import { Counting, useCardId } from "./kit";

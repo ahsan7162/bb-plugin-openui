@@ -102,7 +102,7 @@ export function useWidth(fallback = 600) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const read = () => setWidth(Math.round(el.getBoundingClientRect().width) || fallback);
+    const read = () => setWidth(el.clientWidth || fallback);
     read();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(read);

@@ -2,7 +2,7 @@
 // in the block's menu puts them in the charts' place. For every OpenUI chart.
 import { createContext, useContext, type ReactNode } from "react";
 import type { ComponentRenderer } from "@openuidev/react-lang";
-import { ScrollableTable, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@openuidev/react-ui";
+import { ScrollableTable, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../../vendor/react-ui";
 import { chartTable, mdTable, saysAs } from "../../astext";
 import { SCOPE_ROOT } from "../../data";
 import { grouped } from "../table/cells";

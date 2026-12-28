@@ -5,7 +5,7 @@
 import { createElement } from "react";
 import { createLibrary, defineComponent, type ComponentRenderer } from "@openuidev/react-lang";
 // The main entry, not "/genui-lib": that one bundles its own ThemeContext.
-import { openuiComponentGroups, openuiLibrary } from "@openuidev/react-ui";
+import { openuiComponentGroups, openuiLibrary } from "../vendor/react-ui";
 import { z } from "zod/v4";
 import { ACTIONS } from "./actions";
 import { EXTRA_GROUPS } from "./components";

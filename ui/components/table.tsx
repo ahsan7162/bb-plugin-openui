@@ -2,7 +2,7 @@
 // with the stock props and description untouched, so the prompt doesn't change. Styles in stock.css.
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useIsQueryLoading, type ComponentRenderer } from "@openuidev/react-lang";
-import { IconButton, ScrollableTable, TableBody, TableCell, TableHead, TableHeader, TableRow, TableSkeleton } from "@openuidev/react-ui";
+import { IconButton, ScrollableTable, TableBody, TableCell, TableHead, TableHeader, TableRow, TableSkeleton } from "../../vendor/react-ui";
 import { experimental_copyToClipboard, experimental_saveFile } from "@get-bb/plugin-sdk/app";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Copy, Download, Search } from "lucide-react";
 import { toast } from "sonner";
