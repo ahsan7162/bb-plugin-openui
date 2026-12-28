@@ -10,6 +10,7 @@ import { z } from "zod/v4";
 import { FenceContext, useCut } from "../data";
 import { useMounted, useThreadEnv } from "./files/ref";
 import { Button, EmptyState, ErrorState, Skeleton, cx, fmt, useAsk, useCardId, useKept, useStreaming } from "./kit";
+import { reducedMotion } from "../motion";
 import type { ExtraGroup } from "./types";
 import { codeFence } from "./inputs/logic";
 import {
@@ -61,7 +62,6 @@ function pairs(v: unknown): [string, string][] {
   if (!v || typeof v !== "object" || Array.isArray(v)) return [];
   return Object.entries(v).flatMap(([k, x]): [string, string][] => (["string", "number", "boolean"].includes(typeof x) ? [[k, String(x)]] : []));
 }
-const reducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /** A kit button that copies text and says so for a moment. */
 function CopyButton({ text, label, disabled }: { text: string; label: string; disabled?: boolean }) {

@@ -192,6 +192,8 @@ html[data-bbui-viewer] > body > [role="dialog"][aria-modal="true"] { z-index: 10
 }
 @keyframes openui-pulse { 50% { opacity: 0.5; } }
 @media (prefers-reduced-motion: reduce) { .openui-diagram-pending { animation: none; } }
+/* The plugin's own setting, for whoever wants cards still and the rest of the computer not (ui/motion.ts). */
+.openui-fence[data-still] :is(*, ::before, ::after) { animation: none !important; transition: none !important; }
 
 /* Diagram: BB draws it as a code block (bordered box, "MERMAID" label) that looks pasted into the card.
    shortcut: these selectors follow BB 0.49's Tailwind classes on its Mermaid block; re-check if BB restyles it. */

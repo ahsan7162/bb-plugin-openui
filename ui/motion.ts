@@ -1,6 +1,6 @@
 // When a block may move. A block the user watched stream in draws in once, when it ends and is on screen; a block
 // that was already there when the thread opened, or that played before a remount, shows its final state at once.
-import { createContext, useContext, useEffect, useState, type RefObject } from "react";
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type RefObject } from "react";
 
 /** off: final state, no motion. stream: still streaming. wait: done, not yet on screen. run: draw in now. */
 export type Motion = "off" | "stream" | "wait" | "run";
@@ -18,7 +18,28 @@ export function motionFor(key: string, streaming: boolean, reduced: boolean, pla
   return streaming ? "stream" : "wait";
 }
 
-export const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const system = () => (typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null);
+/** The plugin's own "Animate cards" setting, turned off. */
+let still = false;
+const watchers = new Set<() => void>();
+export function setStill(next: boolean): void {
+  if (still === next) return;
+  still = next;
+  watchers.forEach((tell) => tell());
+}
+/** Nothing should move: this computer's setting, or the plugin's. */
+export const reducedMotion = () => still || (system()?.matches ?? false);
+function subscribe(change: () => void) {
+  const query = system();
+  query?.addEventListener("change", change);
+  watchers.add(change);
+  return () => {
+    query?.removeEventListener("change", change);
+    watchers.delete(change);
+  };
+}
+/** `reducedMotion` for a component; false on the server. */
+export const useReducedMotion = () => useSyncExternalStore(subscribe, reducedMotion, () => false);
 
 // Longest entrance (700ms) plus the area fill's delay and a margin: after this a fence that ran is "off" again, so a
 // chart mounted later in it (a tab switch, an accordion opening, a $state swap) shows its final state at once.

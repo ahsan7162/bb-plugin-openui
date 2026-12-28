@@ -12,6 +12,7 @@ import {
   Sparkles, Users, Zap,
 } from "lucide-react";
 import { Button, useAsk, useCardId, useStreaming } from "./kit";
+import { useReducedMotion } from "../motion";
 import { useThreadFile } from "../data";
 import { imageSource } from "./structure/logic";
 import type { ExtraGroup } from "./types";
@@ -31,16 +32,6 @@ const objects = (v: unknown): Record<string, unknown>[] =>
 const vars = (style: Record<string, string | number>) => style as CSSProperties;
 
 // ---------------------------------------------------------------- shared motion gates
-
-const REDUCED = "(prefers-reduced-motion: reduce)";
-const media = () => (typeof matchMedia === "function" ? matchMedia(REDUCED) : null);
-function subscribeReduced(change: () => void) {
-  const query = media();
-  query?.addEventListener("change", change);
-  return () => query?.removeEventListener("change", change);
-}
-/** True when the user asks for reduced motion; false on the server. */
-const useReducedMotion = () => useSyncExternalStore(subscribeReduced, () => media()?.matches ?? false, () => false);
 
 function subscribeVisibility(change: () => void) {
   document.addEventListener("visibilitychange", change);

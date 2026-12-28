@@ -13,7 +13,7 @@ import { SCOPE_ROOT, ScopeContext, useScopeId } from "./data";
 import { loadFont } from "./fonts";
 import { resolveLook, type LookInput, type ResolvedLook } from "./look";
 import { createSight, SightContext } from "./live";
-import { MotionContext, useFenceMotion } from "./motion";
+import { MotionContext, useFenceMotion, useReducedMotion } from "./motion";
 import { fileNameOf, unmarked } from "./title";
 import { lookTheme } from "./theme";
 
@@ -127,6 +127,7 @@ export function LookFence({
   const fenceId = useScopeId("f");
   const frame = useRef<HTMLDivElement>(null);
   const [sight] = useState(() => createSight(() => frame.current));
+  const still = useReducedMotion();
   const motion = useFenceMotion(motionKey || fenceId, streaming, frame);
   const own = useMemo(() => (look ? lookTheme(look, dark) : null), [look, dark]);
   const active = own ?? theme;
@@ -244,6 +245,7 @@ export function LookFence({
         }
       } : undefined}
       data-bbui-motion={motion}
+      data-still={still ? "" : undefined}
       data-openui-fence={fenceId}
       data-bbui-box={fenceId}
       data-theme={look ? (look.preset ?? "custom") : undefined}

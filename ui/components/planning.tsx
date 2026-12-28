@@ -9,6 +9,7 @@ import {
   Plus, Rocket, Siren, StickyNote, TriangleAlert, Trophy, Undo2, Upload, Users, Wrench, type LucideIcon,
 } from "lucide-react";
 import { Button, EmptyState, TONES, cat, cx, fmt, useAsk, useCardId, useKept, useStreaming, type Tone } from "./kit";
+import { reducedMotion } from "../motion";
 import { qa } from "../answers";
 import { Chart, useWidth } from "./numbers";
 import { ticks as axisTicks } from "./numbers/math";
@@ -35,7 +36,6 @@ const str = (v: unknown): string | undefined => (typeof v === "string" && v.trim
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((s): s is string => typeof s === "string") : []);
 const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 const numbers = (v: unknown): number[] => (Array.isArray(v) ? v.filter((n): n is number => num(n) !== undefined) : []);
-const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const toneVar = (t: Tone | undefined) => ({ "--bbui-planning-tone": TONES[t ?? "neutral"] ?? TONES.neutral }) as CSSProperties;
 /** A yyyy-mm-dd as "Oct 5"; anything else as written. */
 const dateText = (text: string | undefined) => {
@@ -749,7 +749,7 @@ function DecisionView({ card, options, criteria, initial }: { card: string; opti
     const tops = new Map([...rowEls.current].map(([name, el]) => [name, el.offsetTop]));
     const prev = last.current;
     last.current = { names, tops };
-    if (!prev || streaming || reduced()) return;
+    if (!prev || streaming || reducedMotion()) return;
     for (const name of moved(prev.names, names)) {
       const dy = (prev.tops.get(name) ?? NaN) - (tops.get(name) ?? NaN);
       if (dy) rowEls.current.get(name)?.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 280, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
@@ -901,7 +901,7 @@ function ChoiceView({ card, options, question, other, side }: { card: string; op
     const list = track.current;
     const slide = list?.children[Math.max(0, Math.min(options.length - 1, i))] as HTMLElement | undefined;
     if (!list || !slide) return;
-    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const smooth = !reducedMotion();
     list.scrollTo({ left: slide.offsetLeft - list.offsetLeft, behavior: smooth ? "smooth" : "auto" });
   };
   // Scroll-snap does the moving (swipe, trackpad, arrow keys); this only follows which slide is in view.

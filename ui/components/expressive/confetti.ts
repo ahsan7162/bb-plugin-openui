@@ -1,5 +1,6 @@
 // A one-off confetti burst on a canvas laid over an element. Used by Celebrate, and by Quiz and Checklist
 // when they are asked to celebrate. DOM only (no React); never touches the DOM until called.
+import { reducedMotion } from "../../motion";
 import { fadeAt, makeParticles, stepParticle } from "./logic";
 
 const RAMP = [
@@ -27,10 +28,10 @@ function resolveColors(root: HTMLElement): string[] {
 /**
  * Bursts confetti over `container` for about `duration` ms (default 1600), then removes the canvas.
  * The canvas rises `overflow` px above the container (never wider or lower, so it adds no scrolling).
- * Does nothing when the user prefers reduced motion. Returns a function that stops it early.
+ * Does nothing when nothing should move. Returns a function that stops it early.
  */
 export function burst(container: HTMLElement, { count = 120, duration = 1600, overflow = 24 } = {}): () => void {
-  if (typeof window === "undefined" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return () => {};
+  if (typeof window === "undefined" || reducedMotion()) return () => {};
   // The padding box, which an absolute child at left 0 spans exactly.
   const width = container.clientWidth;
   const height = container.clientHeight + overflow;

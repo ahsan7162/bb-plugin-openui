@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { defineRpcContract, type BbPluginApi } from "@get-bb/plugin-sdk";
 import { createParser } from "@openuidev/lang-core";
 import { z } from "zod";
-import { DOCS, EXAMPLES, PROMPT, ROOT, SCHEMA } from "./generated/openui";
+import { DOCS, EXAMPLES, ROOT, SCHEMA } from "./generated/openui";
 import { cssProblems } from "./ui/css";
 import { hasPasswordInput } from "./ui/answers";
 import { ASK_FORM, ASK_TIMEOUT_MS, answerText, label, outcome } from "./ui/ask";
@@ -25,7 +25,8 @@ import { MAX_MEDIA_BYTES, MAX_TEXT_BYTES, NOT_FOUND, mediaUrls, readThreadFile }
 import { gallery } from "./server/gallery";
 import { createPins } from "./server/pins";
 import { createReads } from "./server/reads";
-import { createWeb, WEB_SETTING, webMethods } from "./server/web";
+import { SETTINGS, promptFor } from "./server/settings";
+import { createWeb, webMethods } from "./server/web";
 import { projectMethods, readChanges, readCommits, readContext, readEnvironments, readPatch, readPullRequest } from "./server/project";
 
 const MAX_SPEC_CHARS = 60_000;
@@ -202,6 +203,11 @@ function wholeProgram(from: string, program: string, sha256: string) {
 }
 
 export default (bb: BbPluginApi) => {
+  const settings = bb.settings.define(SETTINGS);
+  // agents.configure can't wait for a setting, so the last known one is kept here.
+  let frequency: string = SETTINGS.cardFrequency.default;
+  void settings.get().then((now) => (frequency = now.cardFrequency), () => {});
+  settings.onChange((now) => (frequency = now.cardFrequency));
   const defines = createDefines(bb.storage.kv);
   const pins = createPins(bb.storage.kv, (threadId) => bb.realtime.publish("pins", { threadId }));
   const cards = createCards(bb.storage);
@@ -406,7 +412,7 @@ export default (bb: BbPluginApi) => {
     },
   });
 
-  const web = createWeb(bb.settings.define(WEB_SETTING));
+  const web = createWeb(settings);
   bb.rpc.register(rpcContract, {
     read_file: ({ threadId, path, media, known }) => readThreadFile(bb, threadId, path, media ? MAX_MEDIA_BYTES : MAX_TEXT_BYTES, known),
     media_urls: ({ threadId, path }) => mediaUrls(bb, threadId, path),
@@ -467,6 +473,6 @@ export default (bb: BbPluginApi) => {
       (context.thread.parentThreadId === null &&
         (context.origin.pluginId === null || context.origin.pluginId === "side-chat"));
     if (!forPerson) return { tools: [], skills: [] };
-    return { tools: ["ask_openui", "check_openui", "openui_examples", "openui_components"], skills: [], instructions: PROMPT };
+    return { tools: ["ask_openui", "check_openui", "openui_examples", "openui_components"], skills: [], instructions: promptFor(frequency) };
   });
 };

@@ -1,16 +1,17 @@
 // Do agents still pick the right card? Asks a real model made-up questions with the plugin's prompt and its lookup and
 // check tools, and scores the replies: a card where one helps, none where it doesn't, the right component, no mistakes.
 // Not part of `npm test`: every case is a paid model call. Run it before and after a change to the prompt.
-// Usage: npx tsx scripts/eval.ts [--model sonnet] [--runs 1] [--only funnel,map] [--out result.json]
+// Usage: npx tsx scripts/eval.ts [--model sonnet] [--runs 1] [--frequency often|less|asked] [--only funnel,map] [--out result.json]
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { createParser } from "@openuidev/lang-core";
-import { PROMPT, ROOT, SCHEMA } from "../generated/openui";
+import { ROOT, SCHEMA } from "../generated/openui";
 import { checkProgram, componentDocs } from "../server";
 import { elementsOf } from "../server/check";
+import { promptFor } from "../server/settings";
 
 /** `want`: any of these is a good answer; null means words are better than a card. */
 type Case = { id: string; ask: string; want: string[] | null };
@@ -57,6 +58,8 @@ function serve() {
   });
 }
 
+const arg = (name: string, fallback: string) => (process.argv.includes(`--${name}`) ? process.argv[process.argv.indexOf(`--${name}`) + 1]! : fallback);
+const PROMPT = promptFor(arg("frequency", "often"));
 const SYSTEM = `You are an agent in a chat app. Answer the user's message in one reply. You have no files and no shell.\n\n${PROMPT}`;
 const root = resolve(import.meta.dirname, "..");
 
@@ -96,7 +99,6 @@ export function judge({ want }: Pick<Case, "want">, reply: string): string {
 }
 
 async function main() {
-  const arg = (name: string, fallback: string) => (process.argv.includes(`--${name}`) ? process.argv[process.argv.indexOf(`--${name}`) + 1]! : fallback);
   const [model, runs, only] = [arg("model", "sonnet"), Number(arg("runs", "1")), arg("only", "")];
   const cases = Array.from({ length: runs }, () => CASES.filter((c) => !only || only.split(",").includes(c.id))).flat();
   const cwd = mkdtempSync(join(tmpdir(), "openui-eval-"));

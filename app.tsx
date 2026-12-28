@@ -15,6 +15,7 @@ import {
   useRealtime,
   useRealtimeConnectionState,
   useRpc,
+  useSettings,
   useSdk,
   type ExperimentalCodeFenceRendererProps,
   type ExperimentalLiveFileTarget,
@@ -44,6 +45,7 @@ import { logged, onSent, outboxFor, ownOutbox, shown, type Answer, type Outbox }
 import { readCards } from "./ui/reading";
 import { CardsPage } from "./ui/CardsPage";
 import { commentText } from "./ui/parts";
+import { setStill } from "./ui/motion";
 import { setPins, usePins } from "./ui/pins";
 import { ProgramView } from "./ui/ProgramView";
 import { headerOf, readData, type FileData } from "./ui/rows";
@@ -123,6 +125,8 @@ function Overlay() {
   useEffect(() => {
     for (const { composer, outbox } of boxes) outbox.observe(composer);
   });
+  const animation = useSettings().values?.animation;
+  useEffect(() => setStill(animation === false), [animation]);
   const rpc = useRpc<typeof rpcContract>();
   useEffect(() => onSent((threadId, sent) => logAnswers(rpc, threadId, null, logged(sent))), [rpc]);
   useRealtime("read_cards", (request) => {

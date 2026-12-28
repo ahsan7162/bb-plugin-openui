@@ -208,6 +208,8 @@ chart = LineChart(sales.rows.month, [Series("Revenue", sales.rows.revenue)])
 
 Under the card a line names the file, which opens in bb, and with `from: "..."` the command or SQL that made it. A file that can't be read is said on the card. One over 10,000 rows is refused, never cut, so a total is never half a total. The agent's block check reads the file too and lists its columns when a name is wrong.
 
+**Settings.** *How often agents use cards* can be turned down to less often, or only when you ask. *Animate cards* off shows every card in its final state at once. *Web lookups* off stops Map and ImageSearch from fetching anything.
+
 Files open as cards too. Click a CSV and it is a table you can sort and search, 50 rows to a page; a JUnit XML report, an `lcov.info` or an `.openui` file opens as the card a reply shows for it. Any other file, and a CSV that can't be read as rows, opens in bb's own preview. To always have bb's preview, choose it in **Settings → Files**.
 
 ### Reports

@@ -8,6 +8,7 @@ import { Markdown, experimental_copyToClipboard } from "@get-bb/plugin-sdk/app";
 import { Check, ChevronLeft, ChevronRight, Copy, Pause, Play, RotateCcw } from "lucide-react";
 import { z } from "zod/v4";
 import { Button, EmptyState, ErrorState, LoadedView, Skeleton, clamp, cx, fmt, useStreaming } from "./kit";
+import { reducedMotion } from "../motion";
 import { useThreadFile, type Loaded } from "../data";
 import type { ExtraGroup } from "./types";
 import { Zoom } from "./viewer";
@@ -49,7 +50,6 @@ function propsOf(node: unknown): Record<string, unknown> {
   return props && typeof props === "object" ? (props as Record<string, unknown>) : {};
 }
 const typeOf = (node: unknown) => str((node as { typeName?: unknown } | null)?.typeName);
-const reducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
 /** A kit button that copies text and says so for a moment; icon-only when `visible` is not given. */
 function CopyButton({ text, label, visible, disabled }: { text: string; label: string; visible?: string; disabled?: boolean }) {

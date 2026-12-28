@@ -1,0 +1,43 @@
+// The plugin's settings, and what they change in the agent's instructions.
+import { PROMPT } from "../generated/openui";
+import { WEB_SETTING } from "./web";
+
+export const SETTINGS = {
+  cardFrequency: {
+    type: "select",
+    label: "How often agents use cards",
+    description: "Often: wherever a part of a reply is better seen than read. Less often: only where a chart, a flow, a choice or a form says clearly more than words. Only when asked: when you ask for one. A thread follows a change from its agent's next session.",
+    options: ["often", "less", "asked"] as string[],
+    experimental_optionLabels: { often: "Often", less: "Less often", asked: "Only when asked" },
+    default: "often",
+  },
+  animation: {
+    type: "boolean",
+    label: "Animate cards",
+    description: "Lets charts draw in, figures count up and effects play. Off: every card shows its final state at once. Your computer's own reduced-motion setting always turns it off.",
+    default: true,
+  },
+  ...WEB_SETTING,
+} as const;
+
+/** What the prompt says about when to add a block, and what it says instead. Each must match (settings.test.ts). */
+export const OFTEN = [
+  "Where part of a reply is better seen or used than read (numbers, comparisons, options, steps, a flow, a choice, a form), write that part as an OpenUI Lang program in a ```openui-lang fenced block, not as a markdown table, a numbered list of steps or an ASCII diagram; the rest stays prose.",
+  "This holds when the user asks a question too. Skip the block only when the whole reply is a few sentences with nothing to see, or the user asks for brevity. In doubt, add the block.",
+] as const;
+const INSTEAD: Record<string, readonly [string, string]> = {
+  less: [
+    "Only where a drawing or a control says clearly more than words (a trend over many points, a flow with branches, a choice, a form), write that part as an OpenUI Lang program in a ```openui-lang fenced block; the rest stays markdown, short tables and lists too.",
+    "Most replies need no block. In doubt, leave it out; when the user asks for one, add it.",
+  ],
+  asked: [
+    "When the user asks for a card, a chart, a diagram or a form, write it as an OpenUI Lang program in a ```openui-lang fenced block; the rest stays prose.",
+    "Otherwise reply in plain markdown, without a block.",
+  ],
+};
+
+/** The agent's instructions for a chosen frequency; an unknown one reads as "often". */
+export function promptFor(frequency: string): string {
+  const instead = INSTEAD[frequency];
+  return instead ? OFTEN.reduce((text, from, i) => text.replace(from, () => instead[i]!), PROMPT) : PROMPT;
+}

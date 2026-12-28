@@ -13,6 +13,7 @@ import type { rpcContract } from "../../server";
 import { ScopeContext } from "../data";
 import { fontFace, fontsIn } from "../fonts";
 import { Button, EmptyState, ErrorState, Skeleton, cat, cx, useAsk, useStreaming } from "./kit";
+import { reducedMotion } from "../motion";
 import type { ExtraGroup } from "./types";
 import { Zoom } from "./viewer";
 
@@ -751,7 +752,7 @@ function ShaderView({ code, title }: { code: string; title: string }) {
     let raf = 0;
     let last = 0;
     let visible = true;
-    let on = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let on = !reducedMotion();
     setPlaying(on);
 
     const draw = () => {
