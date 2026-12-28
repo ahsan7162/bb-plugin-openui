@@ -7,6 +7,8 @@ import { ArrowUpRight, Building2, ChevronRight, Link2, MapPin, Package, User } f
 import { z } from "zod/v4";
 import { Button, ErrorState, LoadedView, Skeleton, clamp, cx, fmt, useStreaming } from "./kit";
 import { useThreadFile, type Loaded } from "../data";
+import { saysAs } from "../astext";
+import { SVG_PATH, VIEW_BOX } from "../css";
 import { MAX_PIXELS, diffPixels, diffWords, type PixelDiff } from "./structure/pixels";
 import { Zoom } from "./viewer";
 import type { ExtraGroup } from "./types";
@@ -728,13 +730,65 @@ p2 = Hotspot(65, 20, "Saddle", "Sprung leather saddle: set the height so your kn
 p3 = Hotspot(54, 69, "Chain guard", "A full case that keeps trousers out of the chain and the chain out of the rain.")
 p4 = Hotspot(79, 84, "Kickstand", "Holds the bike upright when parked; flip it up before riding.")`;
 
+// ---------------------------------------------------------------- Parts
+
+const MAX_PARTS = 24;
+
+const Parts = defineComponent({
+  name: "Parts",
+  description: "A line drawing to explore part by part: pressing a part, or its name under the drawing, lights it up and shows its text. path is SVG path data in box; line: true draws it as a stroke. A part without text is background.",
+  props: z.object({
+    parts: z.array(z.object({ name: z.string(), path: z.string(), text: z.string().optional(), line: z.boolean().optional() })),
+    box: z.string().optional(),
+    label: z.string().optional(),
+  }),
+  component: ({ props }) => {
+    const streaming = useStreaming();
+    const [picked, setPicked] = useState<number | null>(null);
+    const [over, setOver] = useState<number | null>(null);
+    const parts = (Array.isArray(props.parts) ? props.parts : []).filter((p) => typeof p?.name === "string" && typeof p.path === "string" && SVG_PATH.test(p.path)).slice(0, MAX_PARTS);
+    const box = VIEW_BOX.test(str(props.box).trim()) ? str(props.box).trim() : "0 0 100 100";
+    const isPart = (i: number) => str(parts[i]?.text) !== "";
+    const current = picked !== null && isPart(picked) ? parts[picked]! : null;
+    const lit = over ?? (current ? picked : null);
+    if (parts.length === 0) return streaming ? <Skeleton height={160} /> : <ErrorState title="Nothing could be drawn" detail='Each part needs a name and path data such as "M10 10 L90 10 L50 80 Z".' />;
+    const pick = (i: number) => setPicked(i === picked ? null : i);
+    return (
+      <figure ref={saysAs(() => [str(props.label) && `### ${str(props.label)}`, ...parts.filter((_, i) => isPart(i)).map((p) => `- **${p.name}**: ${str(p.text)}`)].filter(Boolean).join("\n"))} className="bbui bbui-structure-parts">
+        {str(props.label) ? <figcaption className="bbui-head">{props.label}</figcaption> : null}
+        <svg viewBox={box} role="img" aria-label={`${str(props.label) || "Drawing"}: ${parts.filter((_, i) => isPart(i)).map((p) => p.name).join(", ")}`}>
+          {parts.map((p, i) => (
+            <g key={i} data-part={isPart(i) ? "" : undefined} data-line={p.line ? "" : undefined} data-lit={lit === i ? "" : undefined} data-dim={lit !== null && lit !== i ? "" : undefined}
+              onPointerEnter={isPart(i) ? () => setOver(i) : undefined} onPointerLeave={() => setOver(null)} onClick={isPart(i) && !streaming ? () => pick(i) : undefined}>
+              <path d={p.path} />
+              {p.line && isPart(i) ? <path className="bbui-structure-parts-hit" d={p.path} /> : null}
+            </g>
+          ))}
+        </svg>
+        <div className="bbui-structure-parts-names" role="group" aria-label="Parts">
+          {parts.map((p, i) => isPart(i) ? <Button key={i} aria-pressed={i === picked} disabled={streaming} onClick={() => pick(i)} onPointerEnter={() => setOver(i)} onPointerLeave={() => setOver(null)}>{p.name}</Button> : null)}
+        </div>
+        <div className="bbui-structure-detail" aria-live="polite">
+          {current ? (
+            <>
+              <span className="bbui-head">{current.name}</span>
+              <Markdown content={str(current.text)} className="bbui-structure-md" />
+            </>
+          ) : <span className="bbui-label">Press a part to read about it.</span>}
+        </div>
+      </figure>
+    );
+  },
+});
+
 export const structureGroup: ExtraGroup = {
   name: "Structure and media",
   notes: [
     "Images (Compare, Hotspots, Entity) take an https URL or a path to a file in this thread, such as a screenshot you saved.",
     "Child items are calls: Compare([CompareImage(src, label)]), Hotspots(image, [Hotspot(x, y, title, text)]).",
+    "Parts is for a simple drawing you can write as paths (a machine, a plant, a floor plan): few points, one coordinate system, background shapes first. For a photo use Hotspots, for boxes and arrows Diagram.",
   ],
-  components: [Tree, Json, Diff, Compare, CompareImage, Hotspots, Hotspot, Sources, Entity],
+  components: [Tree, Json, Diff, Compare, CompareImage, Hotspots, Hotspot, Parts, Sources, Entity],
   examples: {
     Tree: `root = Stack([title, files])
 title = TextContent("Files the change touches")
@@ -747,6 +801,14 @@ fix = Diff("--- a/src/api/users.ts\\n+++ b/src/api/users.ts\\n@@ -40,3 +40,3 @@\
     Compare: compareExample,
     CompareImage: compareExample,
     Hotspots: hotspotsExample,
+    Parts: `root = Stack([bike])
+bike = Parts([frame, front, back, bars, seat, crank], "0 0 200 125", "A bicycle")
+frame = {name: "Frame", line: true, path: "M50 85 L80 45 L130 45 L95 85 L50 85 M95 85 L78 40 M130 45 L150 85", text: "Two triangles. A triangle can't be pushed out of shape, so thin tubes carry a rider."}
+front = {name: "Front wheel", line: true, path: "M150 57 A28 28 0 1 1 149.9 57 Z", text: "It steers. Lean left and it turns left by itself, which helps keep the bike up."}
+back = {name: "Back wheel", line: true, path: "M50 57 A28 28 0 1 1 49.9 57 Z", text: "The chain turns this one, so it does the pushing."}
+bars = {name: "Handlebars", line: true, path: "M130 45 L126 30 L142 27", text: "A lever: wider bars make steering lighter and slower."}
+seat = {name: "Seat", path: "M68 36 L92 36 L88 41 L74 41 Z", text: "High enough that the leg is almost straight at the bottom of a turn."}
+crank = {name: "Chain and pedals", line: true, path: "M95 78 A7 7 0 1 1 94.9 78 Z M95 85 L105 98 M100 98 L110 98 M95 78 L50 82 M95 92 L50 88", text: "A large ring in front and a small one behind: **one turn of the pedals** is about three of the wheel."}`,
     Hotspot: hotspotsExample,
     Sources: `root = Stack([text, cites])
 text = TextContent("Rules for lights after dark differ by country [1]; the UK rules are set out in full in the Highway Code [2].")

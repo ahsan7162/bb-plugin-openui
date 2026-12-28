@@ -7,7 +7,7 @@ import { action, defineComponent, isReactiveAssign, reactive, useStateField, use
 import { useRpc } from "@get-bb/plugin-sdk/app";
 import { z } from "zod/v4";
 import type { rpcContract } from "../../server";
-import { scopedCss } from "../css";
+import { SVG_PATH, VIEW_BOX, scopedCss } from "../css";
 import { hasPasswordInput } from "../answers";
 import { DEFINE_NAME, MAX_DEFINE_CHARS, MAX_USE_DEPTH, programFor } from "../define";
 import { useProgramState } from "../keep";
@@ -18,8 +18,6 @@ import type { ExtraGroup } from "./types";
 
 const NAME = /^[A-Za-z][\w-]{0,39}$/; // one class name; several are separated by spaces
 const VALUE = /^(?!.*url\()[#%(),./*+\w\s-]{0,120}$/i; // a CSS variable's value: nothing that loads
-const PATH = /^[MLHVCSQTAZmlhvcsqtaz0-9eE.,+\s-]{1,4000}$/;
-const VIEW_BOX = /^-?[\d.]+(?:[\s,]+-?[\d.]+){3}$/;
 const MAX_CHILDREN = 300;
 
 const text = (value: unknown) => (value === null || value === undefined ? "" : String(value));
@@ -116,7 +114,7 @@ const Shape = defineComponent({
   props: z.object({ class: className, d: z.string(), box: z.string().optional() }),
   description: 'An SVG path for what CSS can\'t draw: Shape("spark", "M0 30 L20 18 L60 6", "0 0 60 36"), box being the viewBox. It stretches to its CSS size; style it with fill and stroke.',
   component: ({ props }) => {
-    const d = typeof props.d === "string" && PATH.test(props.d) ? props.d : null;
+    const d = typeof props.d === "string" && SVG_PATH.test(props.d) ? props.d : null;
     if (d === null) return null;
     const box = typeof props.box === "string" && VIEW_BOX.test(props.box.trim()) ? props.box.trim() : "0 0 100 100";
     return (

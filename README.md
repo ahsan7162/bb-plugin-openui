@@ -172,6 +172,7 @@ Every finished block also has these buttons on hover: **Pin**, **Comment on a pa
 | Diff | One file's unified diff (a patch with ---/+++ and @@ hunks); language names the file type when the patch has no file headers. |
 | Compare | Before and after, or reference against candidates: images side by side, as a wipe, a blink or the pixels that changed; the first image is the reference. |
 | Hotspots | Numbered pins on an image (https URL or thread file path); selecting a pin shows its text. |
+| Parts | A line drawing you explore part by part: press the wheel of a bike and it lights up, with its text under the drawing. |
 | Sources | Numbered list of cited web pages, matching [1], [2] in the text; opens them in BB's browser. |
 | Entity | A product, place, person or organisation at a glance: facts is an object of label to value; image is an https URL or thread file path. |
 

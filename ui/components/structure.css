@@ -258,3 +258,17 @@ button.bbui-structure-row:active { transform: translateY(1px); }
 @media (prefers-reduced-motion: reduce) {
   .bbui-structure-chev, button.bbui-structure-row, .bbui-structure-pin, .bbui-structure-link { transition: none; }
 }
+
+/* Parts: every part is ink on the card until one is picked; then that one is the accent and the rest step back. */
+.bbui-structure-parts { display: grid; gap: var(--bbui-s3); margin: 0; }
+.bbui-structure-parts > svg { display: block; width: 100%; max-height: 360px; overflow: visible; }
+.bbui-structure-parts path { fill: color-mix(in oklab, var(--bbui-ink) 8%, transparent); stroke: var(--bbui-muted); stroke-width: 1.5px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; transition: opacity var(--bbui-short) var(--bbui-ease-out), stroke var(--bbui-short) var(--bbui-ease-out); }
+.bbui-structure-parts [data-line] path { fill: none; stroke-width: 2.5px; }
+.bbui-structure-parts [data-part] { cursor: pointer; }
+.bbui-structure-parts [data-part] path { stroke: var(--bbui-ink); }
+.bbui-structure-parts [data-lit] path { fill: var(--bbui-accent-soft); stroke: var(--bbui-accent); }
+.bbui-structure-parts [data-line][data-lit] path { fill: none; }
+.bbui-structure-parts [data-dim] { opacity: .35; }
+.bbui-structure-parts path.bbui-structure-parts-hit { stroke: transparent !important; stroke-width: 18px !important; }
+.bbui-structure-parts-names { display: flex; flex-wrap: wrap; gap: var(--bbui-s2); }
+.bbui-structure-parts-names > [aria-pressed="true"] { border-color: var(--bbui-accent); background: var(--bbui-accent-soft); }

@@ -7,6 +7,10 @@
 // blocks (a Use), with contain: paint so nothing paints over bb. Under reduced motion it animates nothing.
 // Pure apart from scopedCss, which needs the browser's CSSStyleSheet; the server imports only cssProblems.
 
+/** What an SVG path's d and an svg's viewBox may hold: commands and numbers, nothing else. */
+export const SVG_PATH = /^[MLHVCSQTAZmlhvcsqtaz0-9eE.,+\s-]{1,4000}$/;
+export const VIEW_BOX = /^-?[\d.]+(?:[\s,]+-?[\d.]+){3}$/;
+
 export const MAX_CSS = 8_000; // a page holds many blocks; dashboards allows 20k for one panel
 const AT_RULES = ["media", "container", "supports", "keyframes"];
 const SCOPE_ID = /^[A-Za-z0-9_-]{1,32}$/;
