@@ -407,3 +407,8 @@
 @media (prefers-reduced-motion: reduce) {
   .bbui-devtools-band, .bbui-devtools-note, .bbui-devtools-chip, .bbui-devtools-marker, .bbui-devtools-notehead { transition: none; }
 }
+
+/* ---- Command ---- */
+.bbui-devtools-command { margin: 0; padding: var(--bbui-s3); border-radius: var(--bbui-r-control); background: var(--bbui-well); color: var(--bbui-ink); font-size: 13px; white-space: pre-wrap; }
+.bbui-devtools-command:focus-visible { outline: 2px solid var(--bbui-ring); outline-offset: 2px; }
+.bbui-devtools-actions { display: flex; flex-wrap: wrap; gap: var(--bbui-s2); }

@@ -5,6 +5,7 @@ import {
   buildCurl,
   codeLines,
   collectMatches,
+  commandProblem,
   contrast,
   describeCron,
   detectPlatform,
@@ -338,4 +339,15 @@ test("formatRatio never rounds up onto a pass mark", () => {
   assert.equal(formatRatio(6.996), "6.99:1");
   assert.equal(formatRatio(4.478), "4.48:1");
   assert.equal(formatRatio(5.555), "5.56:1");
+});
+
+// ---------------------------------------------------------------- Command
+
+test("a command is typed only when it is one short line the user can read whole", () => {
+  for (const fine of ["git push -u origin retry", `gh pr comment 12 --body "Fixed; thanks — Zoë"`, "rm -rf ./dist && npm run build"]) assert.equal(commandProblem(fine), null, fine);
+  assert.match(commandProblem("")!, /no command/);
+  assert.match(commandProblem("ls\nrm -rf x")!, /more than one line/);
+  // Escape codes, a tab, a right-to-left override, a zero-width space and a no-break space.
+  for (const hidden of ["ls \u001b[2K", "ls\t-a", "echo \u202egnp.exe", "ls\u200b", "ls\u00a0-a"]) assert.match(commandProblem(hidden)!, /can't see/, JSON.stringify(hidden));
+  assert.match(commandProblem(`echo ${"é".repeat(500)}`)!, /too long/);
 });

@@ -658,3 +658,17 @@ export function formatRatio(ratio: number): string {
 
 /** A colour as CSS, for the preview tile. */
 export const cssColor = ({ r, g, b }: Rgba): string => `rgb(${Math.round(r)} ${Math.round(g)} ${Math.round(b)})`;
+
+// ---------------------------------------------------------------- Command
+
+/** What a terminal takes before its shell has started; the rest is dropped, and half a command is another command. */
+export const MAX_COMMAND_BYTES = 1000;
+
+/** Why a command must not be typed for the user: it would run by itself, or not be what they read. Null when it may. */
+export function commandProblem(command: string): string | null {
+  if (command === "") return "There is no command.";
+  if (/[\r\n\u2028\u2029]/.test(command)) return "It has more than one line, so the first would run by itself. Put it in a script file.";
+  if (/[\p{Cc}\p{Cf}]/u.test(command) || /\p{Zs}/u.test(command.replaceAll(" ", ""))) return "It holds characters you can't see, so it may not be what it looks like.";
+  if (new TextEncoder().encode(command).length > MAX_COMMAND_BYTES) return "It is too long to type in one go. Put it in a script file.";
+  return null;
+}

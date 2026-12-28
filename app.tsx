@@ -254,6 +254,15 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
           const opened = target !== null && navigate.experimental_openFilePreview({ target, location: line > 0 ? { kind: "line", line, column: null } : null });
           if (!opened) toast.error(path ? `Could not open ${path}` : "This button names no file");
         });
+      } else if (event.type === "NewThread") {
+        const prompt = String(event.params?.prompt ?? "").trim();
+        if (!prompt) return void toast.error("This button has no prompt for a new thread");
+        const open = (projectId?: string) => {
+          navigate.toCompose({ ...(projectId ? { projectId } : {}), initialPrompt: prompt, focusPrompt: true });
+          // bb fills an empty box only, and doesn't say when it held something.
+          toast("Check the prompt, then send it to start the thread", { description: "If you already had a draft there, bb kept that instead." });
+        };
+        void sdk.threads.get({ threadId }).then((thread) => open(thread.projectId ?? undefined), () => open());
       }
     },
     [answer, navigate, outbox, block, forms, sdk, threadId],

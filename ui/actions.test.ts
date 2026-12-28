@@ -9,6 +9,7 @@ test("a button's own steps parse, alone and with OpenUI's", () => {
   assert.equal(button('@Copy("npm test")'), "");
   assert.equal(button('@OpenFile("src/app.ts", 12)'), "");
   assert.equal(button('Action([@Copy("npm test"), @ToAssistant("Copied it")])'), "");
+  assert.equal(button('@NewThread("Look into the flaky test")'), "");
   assert.match(button("@Copy()"), /missing-required/);
   assert.match(button('@Delete("src/app.ts")'), /unknown/i);
 });

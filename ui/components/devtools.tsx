@@ -1,13 +1,15 @@
 // Developer tools: a live regex tester, a cron explainer, an HTTP request and response, keyboard
-// shortcuts, code explained line by line and a WCAG contrast checker. Pure logic (matching,
+// shortcuts, code explained line by line, a WCAG contrast checker and a command to run. Pure logic (matching,
 // cron parsing, curl, key names, line ranges, colour maths) is in ./devtools/logic.ts and
 // tested in devtools.test.ts. Styles: devtools.css.
-import { Fragment, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Markdown, experimental_copyToClipboard } from "@get-bb/plugin-sdk/app";
+import { Fragment, useContext, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Markdown, experimental_copyToClipboard, useBbNavigate, useSdk } from "@get-bb/plugin-sdk/app";
 import { defineComponent } from "@openuidev/react-lang";
-import { ArrowRight, Check, CircleAlert, CircleCheck, CircleX, Copy, Eye, EyeOff } from "lucide-react";
+import { ArrowRight, Check, CircleAlert, CircleCheck, CircleX, Copy, Eye, EyeOff, SquareTerminal } from "lucide-react";
 import { z } from "zod/v4";
-import { Button, EmptyState, ErrorState, Skeleton, cx, fmt, useStreaming } from "./kit";
+import { FenceContext } from "../data";
+import { useMounted, useThreadEnv } from "./files/ref";
+import { Button, EmptyState, ErrorState, Skeleton, cx, fmt, useAsk, useCardId, useKept, useStreaming } from "./kit";
 import type { ExtraGroup } from "./types";
 import { codeFence } from "./inputs/logic";
 import {
@@ -21,6 +23,7 @@ import {
   cleanFlags,
   codeLines,
   collectMatches,
+  commandProblem,
   contrast,
   cssColor,
   describeCron,
@@ -999,6 +1002,95 @@ const Contrast = defineComponent({
 
 // ---------------------------------------------------------------- Group
 
+// ---------------------------------------------------------------- Command
+
+/**
+ * Opens a terminal of the thread with the command typed in it and not run: the user's own Enter is the go-ahead, on the
+ * very text that runs. So there is nothing to confirm here, and nothing an agent can start by itself.
+ */
+function OpenInTerminal({ command, card }: { command: string; card: string }) {
+  const sdk = useSdk();
+  const navigate = useBbNavigate();
+  const streaming = useStreaming();
+  const threadId = useContext(FenceContext)?.threadId ?? null;
+  const folder = useThreadEnv(threadId)?.path;
+  const { ask, answer, sent } = useAsk(card);
+  // Which terminal holds it, so a second click shows that one instead of opening another.
+  const [opened, setOpened] = useKept<{ id: string; command: string } | null>(card, "terminal", null);
+  const [state, setState] = useState<"idle" | "busy" | "typed" | "shown">("idle");
+  const [problem, setProblem] = useState("");
+  const current = opened?.command === command ? opened.id : null;
+  const open = async () => {
+    if (!threadId) return setProblem("This card is not in a thread, so there is no terminal for it.");
+    setState("busy");
+    setProblem("");
+    const fail = (why: string) => {
+      setState("idle");
+      setProblem(why);
+    };
+    if (current && (await navigate.experimental_openTerminal({ terminalId: current }).catch(() => false))) return setState("shown");
+    let id: string;
+    try {
+      ({ id } = await sdk.terminals.create({ scope: { kind: "thread", threadId }, cols: 120, rows: 30, title: command.slice(0, 60) }));
+    } catch {
+      return fail("bb could not open a terminal for this thread. Copy the command instead.");
+    }
+    if (!(await navigate.experimental_openTerminal({ terminalId: id }).catch(() => false))) {
+      void sdk.terminals.close({ terminalId: id, mode: "force" }).catch(() => {});
+      return fail("There is no terminal panel here. Open this card in its thread, or copy the command.");
+    }
+    try {
+      await sdk.terminals.input({ terminalId: id, dataBase64: btoa(String.fromCharCode(...new TextEncoder().encode(command))) });
+    } catch {
+      return fail("The terminal is open, but the command could not be typed in it. Copy it instead.");
+    }
+    setOpened({ id, command });
+    setState("typed");
+  };
+  const told = `I used the terminal ${current} for: ${command}\nRead what it printed with \`bb terminal output ${current} --plain\`.`;
+  return (
+    <>
+      <p className="bbui-label bbui-devtools-note-line" role="status">
+        {state === "typed" ? "It is typed in the terminal, not run. Press Enter there to run it." : state === "shown" ? "The terminal it was typed in is on screen." : folder ? <>Opens in <span className="bbui-devtools-code">{folder}</span></> : "Opens in this thread's folder"}
+      </p>
+      {problem ? <p className="bbui-devtools-error bbui-devtools-bad" role="alert"><CircleAlert {...ICON} />{problem}</p> : null}
+      <div className="bbui-devtools-actions">
+        <Button variant="primary" disabled={streaming || state === "busy"} onClick={() => void open()}>
+          <SquareTerminal {...ICON} />
+          {state === "busy" ? "Opening" : current ? "Show the terminal" : "Type it in a terminal"}
+        </Button>
+        <CopyButton text={command} label="Copy" disabled={streaming} />
+        {current ? (
+          <Button disabled={streaming || (answer === told && !sent)} onClick={() => ask(told)}>
+            Ask the agent to read the result
+          </Button>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+const Command = defineComponent({
+  name: "Command",
+  description: "A one-line shell command for the user to run: a button types it in a terminal of this thread, and they press Enter. note says what it does and changes.",
+  props: z.object({ command: z.string(), note: z.string().optional() }),
+  component: ({ props, statementId }) => {
+    const card = useCardId("Command", { statementId, props });
+    const mounted = useMounted();
+    const streaming = useStreaming();
+    const command = str(props.command).trim();
+    const note = str(props.note).trim();
+    const problem = streaming ? null : commandProblem(command);
+    return (
+      <section className="bbui bbui-devtools" aria-label="Command">
+        {note ? <p className="bbui-devtools-note-line">{note}</p> : null}
+        <pre className="bbui-devtools-command bbui-devtools-code" tabIndex={0} aria-label="The command">{command}</pre>
+        {problem ? <ErrorState title="This command can't be typed for you" detail={problem} /> : mounted ? <OpenInTerminal command={command} card={card} /> : null}
+      </section>
+    );
+  },
+});
+
 export const devtoolsGroup: ExtraGroup = {
   name: "Developer tools",
   notes: [
@@ -1006,8 +1098,9 @@ export const devtoolsGroup: ExtraGroup = {
     "Request masks Authorization, Cookie and API key headers on screen, but Copy as curl uses the real values: use placeholders, never real secrets.",
     "Cron takes standard 5-field cron (no seconds) or a macro such as @daily; runs show in the user's time zone unless utc is true.",
     'Shortcuts keys: "Mod+Shift+P" (Mod is Cmd on Mac, Ctrl elsewhere), sequences "G then I". AnnotatedCode note lines: 4 or "4-6".',
+    "Command: for what the user should run themselves (git push, gh pr create, gh pr comment, a login). Never for a command you were refused, nor for one you can run. Put a long text such as a PR body in a file and name the file, so the line stays readable.",
   ],
-  components: [Regex, CronView, RequestView, Shortcuts, AnnotatedCode, Contrast],
+  components: [Regex, CronView, RequestView, Shortcuts, AnnotatedCode, Contrast, Command],
   examples: {
     Regex: `root = Stack([intro, dates])
 intro = TextContent("This pattern finds ISO dates and names the parts. Edit the pattern or a sample to try other cases.")
@@ -1027,5 +1120,8 @@ code = AnnotatedCode("export async function retry<T>(run: () => Promise<T>, trie
     Contrast: `root = Stack([intro, check])
 intro = TextContent("Contrast of the sign-up form colours against WCAG 2.")
 check = Contrast([{fg: "#777777", bg: "#ffffff", label: "Hint text"}, {fg: "#ffffff", bg: "#2563eb", label: "Primary button"}, {fg: "rgba(17, 24, 39, 0.6)", bg: "#f3f4f6", label: "Placeholder on field"}, {fg: "hsl(0 72% 51%)", bg: "#fff1f2", label: "Error message"}], "Create account")`,
+    Command: `root = Stack([intro, push])
+intro = TextContent("The branch is ready. Pushing it is yours to do.")
+push = Command("git push -u origin retry-backoff", "Sends the branch and its 3 commits to GitHub. Nothing is merged.")`,
   },
 };
