@@ -162,7 +162,7 @@ html[data-bbui-viewer] > body > [role="dialog"][aria-modal="true"] { z-index: 10
   transition: opacity 0.15s;
 }
 .openui-diagram [class~="justify-between"] > [class~="uppercase"] { display: none; }
-.openui-diagram-box { position: relative; }
+.openui-diagram-stage { position: relative; }
 /* shortcut: 96px clears bb 0.52's three buttons; re-measure if it adds one. */
 .openui-diagram-tools { position: absolute; right: 96px; bottom: 0; z-index: 1; display: flex; padding: 2px; border-radius: var(--radius); background: var(--card); transition: opacity 0.15s; }
 :is(.openui-diagram-tools, .openui-diagram-player) > button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--bbui-r-control, 6px); background: none; color: var(--muted-foreground); cursor: pointer; }

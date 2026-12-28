@@ -120,19 +120,21 @@ function Explorable({ source }: { source: string }) {
 
   return (
     <div ref={box} className="openui-diagram-box min-w-0" onClick={pick} onKeyDown={onKeyDown}>
-      <Markdown content={mermaidFence(source)} className="openui-diagram min-w-0 text-sm" />
-      {svg ? (
-        <div className="openui-diagram-tools" data-bbui-toolbar="">
-          {steps > 1 ? (
-            <button ref={player} type="button" aria-label="Play step by step" title="Play step by step" onClick={play}>
-              <Play {...icon} />
+      <div className="openui-diagram-stage">
+        <Markdown content={mermaidFence(source)} className="openui-diagram min-w-0 text-sm" />
+        {svg ? (
+          <div className="openui-diagram-tools" data-bbui-toolbar="">
+            {steps > 1 ? (
+              <button ref={player} type="button" aria-label="Play step by step" title="Play step by step" onClick={play}>
+                <Play {...icon} />
+              </button>
+            ) : null}
+            <button type="button" aria-label="Save as SVG" title="Save as SVG" onClick={save}>
+              <Download {...icon} />
             </button>
-          ) : null}
-          <button type="button" aria-label="Save as SVG" title="Save as SVG" onClick={save}>
-            <Download {...icon} />
-          </button>
-        </div>
-      ) : null}
+          </div>
+        ) : null}
+      </div>
       {svg && step !== null ? (
         <div className="openui-diagram-player" role="group" aria-label="Diagram steps" data-bbui-toolbar="">
           <button type="button" aria-label="Previous step" disabled={step === 0} onClick={() => go(step - 1)}><ChevronLeft {...icon} /></button>
