@@ -3,9 +3,12 @@
 // theme, source toggle and full-screen view), with no Mermaid in this bundle.
 // The picture BB draws is then made explorable: click a box and only its connections stay bright.
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
-import { Markdown } from "@get-bb/plugin-sdk/app";
+import { experimental_saveFile, Markdown } from "@get-bb/plugin-sdk/app";
 import { useIsStreaming, type ComponentRenderer } from "@openuidev/react-lang";
+import { Download } from "lucide-react";
+import { toast } from "sonner";
 import { around, handles, light, readGraph, sentence } from "./diagram/graph";
+import { diagramFile } from "./diagram/svg";
 import { mermaidFence } from "./mermaidFence";
 
 export const DiagramView: ComponentRenderer<{ mermaid: string }> = ({ props }) => {
@@ -72,9 +75,23 @@ function Explorable({ source }: { source: string }) {
     }
   };
 
+  const save = () => {
+    const file = diagramFile(svg!, getComputedStyle(svg!).getPropertyValue("--card") || "#fff");
+    void experimental_saveFile({ fileName: "diagram.svg", blob: new Blob([file], { type: "image/svg+xml" }) }).then(
+      (outcome) => void (outcome !== "started" && toast.error("The diagram could not be saved")),
+    );
+  };
+
   return (
     <div ref={box} className="openui-diagram-box min-w-0" onClick={pick} onKeyDown={onKeyDown}>
       <Markdown content={mermaidFence(source)} className="openui-diagram min-w-0 text-sm" />
+      {svg ? (
+        <div className="openui-diagram-tools" data-bbui-toolbar="">
+          <button type="button" aria-label="Save as SVG" title="Save as SVG" onClick={save}>
+            <Download size={15} strokeWidth={1.75} aria-hidden={true} />
+          </button>
+        </div>
+      ) : null}
       <span className="bbui-sr" role="status" data-bbui-toolbar="">{said}</span>
     </div>
   );

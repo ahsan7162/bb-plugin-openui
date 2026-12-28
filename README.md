@@ -97,7 +97,7 @@ Every finished block also has these buttons on hover: **Pin**, **Open wide** sho
 | Heatmap | A matrix of numbers as shaded cells, e.g. errors by hour and day. |
 | Funnel | Stages of a flow as shrinking bars with the conversion from the step before. |
 | KeyValue | Facts as a list of name and value, e.g. branch, author, checks. |
-| Diagram | Flowcharts, sequences and state machines from Mermaid source, drawn by bb's renderer. Click a box and only what it connects to stays bright. |
+| Diagram | Flowcharts, sequences and state machines from Mermaid source, drawn by bb's renderer. Click a box and only what it connects to stays bright; save it as an SVG that keeps its colours in other apps. |
 | TextContent, MarkDownRenderer | Text in Markdown. A formula between `$$` signs is drawn as math; a single `$` stays money. |
 | Grid | Tiles side by side for comparable items; widths [2, 1] makes unequal columns, e.g. a chart beside its notes. |
 | Sankey | Flows between stages, e.g. budget to teams to projects, or traffic sources to pages. |

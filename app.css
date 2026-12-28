@@ -150,10 +150,10 @@ html[data-bbui-viewer] > body > [role="dialog"][aria-modal="true"] { z-index: 10
   border: 0;
   background: transparent;
 }
-/* Header: drop the label, float the source/expand/copy buttons in the corner. */
+/* Header: drop the label, float the source/expand/copy buttons in the bottom corner (the block's own tools are at the top), this plugin's beside them. */
 .openui-diagram [class~="bg-surface-recessed"] > [class~="justify-between"] {
   position: absolute;
-  top: 0;
+  bottom: 0;
   right: 0;
   z-index: 1;
   padding: 2px;
@@ -162,8 +162,14 @@ html[data-bbui-viewer] > body > [role="dialog"][aria-modal="true"] { z-index: 10
   transition: opacity 0.15s;
 }
 .openui-diagram [class~="justify-between"] > [class~="uppercase"] { display: none; }
+.openui-diagram-box { position: relative; }
+/* shortcut: 96px clears bb 0.52's three buttons; re-measure if it adds one. */
+.openui-diagram-tools { position: absolute; right: 96px; bottom: 0; z-index: 1; display: flex; padding: 2px; border-radius: var(--radius); background: var(--card); transition: opacity 0.15s; }
+.openui-diagram-tools > button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--bbui-r-control, 6px); background: none; color: var(--muted-foreground); cursor: pointer; }
+.openui-diagram-tools > button:focus-visible { outline: 2px solid var(--bbui-ring, var(--ring)); outline-offset: -2px; }
 @media (hover: hover) {
-  .openui-diagram [class~="bg-surface-recessed"]:not(:hover):not(:focus-within) > [class~="justify-between"] { opacity: 0; }
+  .openui-diagram-tools > button:hover { color: var(--card-foreground); }
+  .openui-diagram-box:not(:hover):not(:focus-within) :is([class~="justify-between"], .openui-diagram-tools) { opacity: 0; }
 }
 .openui-diagram [class~="bg-surface-recessed"] > [class~="overflow-x-auto"] { padding: 4px 0 0; }
 /* Tall diagrams stay readable inline; the expand button shows them full size. */
