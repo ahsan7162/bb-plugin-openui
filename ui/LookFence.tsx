@@ -13,19 +13,19 @@ import { appPage } from "./components/web";
 import { CommentLayer } from "./Comment";
 import { SCOPE_ROOT, ScopeContext, useScopeId } from "./data";
 import { loadFont } from "./fonts";
+import { isCssColor, useHouse } from "./house";
 import { resolveLook, type LookInput, type ResolvedLook } from "./look";
 import { createSight, SightContext } from "./live";
 import { MotionContext, useFenceMotion, useReducedMotion } from "./motion";
 import { fileNameOf, unmarked } from "./title";
 import { lookTheme } from "./theme";
 
-const isCssColor = (css: string) => typeof CSS !== "undefined" && CSS.supports("color", css);
-
 export function useLook(dark: boolean) {
   const [input, setInput] = useState<LookInput | null>(null);
   // Equal looks keep the same state, so a re-render of the Look never re-renders the whole block.
   const setLook = useCallback((next: LookInput | null) => setInput((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next)), []);
-  const look = useMemo(() => (input ? resolveLook(input, dark, isCssColor) : null), [input, dark]);
+  const house = useHouse(dark);
+  const look = useMemo(() => (input ? resolveLook(input, dark, isCssColor) : house), [input, dark, house]);
   const fonts = look?.fonts.join(",") ?? "";
   useEffect(() => {
     for (const font of fonts.split(",")) void loadFont(font).catch(() => {});

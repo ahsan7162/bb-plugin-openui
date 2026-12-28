@@ -45,6 +45,7 @@ import { logged, onSent, outboxFor, ownOutbox, shown, type Answer, type Outbox }
 import { readCards } from "./ui/reading";
 import { CardsPage } from "./ui/CardsPage";
 import { commentText } from "./ui/parts";
+import { setHouse } from "./ui/house";
 import { setStill } from "./ui/motion";
 import { setPins, usePins } from "./ui/pins";
 import { ProgramView } from "./ui/ProgramView";
@@ -125,8 +126,9 @@ function Overlay() {
   useEffect(() => {
     for (const { composer, outbox } of boxes) outbox.observe(composer);
   });
-  const animation = useSettings().values?.animation;
+  const { animation, styleAccent, styleColors, styleFont } = useSettings().values ?? {};
   useEffect(() => setStill(animation === false), [animation]);
+  useEffect(() => setHouse({ styleAccent, styleColors, styleFont }), [styleAccent, styleColors, styleFont]);
   const rpc = useRpc<typeof rpcContract>();
   useEffect(() => onSent((threadId, sent) => logAnswers(rpc, threadId, null, logged(sent))), [rpc]);
   useRealtime("read_cards", (request) => {

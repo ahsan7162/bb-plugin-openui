@@ -17,6 +17,26 @@ export const SETTINGS = {
     description: "Lets charts draw in, figures count up and effects play. Off: every card shows its final state at once. Your computer's own reduced-motion setting always turns it off.",
     default: true,
   },
+  styleAccent: {
+    type: "string",
+    label: "Your accent colour",
+    description: "The colour of buttons, highlights and the first series in cards, such as #0a7d5a. Empty: bb's theme. A card whose agent chose a look of its own keeps that.",
+    default: "",
+  },
+  styleColors: {
+    type: "string",
+    label: "Your chart colours",
+    description: "Up to eight colours with commas, in the order charts use them, such as #0a7d5a, #f2a03d, #3867d6. Empty: bb's.",
+    default: "",
+  },
+  styleFont: {
+    type: "select",
+    label: "The font of cards",
+    description: "The font for everything in cards, titles too.",
+    options: ["inter", "sans", "serif", "mono", "rounded", "archivo", "bricolage", "fraunces", "grotesk", "jetbrains-mono"] as string[], // ui/look.ts has them; it needs React
+    experimental_optionLabels: { inter: "bb's font", sans: "Your system's", serif: "Serif", mono: "Monospace", rounded: "Rounded", archivo: "Archivo", bricolage: "Bricolage", fraunces: "Fraunces", grotesk: "Grotesk", "jetbrains-mono": "JetBrains Mono" },
+    default: "inter",
+  },
   stepBackFor: {
     type: "string",
     label: "Step back for these plugins",
