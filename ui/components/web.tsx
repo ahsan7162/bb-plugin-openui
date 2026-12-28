@@ -450,7 +450,10 @@ export function findNetworkUse(html: string): { line: number; what: string }[] {
   return found.sort((a, b) => a.at - b.at).map(({ line, what }) => ({ line, what }));
 }
 
-/** The page's height to the host, uncaught errors, CSP blocks, bbui.send(text) and bbui.set(name, value). */
+/**
+ * The page's height to the host, uncaught errors, CSP blocks, bbui.send(text) and bbui.set(name, value). What was set
+ * before comes back as bbui.state: the host writes it in the frame's name, which the browser hands over at every load.
+ */
 const BRIDGE = `(function(){
 var post=function(m){m.bbui=1;parent.postMessage(m,"*");};
 var last=-1;
@@ -459,7 +462,8 @@ new ResizeObserver(size).observe(document.documentElement);
 addEventListener("load",size);
 addEventListener("error",function(e){post({type:"error",message:String(e.message||"a script failed")});});
 addEventListener("securitypolicyviolation",function(e){post({type:"error",message:"blocked "+(e.blockedURI||e.effectiveDirective)+": the page has no network"});});
-window.bbui={send:function(text){post({type:"send",text:String(text)});},set:function(name,value){post({type:"set",name:String(name),value:JSON.parse(JSON.stringify(value===undefined?null:value))});}};
+var kept;try{kept=JSON.parse(name);}catch(e){}
+window.bbui={state:kept&&typeof kept==="object"?kept:{},send:function(text){post({type:"send",text:String(text)});},set:function(name,value){var v=JSON.parse(JSON.stringify(value===undefined?null:value));window.bbui.state[name]=v;post({type:"set",name:String(name),value:v});}};
 })();`;
 
 /** The frame's variables, each read from a host variable where the block sits, so a reply's Look reaches the page too. */
@@ -487,6 +491,18 @@ export function appDocument(html: string, theme: Record<string, string>, colorSc
   // fonts: the bundled @font-face rules the look names (ui/fonts.ts builds them: fixed families, data: URLs only).
   const faces = fonts.replace(/<\//g, "");
   return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${APP_CSP}"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${faces}${base}</style><script>${BRIDGE}</script>\n${html.replace(/^\s*<!doctype[^>]*>/i, "")}`;
+}
+
+/** An App as a page of its own: the same sandboxed frame, filling the window, with what it had saved. */
+export function appPage(frame: HTMLIFrameElement, title: string): Blob {
+  const style = getComputedStyle(frame);
+  const copy = frame.cloneNode() as HTMLIFrameElement;
+  copy.removeAttribute("class");
+  copy.removeAttribute("style");
+  const head = document.createElement("title");
+  head.textContent = title;
+  const look = `html{color-scheme:${style.colorScheme};background:${style.getPropertyValue("--background")}}body{margin:0}iframe{display:block;border:0;width:100%;height:100vh}`;
+  return new Blob([`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${head.outerHTML}<style>${look}</style>${copy.outerHTML}`], { type: "text/html" });
 }
 
 const MAX_APP_HEIGHT = 1200; // a 100vh layout would otherwise grow the frame without end
@@ -620,7 +636,7 @@ function AppFrame({ html, title, caption, state, name }: { html: string; title: 
       {srcDoc === null ? (
         <Skeleton height={120} />
       ) : (
-        <iframe ref={frame} className="bbui-web-frame-app" title={title || "Page"} sandbox="allow-scripts" srcDoc={srcDoc} style={{ height }} />
+        <iframe ref={frame} className="bbui-web-frame-app" title={title || "Page"} name={JSON.stringify(field.value ?? {})} sandbox="allow-scripts" srcDoc={srcDoc} style={{ height }} />
       )}
       {confirm !== null ? (
         <div className="bbui-web-confirm">
@@ -902,7 +918,7 @@ export const webGroup: ExtraGroup = {
   notes: [
     "Map and ImageSearch fetch through the BB server (OpenStreetMap, Photon, Wikimedia Commons). The user can turn web lookups off; then they say so instead.",
     "Map: give lat and lng when you know them; names alone are looked up and can miss. Pass null to skip an optional argument, e.g. MapPlace(\"Alfama, Lisbon\", null, null, \"Walk\").",
-    "App: the page has no network (no CDN scripts, fonts, fetch or remote images), forms do not submit, alert and confirm do nothing, and storage does not persist. Style with the reply's theme, Look included: var(--foreground), --muted-foreground, --background, --card, --muted, --border, --primary, --radius, --font-sans, --display (title font), --c1 to --c8 (series colours), --good, --warning, --bad, --well and --shadow. In a click handler, bbui.send(text) sends text as the user's message. bbui.set(name, value) writes value under name in the App's state, so the rest of the block can show it: App(html, \"Picker\", $app) with $app = {} and TextContent($app.team). Use ' inside the HTML and \\n for line breaks.",
+    "App: the page has no network (no CDN scripts, fonts, fetch or remote images), forms do not submit, alert and confirm do nothing, and browser storage does not persist: bbui.set does. Style with the reply's theme, Look included: var(--foreground), --muted-foreground, --background, --card, --muted, --border, --primary, --radius, --font-sans, --display (title font), --c1 to --c8 (series colours), --good, --warning, --bad, --well and --shadow. In a click handler, bbui.send(text) sends text as the user's message. bbui.set(name, value) writes value under name in the App's state, so the rest of the block can show it: App(html, \"Picker\", $app) with $app = {} and TextContent($app.team). What was set comes back in bbui.state after a reload, so start from it: const team = bbui.state.team ?? 'Red'. Use ' inside the HTML and \\n for line breaks.",
     "Shader: one pass, no textures. Size by iResolution; the user can pause it.",
   ],
   components: [MapDef, MapPlaceDef, ImageSearchDef, AppDef, ShaderDef],

@@ -81,6 +81,24 @@ test("appDocument puts the CSP and theme ahead of the page and keeps one doctype
   assert.ok(!doc.includes("</style><script>x"));
 });
 
+test("an app gets back what it set, from the frame's name", () => {
+  const script = /<script>([\s\S]*?)<\/script>/.exec(appDocument("", {}))![1]!;
+  const sent: unknown[] = [];
+  const run = (name: string) => {
+    const window: { bbui?: { state: Record<string, unknown>; set(name: string, value: unknown): void } } = {};
+    new Function("window", "name", "parent", "document", "addEventListener", "ResizeObserver", script)(
+      window, name, { postMessage: (m: unknown) => sent.push(m) }, {}, () => {}, class { observe() {} },
+    );
+    return window.bbui!;
+  };
+  const app = run('{"team":"Red </script>"}');
+  assert.equal(app.state.team, "Red </script>");
+  app.set("n", 2);
+  assert.equal(app.state.n, 2);
+  assert.deepEqual(sent, [{ type: "set", name: "n", value: 2, bbui: 1 }]);
+  for (const name of ["", "null", "3", "{"]) assert.deepEqual(run(name).state, {}, name);
+});
+
 test("shaderSource wraps mainImage and compile errors map to the agent's lines", () => {
   const code = "#version 300 es\nvoid mainImage(out vec4 c, in vec2 p) {\n  c = vec4(oops);\n}";
   const source = shaderSource(code);

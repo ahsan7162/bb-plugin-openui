@@ -242,7 +242,7 @@ Files open as cards too. Click a CSV and it is a table you can sort and search, 
 | --- | --- |
 | Map | OpenStreetMap map with numbered pins and a list of the places. |
 | ImageSearch | A freely licensed, credited photo from Wikimedia Commons for a short description. |
-| App | A small self-contained HTML, CSS and JS page run in a sandboxed frame with no network. |
+| App | A small self-contained HTML, CSS and JS page run in a sandboxed frame with no network. It keeps what it saves with `bbui.set`, and can be saved as a file from the card's More menu. |
 | Shader | A Shadertoy-style GLSL fragment shader: define void mainImage(out vec4 fragColor, in vec2 fragCoord); iTime, iResolution and iMouse are provided. |
 
 ### Developer tools

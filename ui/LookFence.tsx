@@ -9,6 +9,7 @@ import { Ellipsis, Maximize2, MessageSquarePlus, Minimize2, Pin, PinOff } from "
 import { asText } from "./astext";
 import { blockImage, blockPage } from "./capture";
 import { AsTables } from "./components/numbers/astable";
+import { appPage } from "./components/web";
 import { CommentLayer } from "./Comment";
 import { SCOPE_ROOT, ScopeContext, useScopeId } from "./data";
 import { loadFont } from "./fonts";
@@ -81,7 +82,7 @@ function MoreMenu({ items }: { items: () => [string, () => void][] }) {
       {open ? (
         <div className="bbui-tools-menu">
           {items().map(([label, run], i) => (
-            <button key={label} ref={i === 0 ? first : undefined} type="button" onClick={() => (close(), run())}>
+            <button key={i} ref={i === 0 ? first : undefined} type="button" onClick={() => (close(), run())}>
               {label}
             </button>
           ))}
@@ -209,6 +210,9 @@ export function LookFence({
       .then((outcome) => say(outcome === "started" ? "Saved" : "Could not save"), () => say("Could not save"));
   };
 
+  const saveApp = (app: HTMLIFrameElement) =>
+    void experimental_saveFile({ fileName: fileNameOf(app.title, "html"), blob: appPage(app, app.title) }).then((outcome) => say(outcome === "started" ? "Saved" : "Could not save"), () => say("Could not save"));
+
   const tools = onSave && !streaming ? (
     <div className="bbui-tools" data-bbui-toolbar="">
       {said ? <span className="bbui-tools-said">{said}</span> : null}
@@ -232,6 +236,7 @@ export function LookFence({
           ["Copy as image", copyImage],
           ["Save as web page", savePage],
           ...(body.current?.querySelector("[data-bbui-numbers]") ? [[tables ? "Show charts" : "Show charts as tables", () => setTables(!tables)] as [string, () => void]] : []),
+          ...Array.from(body.current?.querySelectorAll<HTMLIFrameElement>("iframe.bbui-web-frame-app") ?? []).map((app): [string, () => void] => [`Save the app “${app.title.length > 30 ? `${app.title.slice(0, 29)}…` : app.title}”`, () => saveApp(app)]),
         ]}
       />
     </div>
