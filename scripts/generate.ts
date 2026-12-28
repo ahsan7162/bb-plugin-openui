@@ -92,6 +92,9 @@ const STOCK_EDITS: [string, string][] = [
   // Every value here is in Stack's and TextContent's signatures already; only the defaults are news.
   [`direction: "row"|"column" (default "column"). gap: "none"|"xs"|"s"|"m"|"l"|"xl"|"2xl" (default "m"). align: "start"|"center"|"end"|"stretch"|"baseline". justify: "start"|"center"|"end"|"between"|"around"|"evenly".`, "Defaults: column, gap m."],
   [` Optional size: "small" | "default" | "large" | "small-heavy" | "large-heavy".`, ""],
+  // The parser takes both; the prompt keeps its tested wording (scripts/eval.ts swings on small changes here).
+  [", stackGroups?: Record<string, string>", ""],
+  ["values: (number | null)[]) — One data series; use null for a missing value", "values: number[]) — One data series"],
   ["passed to the assistant as hidden data", "sent along with the message"],
   // The paragraph above it already shows a button with a step, and names used before they are defined have their own section.
   [`Example — simple nav:

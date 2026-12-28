@@ -53,7 +53,7 @@ export function chartData(labels: unknown, series: unknown): Row[] {
   });
 }
 
-/** Where a series has nothing or words, which OpenUI draws as 0: the label, and the series when there are several. */
+/** Where a series has nothing or words, which a chart leaves out: the label, and the series when there are several. */
 export function missingValues(data: Row[]): string[] {
   const series = seriesOf(data);
   return data.flatMap((row) => series.filter((name) => String(row[name] ?? "").trim() === "" || Number.isNaN(Number(row[name]))).map((name) => (series.length > 1 ? `${row.category} (${name})` : String(row.category))));
@@ -128,7 +128,7 @@ export function ChartView({ kind, chart, onClick }: { kind: ChartKind; chart: Ch
   return (
     <>
       {drawn}
-      <p className="bbui-label bbui-numbers-missing">No number, so drawn as 0: {missing.length > MAX_MISSING ? `${missing.slice(0, MAX_MISSING).join(", ")} and ${missing.length - MAX_MISSING} more` : missing.join(", ")}</p>
+      <p className="bbui-label bbui-numbers-missing">No number for: {missing.length > MAX_MISSING ? `${missing.slice(0, MAX_MISSING).join(", ")} and ${missing.length - MAX_MISSING} more` : missing.join(", ")}</p>
     </>
   );
 }
@@ -580,7 +580,7 @@ function PickView({ kind, chart, rows, story, selected, id }: { kind: Pickable; 
 export const Focus = defineComponent({
   name: "Focus",
   description:
-    'A story on a bar, line or area chart: {highlight: "Wed", notes: [{at: "Fri", text: "Deploy"}]}. PieChart, Table: highlight, ask, details.',
+    'A story on a bar, line or area chart: {highlight: "Wed", target: 40}. PieChart, Table: highlight, ask, details.',
   props: z.object({ chart: z.any(), emphasis: emphasis.optional(), selected: reactive(z.string().nullable().optional()), steps: z.array(storyStep).optional() }),
   component: ({ props, renderNode, statementId }) => {
     const node = props.chart as Node | undefined;
