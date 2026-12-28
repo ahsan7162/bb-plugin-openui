@@ -14,32 +14,37 @@ export function useMounted(): boolean {
 
 const envs = new Map<string, Promise<ThreadEnv | null>>();
 
-/** The reply thread's environment (id, root path, host), fetched once per thread. */
+/** The reply thread's environment (id, root path, host), fetched once per thread; null when bb can't say. */
+export function threadEnv(sdk: ReturnType<typeof useSdk>, threadId: string): Promise<ThreadEnv | null> {
+  let pending = envs.get(threadId);
+  if (!pending) {
+    pending = sdk.threads
+      .get({ threadId, include: "environment" })
+      .then((thread) => {
+        const environment = "environment" in thread ? (thread.environment as { path?: unknown; hostId?: unknown } | null) : null;
+        return {
+          environmentId: thread.environmentId,
+          path: typeof environment?.path === "string" ? environment.path : null,
+          hostId: typeof environment?.hostId === "string" ? environment.hostId : null,
+        };
+      })
+      .catch(() => {
+        envs.delete(threadId);
+        return null;
+      });
+    envs.set(threadId, pending);
+  }
+  return pending;
+}
+
+/** `threadEnv` for a component that draws a link. */
 export function useThreadEnv(threadId: string | null): ThreadEnv | null {
   const sdk = useSdk();
   const [env, setEnv] = useState<ThreadEnv | null>(null);
   useEffect(() => {
     if (!threadId) return;
     let live = true;
-    let pending = envs.get(threadId);
-    if (!pending) {
-      pending = sdk.threads
-        .get({ threadId, include: "environment" })
-        .then((thread) => {
-          const environment = "environment" in thread ? (thread.environment as { path?: unknown; hostId?: unknown } | null) : null;
-          return {
-            environmentId: thread.environmentId,
-            path: typeof environment?.path === "string" ? environment.path : null,
-            hostId: typeof environment?.hostId === "string" ? environment.hostId : null,
-          };
-        })
-        .catch(() => {
-          envs.delete(threadId);
-          return null;
-        });
-      envs.set(threadId, pending);
-    }
-    void pending.then((value) => live && setEnv(value));
+    void threadEnv(sdk, threadId).then((value) => live && setEnv(value));
     return () => {
       live = false;
     };

@@ -8,6 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import {
   definePluginApp,
   experimental_FilePreview as FilePreview,
+  experimental_copyToClipboard,
   experimental_saveFile,
   useBbNavigate,
   useComposers,
@@ -25,7 +26,9 @@ import { toast } from "sonner";
 import { BuiltinActionType, type ActionEvent, type ElementNode } from "@openuidev/react-lang";
 import { ChevronDown, CircleCheck, PencilLine, Pin } from "lucide-react";
 import { answerLines, asksPassword, collectForms, hasPasswordInput, missingAnswers, qa, questionOf, toModelMessage } from "./ui/answers";
-import { useThreadEnv } from "./ui/components/files/ref";
+import { copiedNote } from "./ui/actions";
+import { fileTarget } from "./ui/components/files/paths";
+import { threadEnv, useThreadEnv } from "./ui/components/files/ref";
 import { ErrorState, PasswordNote } from "./ui/components/kit";
 import { takeClicked } from "./ui/components/stock";
 import { PageSize } from "./ui/components/table";
@@ -239,9 +242,21 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
         answer({ block, question, text, form, secret });
       } else if (event.type === BuiltinActionType.OpenUrl && typeof event.params?.url === "string") {
         navigate.openUrl(event.params.url);
+      } else if (event.type === "Copy") {
+        const text = String(event.params?.text ?? "");
+        if (!text) return void toast.error("There is nothing to copy");
+        void experimental_copyToClipboard({ text }).then((ok) => (ok ? toast.success("Copied", { description: copiedNote(text) }) : toast.error("Could not copy that")));
+      } else if (event.type === "OpenFile") {
+        const path = String(event.params?.path ?? "").trim();
+        const line = Math.floor(Number(event.params?.line));
+        void threadEnv(sdk, threadId).then((env) => {
+          const target = fileTarget(path, threadId, env);
+          const opened = target !== null && navigate.experimental_openFilePreview({ target, location: line > 0 ? { kind: "line", line, column: null } : null });
+          if (!opened) toast.error(path ? `Could not open ${path}` : "This button names no file");
+        });
       }
     },
-    [answer, navigate, outbox, block, forms],
+    [answer, navigate, outbox, block, forms, sdk, threadId],
   );
   const onStateUpdate = useCallback(
     (state: Record<string, unknown>) => {

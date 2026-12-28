@@ -7,6 +7,7 @@ import { createLibrary, defineComponent, type ComponentRenderer } from "@openuid
 // The main entry, not "/genui-lib": that one bundles its own ThemeContext.
 import { openuiComponentGroups, openuiLibrary } from "@openuidev/react-ui";
 import { z } from "zod/v4";
+import { ACTIONS } from "./actions";
 import { EXTRA_GROUPS } from "./components";
 import { withCardLooks } from "./components/looks";
 import { CHART_KINDS, ChartView } from "./components/numbers/charts";
@@ -183,5 +184,5 @@ export function buildLibrary(diagramView: DiagramRenderer, groups: ExtraGroup[] 
     components: [...group.components.filter((name) => !DROPPED.has(name)), ...(group.name === "Content" ? ["Diagram"] : [])],
   }));
 
-  return createLibrary({ root: openuiLibrary.root, components: [...components, Diagram, ...extras], componentGroups });
+  return createLibrary({ root: openuiLibrary.root, components: [...components, Diagram, ...extras], componentGroups, actions: ACTIONS });
 }

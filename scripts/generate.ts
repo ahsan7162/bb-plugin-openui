@@ -9,6 +9,7 @@
 import { writeFileSync, mkdirSync } from "node:fs";
 import { createLibrary, createParser } from "@openuidev/react-lang";
 import { openuiPromptOptions } from "@openuidev/react-ui";
+import { ACTIONS } from "../ui/actions";
 import { EXTRA_GROUPS } from "../ui/components";
 import { buildLibrary, CORE } from "../ui/library";
 import { DESIGNED_EXAMPLES } from "./examples";
@@ -22,6 +23,7 @@ const builtinGroups = (full.componentGroups ?? []).map((g) => ({ ...g, component
 
 const core = createLibrary({
   root: full.root,
+  actions: ACTIONS,
   components: Object.values(full.components).filter((c) => !onDemand.has(c.name)),
   componentGroups: full.componentGroups
     ?.map((g) => ({ ...g, components: g.components.filter((n) => !onDemand.has(n)), notes: [] }))
@@ -90,6 +92,15 @@ const STOCK_EDITS: [string, string][] = [
   [`direction: "row"|"column" (default "column"). gap: "none"|"xs"|"s"|"m"|"l"|"xl"|"2xl" (default "m"). align: "start"|"center"|"end"|"stretch"|"baseline". justify: "start"|"center"|"end"|"between"|"around"|"evenly".`, "Defaults: column, gap m."],
   [` Optional size: "small" | "default" | "large" | "small-heavy" | "large-heavy".`, ""],
   ["passed to the assistant as hidden data", "sent along with the message"],
+  // The paragraph above it already shows a button with a step, and names used before they are defined have their own section.
+  [`Example — simple nav:
+\`\`\`
+viewBtn = Button("View", @OpenUrl("https://example.com"))
+\`\`\`
+
+- An action can be assigned to a variable or inlined: Button("Go", onSubmit) and Button("Go", Action([...])) both work
+
+`, ""],
   ["During streaming, the output is re-parsed on every chunk. Undefined references are temporarily unresolved and appear once their definitions stream in. This creates a progressive top-down reveal — structure first, then data fills in.\n\n", ""],
   ["Always write the root = Stack(...) statement first so the UI shell appears immediately, even before child data has streamed in.\n", ""],
 ];

@@ -76,6 +76,8 @@ Answers go to the agent, so don't type a key or password into a block. `ask_open
 
 **Pinned cards.** The pin button keeps a card in the row above the message box, up to five per thread. It is the same card: answers and what you type show in both places. An agent can pin a card kept in a file with `bb openui pin <file>`, which suits the status of a long job.
 
+**What a button can do.** Ask the agent something, open a link, copy text (`@Copy`) or open a file in bb at a line (`@OpenFile`). After a copy you see the start of what was copied, so a button can't put something else on your clipboard unnoticed.
+
 **What the agent can read.** `bb openui read` tells the agent what you have filled in, picked and answered on the cards on screen, sent or not. It asks the open bb windows when it runs and stores nothing; you see a note each time, and a card with a password field is left out. It can't fill anything in.
 
 **Commenting on a part.** Press the comment button, then click a bar, a table cell, a plan step or any words, and say what should change. The arrow keys step through the parts, Enter picks one and Escape leaves. Each comment goes in your message box with the name of the part, so you can collect several before you send.
