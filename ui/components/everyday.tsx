@@ -11,7 +11,7 @@ import { Button, Counting, EmptyState, Ring, Skeleton, cat, cx, fmt, useAsk, use
 import { ImageSearchView } from "./web";
 import type { ExtraGroup } from "./types";
 import {
-  agoText, amountText, applyRedline, changeCount, checklistSummary, cityName, clockText, countdownParts, countdownPhase, dateText, dayShiftText, instantOf,
+  agoText, amountText, applyRedline, changeCount, checklistSummary, cityName, clockText, countdownParts, countdownPhase, dateText, dayShiftText, draftText, instantOf,
   isWorking, isZone, localTime, momentOf, offsetText, podiumRanks, proposalText, quoteSize, redline, sameEverywhere, shiftTier, tickDelay, tierHue, tierNames,
   tiersText, workingRuns, type LocalTime,
 } from "./everyday/logic";
@@ -405,6 +405,89 @@ const TierList = defineComponent({
   },
 });
 
+// ---------------------------------------------------------------- Copying text
+
+/** Whether the last copy worked, for a moment after it. */
+function useCopied() {
+  const [copied, setCopied] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (copied === null) return;
+    const timer = setTimeout(() => setCopied(null), 1600);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const copy = (text: string) => {
+    const write = typeof navigator !== "undefined" ? navigator.clipboard?.writeText(text) : undefined;
+    (write ?? Promise.reject(new Error("no clipboard"))).then(
+      () => setCopied(true),
+      () => setCopied(false),
+    );
+  };
+  return { copied, copy };
+}
+
+function CopyButton({ copied, disabled, onClick }: { copied: boolean | null; disabled: boolean; onClick: () => void }) {
+  return (
+    <Button state={copied === null ? undefined : copied ? "success" : "error"} disabled={disabled} onClick={onClick}>
+      {copied ? <Check {...ICON} /> : <Copy {...ICON} />}
+      {copied ? "Copied" : "Copy"}
+    </Button>
+  );
+}
+
+const CopyResult = ({ copied }: { copied: boolean | null }) => (
+  <span className={cx("bbui-label", copied === false ? "bbui-everyday-error" : "bbui-everyday-sr")} aria-live="polite">
+    {copied === false ? "Could not copy. Select the text and copy it by hand." : copied ? "Copied the text" : ""}
+  </span>
+);
+
+// ---------------------------------------------------------------- Draft
+
+const Draft = defineComponent({
+  name: "Draft",
+  description: "An email or chat message written for the user, who edits it in place, copies it, or hands their version back. Use it for any text they will send themselves.",
+  props: z.object({ text: z.string(), subject: z.string().optional(), to: z.string().optional(), label: z.string().optional() }),
+  component: ({ props, statementId }) => {
+    const streaming = useStreaming();
+    const card = useCardId("Draft", { statementId, props });
+    // Only what the user changed is kept, so the agent's own words still stream in.
+    const [edited, setEdited] = useKept<{ text?: string; subject?: string }>(card, "edited", {});
+    const { copied, copy } = useCopied();
+    const given = { text: str(props.text) ?? "", subject: str(props.subject) };
+    const text = edited.text ?? given.text;
+    const subject = given.subject === undefined ? undefined : (edited.subject ?? given.subject);
+    const changed = text !== given.text || subject !== given.subject;
+    const change = (next: { text?: string; subject?: string }) => setEdited({ ...edited, ...next });
+    return (
+      <section className="bbui bbui-everyday-draft" aria-label={props.label || "Draft message"} aria-busy={streaming || undefined}>
+        {props.label ? <h3 className="bbui-head bbui-everyday-title">{props.label}</h3> : null}
+        {props.to ? (
+          <p className="bbui-everyday-draft-line">
+            <span className="bbui-label">To</span> {props.to}
+          </p>
+        ) : null}
+        {subject !== undefined ? (
+          <label className="bbui-everyday-draft-line">
+            <span className="bbui-label">Subject</span>
+            <input value={subject} readOnly={streaming} onChange={(e) => change({ subject: e.target.value })} />
+          </label>
+        ) : null}
+        <textarea aria-label="Message" value={text} readOnly={streaming} rows={3} onChange={(e) => change({ text: e.target.value })} />
+        <div className="bbui-everyday-actions">
+          <CopyButton copied={copied} disabled={streaming || !text.trim()} onClick={() => copy(text)} />
+          <SendButton card={card} text={draftText(text, subject)} label="Use this version" sentLabel="Version sent" disabled={!text.trim()} />
+          {changed ? (
+            <Button disabled={streaming} onClick={() => setEdited({})}>
+              <RotateCcw {...ICON} />
+              Reset
+            </Button>
+          ) : null}
+        </div>
+        <CopyResult copied={copied} />
+      </section>
+    );
+  },
+});
+
 // ---------------------------------------------------------------- Redline
 
 const Redline = defineComponent({
@@ -416,16 +499,11 @@ const Redline = defineComponent({
     const streaming = useStreaming();
     const card = useCardId("Redline", { statementId, props });
     const [rejected, setRejected] = useKept<Record<number, boolean>>(card, "rejected", {});
-    const [copied, setCopied] = useState<boolean | null>(null);
+    const { copied, copy: write } = useCopied();
     const hintId = useId();
     const original = str(props.original) ?? "";
     const revised = str(props.revised) ?? "";
     const segments = useMemo(() => (streaming ? null : redline(original, revised)), [streaming, original, revised]);
-    useEffect(() => {
-      if (copied === null) return;
-      const timer = setTimeout(() => setCopied(null), 1600);
-      return () => clearTimeout(timer);
-    }, [copied]);
     const title = props.label ? <h3 className="bbui-head bbui-everyday-title">{props.label}</h3> : null;
     if (!segments) {
       return (
@@ -441,13 +519,6 @@ const Redline = defineComponent({
     const result = applyRedline(segments, accepted);
     const yes = accepted.filter(Boolean).length;
     const setAll = (accept: boolean) => setRejected(accept ? {} : Object.fromEntries(accepted.map((_, i) => [i, true])));
-    const copy = () => {
-      const write = typeof navigator !== "undefined" ? navigator.clipboard?.writeText(result) : undefined;
-      (write ?? Promise.reject(new Error("no clipboard"))).then(
-        () => setCopied(true),
-        () => setCopied(false),
-      );
-    };
     let n = -1;
     return (
       <section className="bbui bbui-everyday-redline" aria-label={props.label || "Suggested edits"}>
@@ -501,10 +572,7 @@ const Redline = defineComponent({
         </p>
         <div className="bbui-everyday-actions">
           <SendButton card={card} text={`Use this version:\n\n${result}`} label="Use this version" sentLabel="Version sent" />
-          <Button state={copied === null ? undefined : copied ? "success" : "error"} disabled={streaming} onClick={copy}>
-            {copied ? <Check {...ICON} /> : <Copy {...ICON} />}
-            {copied ? "Copied" : "Copy"}
-          </Button>
+          <CopyButton copied={copied} disabled={streaming} onClick={() => write(result)} />
           <Button disabled={streaming || yes === total} onClick={() => setAll(true)}>
             Accept all
           </Button>
@@ -512,9 +580,7 @@ const Redline = defineComponent({
             Reject all
           </Button>
         </div>
-        <span className={cx("bbui-label", copied === false ? "bbui-everyday-error" : "bbui-everyday-sr")} aria-live="polite">
-          {copied === false ? "Could not copy. Select the text and copy it by hand." : copied ? "Copied the resulting text" : ""}
-        </span>
+        <CopyResult copied={copied} />
       </section>
     );
   },
@@ -984,10 +1050,10 @@ const Podium = defineComponent({
 export const everydayGroup: ExtraGroup = {
   name: "Everyday tools",
   notes: [
-    "TimeZones (Propose this time), Checklist (Share progress), TierList (Share my tiers) and Redline (Use this version) put the user's answer in their message box; they send it.",
+    "TimeZones (Propose this time), Checklist (Share progress), TierList (Share my tiers), Draft and Redline (Use this version) put the user's answer in their message box; they send it.",
     'Item lists are inline objects, e.g. Checklist([{text: "Passport", group: "Documents"}]). Amounts are numbers (anything else is shown as written); at is an ISO date-time.',
   ],
-  components: [TimeZones, Checklist, TierList, Redline, FeatureMatrix, Recipe, Quote, Countdown, Podium],
+  components: [TimeZones, Checklist, TierList, Draft, Redline, FeatureMatrix, Recipe, Quote, Countdown, Podium],
   examples: {
     TimeZones: `root = Stack([header, zones])
 header = CardHeader("Design review", "Pick a slot that works for all three offices")
@@ -998,6 +1064,9 @@ list = Checklist([{text: "Passport", group: "Documents", done: true}, {text: "Bo
     TierList: `root = Stack([header, tiers])
 header = CardHeader("Day trips from Lisbon", "My ranking for a first visit")
 tiers = TierList([{label: "Sintra", tier: "S", note: "Palaces and forest, go early"}, {label: "Cascais", tier: "A", note: "Beach town, 40 minutes by train"}, {label: "Obidos", tier: "A"}, {label: "Evora", tier: "B", note: "Long day by bus"}, {label: "Setubal", tier: "B"}, {label: "Fatima", tier: "C"}], ["S", "A", "B", "C"], "Day trips")`,
+    Draft: `root = Stack([header, mail])
+header = CardHeader("Reply to Sam", "Change anything before you copy it")
+mail = Draft("Hi Sam,\\n\\nThanks for the quick turnaround. The new layout reads well, and I only have one question: can the summary go above the table?\\n\\nIf that works for you, we are ready to print on Thursday.\\n\\nBest,\\nAna", "Re: Brochure, second proof", "Sam Lee")`,
     Redline: `root = Stack([header, edits])
 header = CardHeader("Follow-up email", "Shorter and more direct")
 edits = Redline("Hi Sam,\\n\\nI just wanted to quickly check if you had a chance to look at the proposal I sent last week. Let me know if you have any questions or if there is anything else you need from me.", "Hi Sam,\\n\\nDid you have a chance to look at the proposal I sent on Tuesday? Happy to answer any questions or send anything else you need.", "Suggested edits")`,

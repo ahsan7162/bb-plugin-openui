@@ -138,6 +138,11 @@ export function checklistSummary(items: readonly { text: string }[], done: reado
     .join("\n");
 }
 
+// ---------------------------------------------------------------- Draft
+
+/** The user's version of a drafted message, as they hand it back. */
+export const draftText = (text: string, subject?: string) => ["Use this version:", subject?.trim() ? `Subject: ${subject.trim()}` : "", text.trim()].filter(Boolean).join("\n\n");
+
 // ---------------------------------------------------------------- TierList
 
 export const DEFAULT_TIERS = ["S", "A", "B", "C", "D"];

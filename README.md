@@ -68,7 +68,7 @@ Everything below is the plugin's own rendering, on bb's dark theme.
 
 ## Components
 
-On top of OpenUI's standard library (cards, tables, charts, forms, tabs and more), this plugin adds the components below. Agents fetch their signatures with the `openui_components` tool when they need them, so the always-on prompt stays small. Plan, Decision, Choice, Quiz, FollowUps, TimeZones, Checklist, TierList and Redline put the user's answer in the message box, and the block shows what is waiting there and what was sent; Focus, Insight, NetworkGraph and WordCloud ask about what the user clicks.
+On top of OpenUI's standard library (cards, tables, charts, forms, tabs and more), this plugin adds the components below. Agents fetch their signatures with the `openui_components` tool when they need them, so the always-on prompt stays small. Plan, Decision, Choice, Quiz, FollowUps, TimeZones, Checklist, TierList, Draft and Redline put the user's answer in the message box, and the block shows what is waiting there and what was sent; Focus, Insight, NetworkGraph and WordCloud ask about what the user clicks.
 
 When an agent can't go on without an answer, its `ask_openui` tool opens a block as a form above the message box, with Send and Skip. The agent waits and gets the answer as soon as the form is sent; the draft in the message box stays as it was.
 
@@ -249,6 +249,7 @@ Files open as cards too. Click a CSV and it is a table you can sort and search, 
 | TimeZones | One moment across cities with working hours shaded and a shared scrubber; Propose this time puts it in the message box. |
 | Checklist | A list the user ticks off, in sections with progress; Share progress puts what is done in the message box. |
 | TierList | A ranking in tiers (S, A, B...) the user can rearrange and send back. |
+| Draft | An email or chat message the user edits in place, copies, or hands back as their version. |
 | Redline | Suggested edits to prose as tracked changes the user accepts or rejects one by one, then uses. |
 | FeatureMatrix | Products or plans compared feature by feature, with an Only differences toggle. |
 | Recipe | A recipe with a servings stepper that rescales every amount, tickable ingredients and steps. |

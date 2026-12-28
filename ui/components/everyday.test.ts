@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  agoText, amountText, applyRedline, changeCount, checklistSummary, cityName, clockText, countdownParts, countdownPhase, dateText, dayShiftText, friendly,
+  agoText, amountText, applyRedline, changeCount, checklistSummary, cityName, clockText, countdownParts, countdownPhase, dateText, dayShiftText, draftText, friendly,
   instantOf, isWorking, isZone, localTime, momentOf, offsetText, podiumRanks, proposalText, quoteSize, redline, sameEverywhere, shiftTier, tickDelay,
   tierHue, tierNames, tiersText, tokenize, workingRuns,
 } from "./everyday/logic";
@@ -266,4 +266,9 @@ test("podiumRanks sorts best first and gives ties the same rank, skipping the ne
   assert.deepEqual(ranked.map((r) => `${r.rank}${r.name}${r.tied ? "=" : ""}`), ["1b=", "1c=", "3a", "4d=", "4e=", "6f"]);
   assert.deepEqual(podiumRanks([]), []);
   assert.deepEqual(podiumRanks([{ value: 2 }]).map((r) => [r.rank, r.tied]), [[1, false]]);
+});
+
+test("a draft is handed back whole, with its subject when it has one", () => {
+  assert.equal(draftText("Hi Sam,\n\nYes.\n"), "Use this version:\n\nHi Sam,\n\nYes.");
+  assert.equal(draftText("Yes.", " Re: Proof "), "Use this version:\n\nSubject: Re: Proof\n\nYes.");
 });

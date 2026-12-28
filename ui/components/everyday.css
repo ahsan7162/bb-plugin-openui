@@ -201,6 +201,12 @@
 
 /* Redline: inline changes in running text. Accepted: the old text struck, the new underlined in accent.
    Rejected: the old text restored in ink, the suggestion struck, on a well. Text stays ink or muted. */
+.bbui-everyday-draft { display: grid; gap: var(--bbui-s2); min-width: 0; }
+.bbui-everyday-draft-line { display: flex; align-items: baseline; gap: var(--bbui-s2); margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.bbui-everyday-draft-line > .bbui-label { flex: none; min-width: 52px; }
+.bbui-everyday-draft :is(input, textarea) { box-sizing: border-box; width: 100%; min-width: 0; padding: var(--bbui-s2); border: 1px solid var(--bbui-rule); border-radius: var(--bbui-r-control); background: var(--bbui-surface); color: var(--bbui-ink); font: var(--bbui-text); outline: 2px solid transparent; outline-offset: 1px; }
+.bbui-everyday-draft :is(input, textarea):focus-visible { outline-color: var(--bbui-ring); }
+.bbui-everyday-draft textarea { field-sizing: content; max-height: 60vh; line-height: 1.6; resize: vertical; }
 .bbui-everyday-prose { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
 .bbui-everyday-change {
   padding: 1px 2px;
