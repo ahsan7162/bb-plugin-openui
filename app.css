@@ -167,7 +167,15 @@ html[data-bbui-viewer] > body > [role="dialog"][aria-modal="true"] { z-index: 10
 }
 .openui-diagram [class~="bg-surface-recessed"] > [class~="overflow-x-auto"] { padding: 4px 0 0; }
 /* Tall diagrams stay readable inline; the expand button shows them full size. */
-.openui-diagram [role="img"] svg { max-height: 480px; }
+.openui-diagram svg[aria-roledescription] { max-height: 480px; }
+
+/* Explore: click a box and what it isn't connected to fades (ui/diagram/graph.ts marks the parts). */
+.openui-diagram svg[aria-roledescription] [role="button"] { cursor: pointer; outline: none; }
+.openui-diagram svg [role="button"]:is(:focus-visible, [aria-pressed="true"]) :is(rect, polygon, circle, ellipse, path):not([class*="label"] *) { stroke: var(--bbui-ring, var(--ring)) !important; stroke-width: 2px !important; }
+.openui-diagram svg[data-bbui-focus] [data-bbui-part] { transition: opacity var(--bbui-micro) var(--bbui-ease-out); }
+.openui-diagram svg[data-bbui-focus] [data-bbui-part]:not([data-bbui-lit]) { opacity: .16; }
+@media (hover: hover) { .openui-diagram svg [role="button"]:hover :is(rect, polygon, circle, ellipse):not([class*="label"] *) { stroke: var(--muted-foreground) !important; } }
+@media (prefers-reduced-motion: reduce) { .openui-diagram svg[data-bbui-focus] [data-bbui-part] { transition: none; } }
 
 /* Softer strokes: BB colours edges with --primary, which outweighs the faint node borders.
    !important because Mermaid's own <style> uses #id selectors. */
