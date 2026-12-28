@@ -312,6 +312,7 @@
 .bbui-numbers-focus-change[data-tone="bad"] { color: var(--bbui-danger-text); }
 .bbui-numbers-focus-notes { margin: 0; padding-left: var(--bbui-s4); font: var(--bbui-small); color: var(--bbui-ink); }
 .bbui-numbers-focus-ask { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bbui-s2); }
+.bbui-numbers-focus-detail { flex: 1 0 100%; font: var(--bbui-body); }
 [data-bbui-focus] :is(.openui-bar-chart-bars g, .openui-line-chart-lines > g, .openui-area-chart-areas > g) { transition: opacity var(--bbui-short) var(--bbui-ease-out); }
 
 /* SparkCard, Insight, LiquidGauge, Waffle, Rings, Candlestick and Versus (numbers/tiles.tsx, shares.tsx, candles.tsx). */

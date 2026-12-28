@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chartData, missingValues, pickRows, rangePaths, storyAt, withRange } from "./charts";
+import { chartData, missingValues, pickRows, rangePaths, storyAt, withRange, detailOf } from "./charts";
 
 test("storyAt lays each step over the base emphasis and clamps the index", () => {
   const base = { target: 60, ask: "Why {label}?", highlight: "Mon" };
@@ -44,4 +44,11 @@ test("a value that is not there is named, not passed off as 0", () => {
   assert.deepEqual(missingValues(chartData(["Jan", "Feb"], [series("A", [0, null]), series("B", [1])])), ["Feb (A)", "Feb (B)"]);
   assert.deepEqual(missingValues(chartData(["Jan", "Feb"], [series("A", ["$3", "4"])])), ["Jan"]); // "4" is drawn as 4
   assert.deepEqual(missingValues(chartData(["Jan"], [series("A", [0])])), []);
+});
+
+test("details open for the label they are about, and for no other", () => {
+  assert.equal(detailOf({ Wed: "Launch" }, "Wed"), "Launch");
+  assert.equal(detailOf({ Wed: "Launch" }, "Tue"), undefined);
+  assert.equal(detailOf({}, "constructor"), undefined);
+  assert.equal(detailOf(undefined, "Wed"), undefined);
 });

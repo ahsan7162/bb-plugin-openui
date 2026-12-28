@@ -6,6 +6,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Re
 import { defineComponent, isReactiveAssign, reactive, useIsQueryLoading, useStateField, type StateField } from "@openuidev/react-lang";
 import { AreaChartCondensed, BarChartCondensed, LineChartCondensed } from "@openuidev/react-ui";
 import { z } from "zod/v4";
+import { Markdown } from "@get-bb/plugin-sdk/app";
 import { SCOPE_ROOT, useScopeId } from "../../data";
 import { chartTable } from "../../astext";
 import { drawsRows } from "../../parts";
@@ -142,6 +143,7 @@ const emphasis = z.object({
   ask: z.string().optional(),
   goodWhen: z.enum(["up", "down"]).optional(),
   range: z.object({ low: z.array(z.number().nullable()), high: z.array(z.number().nullable()), label: z.string().optional() }).optional(),
+  details: z.record(z.string(), z.string()).optional(),
 });
 type Emphasis = z.infer<typeof emphasis>;
 type Note = { at: string; text: string; series?: string };
@@ -215,6 +217,32 @@ function valueAt(row: Row, series: string[], name: string | null, stacked: boole
   return Math.max(...series.map((s) => num(row[s]) ?? -Infinity));
 }
 
+/** The words behind one label; none for a label such as "constructor" that every object knows. */
+export const detailOf = (details: Emphasis["details"], label: string) => (details && Object.hasOwn(details, label) ? details[label] : undefined);
+
+/** What is under a chart whose points can be pressed: the hint that some have more to say, or the picked one's words and question. */
+function Picked({ label, value, story, onAsk, askText, onClear, what }: { label: string | null; value: string; story: Emphasis; askText: string | null; onAsk: () => void; onClear: () => void; what: string }) {
+  const streaming = useStreaming();
+  if (label === null) return story.details && !streaming ? <p className="bbui-label">Press a {what} for more about it.</p> : null;
+  const detail = detailOf(story.details, label);
+  return (
+    <div className="bbui-numbers-focus-ask">
+      <span className="bbui-label">
+        {label}: {value}
+      </span>
+      {askText ? (
+        <Button variant="primary" onClick={onAsk} disabled={streaming}>
+          {askText}
+        </Button>
+      ) : null}
+      <Button onClick={onClear} aria-label={`Clear ${label}`}>
+        Clear
+      </Button>
+      {detail ? <div className="bbui-numbers-focus-detail"><Markdown content={detail} /></div> : null}
+    </div>
+  );
+}
+
 function FocusView({ kind, chart, story, selected, id }: { kind: ChartKind; chart: ChartProps; story: Emphasis; selected: unknown; id: string }) {
   const field = useStateField(isReactiveAssign(selected) ? selected.target : `focus:${id}`, selected) as StateField<string | null>;
   const { ask: send } = useAsk(`Focus:${id}`);
@@ -230,7 +258,7 @@ function FocusView({ kind, chart, story, selected, id }: { kind: ChartKind; char
   const drawn = range ? { ...chart, series: range.series } : chart;
 
   const bound = isReactiveAssign(selected);
-  const interactive = !!story.ask || bound;
+  const interactive = !!story.ask || !!story.details || bound;
   const picked = typeof field.value === "string" && labels.includes(field.value) ? field.value : null;
   const focusSeries = story.highlight && series.includes(story.highlight) ? story.highlight : null;
   const focusLabel = picked ?? (story.highlight && labels.includes(story.highlight) ? story.highlight : null);
@@ -322,21 +350,7 @@ function FocusView({ kind, chart, story, selected, id }: { kind: ChartKind; char
           ))}
         </ol>
       ) : null}
-      {pickedRow && (askText || bound) ? (
-        <div className="bbui-numbers-focus-ask">
-          <span className="bbui-label">
-            {picked}: {valueText(pickedRow)}
-          </span>
-          {askText ? (
-            <Button variant="primary" onClick={ask} disabled={streaming}>
-              {askText}
-            </Button>
-          ) : null}
-          <Button onClick={() => pick(null)} aria-label={`Clear ${picked}`}>
-            Clear
-          </Button>
-        </div>
-      ) : null}
+      {interactive ? <Picked what={kind === "BarChart" ? "bar" : "point"} label={picked} value={pickedRow ? valueText(pickedRow) : ""} story={story} askText={askText} onAsk={ask} onClear={() => pick(null)} /> : null}
       <p className="bbui-sr" aria-live="polite">
         {pickedRow ? `${picked}: ${valueText(pickedRow)}` : ""}
       </p>
@@ -505,7 +519,7 @@ function PickView({ kind, chart, rows, story, selected, id }: { kind: Pickable; 
   const scope = useScopeId("fx");
   const labels = rows.map((r) => r.label);
   const bound = isReactiveAssign(selected);
-  const interactive = !!story.ask || bound;
+  const interactive = !!story.ask || !!story.details || bound;
   const picked = typeof field.value === "string" && labels.includes(field.value) ? field.value : null;
   const focus = picked ?? (story.highlight && labels.includes(story.highlight) ? story.highlight : null);
   const item = `[data-bbui-focus="${scope}"] ${PICK_ITEM[kind]}`;
@@ -555,21 +569,7 @@ function PickView({ kind, chart, rows, story, selected, id }: { kind: Pickable; 
     >
       {dim ? <style>{dim}</style> : null}
       <FocusedRow.Provider value={focused}>{chart}</FocusedRow.Provider>
-      {row && (askText || bound) ? (
-        <div className="bbui-numbers-focus-ask">
-          <span className="bbui-label">
-            {row.label}: {row.value}
-          </span>
-          {askText ? (
-            <Button variant="primary" onClick={() => send(askText)} disabled={streaming}>
-              {askText}
-            </Button>
-          ) : null}
-          <Button onClick={() => pick(null)} aria-label={`Clear ${row.label}`}>
-            Clear
-          </Button>
-        </div>
-      ) : null}
+      {interactive ? <Picked what={what} label={row?.label ?? null} value={row?.value ?? ""} story={story} askText={askText} onAsk={() => askText && send(askText)} onClear={() => pick(null)} /> : null}
       <p className="bbui-sr" aria-live="polite">
         {row ? `${row.label}: ${row.value}` : ""}
       </p>
@@ -580,7 +580,7 @@ function PickView({ kind, chart, rows, story, selected, id }: { kind: Pickable; 
 export const Focus = defineComponent({
   name: "Focus",
   description:
-    'A story on a bar, line or area chart: Focus(chart, {highlight: "Wed", notes: [{at: "Fri", text: "Deploy"}]}). A PieChart or Table: highlight, ask.',
+    'A story on a bar, line or area chart, e.g. {highlight: "Wed", notes: [{at: "Fri", text: "Deploy"}]}. PieChart, Table: highlight, ask, details.',
   props: z.object({ chart: z.any(), emphasis: emphasis.optional(), selected: reactive(z.string().nullable().optional()), steps: z.array(storyStep).optional() }),
   component: ({ props, renderNode, statementId }) => {
     const node = props.chart as Node | undefined;

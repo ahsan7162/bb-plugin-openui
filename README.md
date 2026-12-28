@@ -117,7 +117,7 @@ Every finished block also has these buttons on hover: **Pin**, **Comment on a pa
 | Bullet | KPIs against targets on qualitative bands, one row each. |
 | Venn | Overlaps of 2 or 3 sets with a count in each region. |
 | Bridge | A financial waterfall: a start total, signed changes and the end total. |
-| Focus | Tells the story of a bar, line or area chart: a highlighted bar or series, a target line, notes on points, the change coloured by whether up is good, steps told in turns; click a point, slice or row to ask about it. |
+| Focus | Tells the story of a bar, line or area chart: a highlighted bar or series, a target line, notes on points, the change coloured by whether up is good, steps told in turns; click a point, slice or row to ask about it, or to open the details behind it. |
 | SparkCard | KPI tile: label, big figure, change badge and a spark of recent values. |
 | Insight | One finding: the sentence, the figure behind it, a mini chart and a button that asks why. |
 | Waffle | Shares as a 10 by 10 grid, so "7 in 10" reads at a glance. |
