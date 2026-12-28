@@ -84,7 +84,7 @@ Answers go to the agent, so don't type a key or password into a block. `ask_open
 
 **Commenting on a part.** Press the comment button, then click a bar, a table cell, a plan step or any words, and say what should change, or just press Agree, Disagree or Tell me more. The arrow keys step through the parts, Enter picks one and Escape leaves. Each comment goes in your message box with the name of the part, so you can collect several before you send.
 
-**Show as a card.** A longer reply that is plain text has this button, and text you select in a reply has it too. It puts the request in your message box; you send it.
+**Show as a card.** A longer reply that is plain text has this button, and text you select in a reply has it too. It puts the request in your message box; you send it. The command **Cards: ask for a card** (command palette, and Settings can give it a shortcut) does the same for your next question, or for the last reply when the box is empty.
 
 **The Gallery** on the Cards page shows every component with a working example, finds one by word ("map", "approve"), and has a box to change an example or try a program of your own. Its buttons and forms send nothing. A number beside a name says on how many of your cards it was; that count is kept in the plugin's own database, and deleting a thread deletes its part.
 

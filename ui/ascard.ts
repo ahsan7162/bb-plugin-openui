@@ -24,6 +24,9 @@ export function askForCard(reply: string, selected?: string): string {
   return `Show your reply that starts "${words.length > MAX_QUOTE ? `${words.slice(0, MAX_QUOTE - 1).trimEnd()}…` : words}" as a card.`;
 }
 
+/** What the palette's command adds: to a question being written, how to answer it; in an empty box, the last reply again. */
+export const cardCommand = (composer: { isEmpty: boolean; scope: { kind: string } }) => (composer.isEmpty && composer.scope.kind === "thread" ? "Show your last reply as a card." : "Answer with a card.");
+
 function write(composer: PluginComposerApi | null, text: string): void {
   if (!composer) return void toast("Open the thread to ask for a card");
   composer.replace((draft) => (locate(draft.text, text) >= 0 ? draft : swap(draft, null, text)));
@@ -35,6 +38,8 @@ type Item = { message: Message; composer: PluginComposerApi | null };
 type MessageAction = Parameters<PluginAppBuilder["slots"]["messageAction"]>[0];
 
 export function registerAsCard(app: PluginAppBuilder): void {
+  // An older bb has no composer commands.
+  (app.composer as Partial<PluginAppBuilder["composer"]> | undefined)?.experimental_registerCommand?.({ id: "ask-for-card", title: "Cards: ask for a card", run: ({ composer }) => write(composer, cardCommand(composer)) });
   const action = { id: "as-card", title: "Show as a card", icon: "AppWindow" };
   try {
     // Only on replies a card would help. The pinned SDK's types know the older form below alone.
