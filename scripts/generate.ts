@@ -32,7 +32,7 @@ const core = createLibrary({
 });
 
 // Child items (SelectItem, StepsItem...) are left out of the index: their parent's docs name them.
-const isChild = (name: string) => /Item$|^(Series|Slice|Point|ScatterSeries|Col|CompareImage|Hotspot|Flashcard|QuizQuestion|SegmentedBarPart)$/.test(name);
+const isChild = (name: string) => /Item$|^(Series|Slice|Point|ScatterSeries|Col|CompareImage|Hotspot|Flashcard|QuizQuestion|SegmentedBarPart|CalendarEvent|PlanStep|DecisionOption|ChoiceOption|EstimateTask|AcceptanceCriterion|TranscriptTrack|WalkthroughStep|MapPlace|OptionCard)$/.test(name);
 const index = [
   ...builtinGroups.filter((g) => g.components.some((n) => !isChild(n))).map((g) => `${g.name}: ${g.components.filter((n) => !isChild(n)).join(", ")}`),
   ...EXTRA_GROUPS.map((g) => `${g.name}: ${g.components.map((c) => c.name).filter((n) => !isChild(n)).join(", ")}`),

@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createFakePluginHost, makePluginAgentConfigurationContext } from "@get-bb/plugin-sdk/testing";
-import plugin, { checkProgram, componentDocs, unfinished } from "./server";
+import plugin, { checkProgram, unfinished } from "./server";
+import { componentDocs } from "./server/docs";
 import { EXAMPLES } from "./generated/openui";
 
 test("every stock example parses cleanly", () => {
@@ -37,7 +38,7 @@ test("openui_components shows each note once per call", () => {
   const { text, ok } = componentDocs(["Form", "FormControl", "Input"]);
   assert.ok(ok);
   assert.equal(text.split("NEVER nest Form inside Form").length - 1, 1);
-  assert.match(componentDocs(["NotReal"]).text, /Unknown: NotReal/);
+  assert.match(componentDocs(["qwxz"]).text, /Unknown: qwxz/);
 });
 
 test("ask_openui waits on a form and returns the answer; a broken block never reaches the user", async () => {

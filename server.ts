@@ -20,6 +20,7 @@ import { createCards } from "./server/cards";
 import { adviceOn, chartProblems, elementsOf, filesNamed } from "./server/check";
 import { createCli } from "./server/cli";
 import { createDefines } from "./server/defines";
+import { componentDocs } from "./server/docs";
 import { readFeed } from "./server/feeds";
 import { MAX_MEDIA_BYTES, MAX_TEXT_BYTES, NOT_FOUND, mediaUrls, readThreadFile } from "./server/files";
 import { gallery } from "./server/gallery";
@@ -179,22 +180,6 @@ export function checkProgram(spec: string): string {
 export function missingUses(spec: string, stored: string[]): string[] {
   const known = new Set([...definedNames(spec), ...stored]);
   return [...new Set(callArgs(spec, "Use"))].filter((name) => !known.has(name));
-}
-
-/** Signatures, group notes and an example for the named on-demand components. */
-export function componentDocs(names: string[]): { text: string; ok: boolean } {
-  const unknown = names.filter((name) => !(name in DOCS));
-  const shown = new Set<string>(); // a group's notes print once per call, not once per component
-  const parts = names.filter((name) => name in DOCS).map((name) => {
-    const doc = DOCS[name]!;
-    const fresh = doc.notes.filter((note) => !shown.has(note));
-    fresh.forEach((note) => shown.add(note));
-    const notes = fresh.length > 0 ? `\n${fresh.join("\n")}` : "";
-    const example = doc.example ? `\nExample:\n\`\`\`openui-lang\n${doc.example}\n\`\`\`` : "";
-    return `## ${name} (${doc.group})\n${doc.signature}${notes}${example}`;
-  });
-  if (unknown.length > 0) parts.push(`Unknown: ${unknown.join(", ")}. Available: ${Object.keys(DOCS).join(", ")}`);
-  return { text: parts.join("\n\n"), ok: unknown.length === 0 };
 }
 
 /** What a check says of a block that draws. */
@@ -364,9 +349,9 @@ export default (bb: BbPluginApi) => {
   bb.agents.registerTool({
     name: "openui_components",
     description:
-      "Returns the signatures, usage notes and an example of OpenUI components that the prompt only names in its index (\"More components exist\"). Call it before using one of them.",
+      "Returns the signatures, usage notes and an example of OpenUI components, by name or by words for what you need. Call it before using one the prompt only names.",
     parameters: z.object({
-      names: z.array(z.string().min(1).max(40)).min(1).max(12).describe('Component names from the index, e.g. ["Gauge", "Timeline"]'),
+      names: z.array(z.string().min(1).max(40)).min(1).max(12).describe('Names or words, e.g. ["Gauge", "word cloud"]'),
     }),
     presentation: { label: { pending: "Reading OpenUI components", completed: "Read OpenUI components" }, suppress: true },
     async execute({ names }) {
