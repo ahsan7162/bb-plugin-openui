@@ -176,6 +176,7 @@ Every finished block also has these buttons on hover: **Pin**, **Comment on a pa
 | StackTrace | An error and its stack (JS/TS, Python, Java/Kotlin, Go, Rust, Ruby): trace is the printed text or a file path. |
 | Transcript | Transcripts compared word by word: the first track is the reference; each other track gets its word error rate and its substitutions, deletions and insertions marked. |
 | LiveFile | A card whose program is in a file: the agent edits the file and the same card changes in place, keeping what you typed. For a status, a plan, or a card kept in git. |
+| Review | A document, from a file or as text, the user comments on line by line; the comments are sent together, or the document is approved. A comment follows its words when the file changes. |
 | Alert | Tells you when a number passes a limit, through bb's own notifications. Works in the file of a pinned LiveFile card, checked every 15 seconds. |
 | Feed | A live card that another bb plugin offers. |
 

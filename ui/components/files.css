@@ -95,6 +95,26 @@
   background: var(--bbui-well);
 }
 .bbui-files-imgskeleton { max-width: 100%; }
+/* Review (files/review.tsx): a line number to press beside each piece, its note under it. */
+.bbui-files-review { display: grid; gap: var(--bbui-s2); min-width: 0; }
+.bbui-files-review > p { margin: 0; }
+.bbui-files-review > ol { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.bbui-files-review > ol > li { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 0 var(--bbui-s2); align-items: start; padding: 2px 0; border-radius: var(--bbui-r-control); }
+.bbui-files-review > ol > li:is([data-open], [data-noted]) { background: var(--bbui-accent-soft); }
+.bbui-files-review [data-line] { min-height: 26px; padding: 0 var(--bbui-s2); border: 0; border-radius: var(--bbui-r-control); background: none; color: var(--bbui-muted); font: 12px/26px var(--bbui-mono); font-variant-numeric: tabular-nums; text-align: right; cursor: pointer; outline: 2px solid transparent; outline-offset: -2px; }
+@media (hover: hover) { .bbui-files-review [data-line]:hover, .bbui-files-review > ol > li:hover > [data-line] { color: var(--bbui-ink); background: var(--bbui-well); } }
+.bbui-files-review :is([data-line], .bbui-files-reviewsaid):focus-visible { outline-color: var(--bbui-ring); }
+.bbui-files-prose { min-width: 0; padding: 2px 0; overflow-wrap: anywhere; }
+.bbui-files-prose > :first-child { margin-top: 0; }
+.bbui-files-prose > :last-child { margin-bottom: 0; }
+.bbui-files-plain { min-width: 0; margin: 0; padding: 4px 0; overflow-x: auto; font: 12px/18px var(--bbui-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.bbui-files-reviewnote, .bbui-files-reviewsaid { grid-column: 2; margin: var(--bbui-s1) var(--bbui-s2) var(--bbui-s1) 0; }
+.bbui-files-reviewnote { display: flex; align-items: flex-start; gap: var(--bbui-s2); }
+.bbui-files-reviewnote > textarea { height: auto; field-sizing: content; max-height: 40vh; padding: var(--bbui-s2); resize: vertical; }
+.bbui-files-reviewsaid { justify-self: start; padding: 0; border: 0; background: none; color: var(--bbui-ink); font: var(--bbui-text); font-weight: 560; text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; cursor: pointer; outline: 2px solid transparent; outline-offset: 2px; }
+.bbui-files-reviewlost > p { display: flex; align-items: center; gap: var(--bbui-s2); margin: var(--bbui-s1) 0 0; }
+.bbui-files-reviewlost > p > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
 /* Marking a picture (files/marks.tsx) */
 .bbui-files-markable, .bbui-files-marking { display: grid; gap: var(--bbui-s2); min-width: 0; }
 .bbui-files-canvas { position: relative; width: fit-content; max-width: 100%; min-width: 0; }

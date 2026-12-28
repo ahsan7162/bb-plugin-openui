@@ -18,6 +18,8 @@ import type { ExtraGroup } from "./types";
 import { imageSize } from "./files/image";
 import { imageSource } from "./structure/logic";
 import { Markable } from "./files/markable";
+import { splitBlocks } from "./files/blocks";
+import { ReviewView } from "./files/review";
 import { exitWords, parseLog, type Log, type Run } from "./files/logs";
 import { fence, framePath, isPath, languageOf, mediaKind, sliceLines, splitPath } from "./files/paths";
 import { FileRef, useMounted } from "./files/ref";
@@ -788,6 +790,27 @@ const Alert = defineComponent({
   },
 });
 
+const MARKDOWN = /\.(md|mdx|markdown)$/i;
+const Review = defineComponent({
+  name: "Review",
+  description: "A document (a file's path, or Markdown text) the user reads and comments on line by line, then sends all comments together or approves. For a long plan, spec or letter you want feedback on.",
+  props: z.object({ document: z.string(), label: z.string().optional() }),
+  component: ({ props, statementId }) => {
+    const document = text(props.document);
+    const card = useCardId("Review", { statementId, props });
+    const path = isPath(document) ? document.trim() : null;
+    return (
+      <section className="bbui bbui-files" aria-label={text(props.label) || "Document to review"}>
+        {props.label ? <h3 className="bbui-head">{props.label}</h3> : null}
+        {path ? <FileRef path={path}><PathLabel path={path} /></FileRef> : null}
+        <Source value={document} parse={splitBlocks} empty={{ title: "Nothing to review yet", hint: "The document is empty." }} isEmpty={(blocks) => blocks.length === 0} errorTitle="This document could not be read" skeleton={<Skeleton lines={6} />}>
+          {(blocks) => <ReviewView card={card} name={path ?? (text(props.label) || "the document")} blocks={blocks} plain={path !== null && !MARKDOWN.test(path)} />}
+        </Source>
+      </section>
+    );
+  },
+});
+
 export const filesGroup: ExtraGroup = {
   name: "Workspace files",
   notes: [
@@ -796,11 +819,13 @@ export const filesGroup: ExtraGroup = {
     "Alert(title, value, when, limit) goes in the program of a LiveFile that is pinned, its numbers written there, not worked out: bb notifies the user once each time value passes limit. To notify them yourself, run `bb push-notifications send --title <text> --thread $BB_THREAD_ID`.",
     "Feed(plugin, name) draws the card a plugin offers through its openui.feed.v1 method; `bb plugin rpc list` shows which plugins have one. No other method can be called from a card.",
     "The user can mark parts of a FileImage and say what is wrong there; their message then names the file and each part in its own pixels. Crop to a part to see what they mean.",
+    "Review sends the user's comments as `Line 12, \"first words\": comment`. Change the file, and the same card shows the new text for them to approve; no need to show it again.",
     "Logs and StackTrace take a file path or the text itself; long logs open at their tail.",
     "Pictures open in a viewer with zoom, and step to the others in the block. For a gallery, put a few FileImage in a row: Stack([a, b, c], \"row\").",
   ],
-  components: [Snippet, File, FileImage, Video, Logs, StackTrace, Transcript, TranscriptTrack, LiveFile, Alert, Feed],
+  components: [Snippet, File, FileImage, Video, Logs, StackTrace, Transcript, TranscriptTrack, LiveFile, Alert, Feed, Review],
   examples: {
+    Review: 'root = Stack([head, doc])\nhead = CardHeader("Before I start", "Press a line number to say what should change")\ndoc = Review("# Move orders to the new table\\n\\nWe copy the rows at night, in batches of 5,000.\\n\\n- Create the table, empty\\n- Copy the rows and compare the counts\\n- Switch reads, then writes\\n\\nThe old table stays for two weeks.", "Migration plan")',
     Feed: 'root = Stack([intro, feed])\nintro = TextContent("What the deploy plugin says right now:")\nfeed = Feed("deploy-board", "today")',
     Alert: 'root = Stack([head, alert])\nerrors = 3\nhead = CardHeader("Import", "Errors so far: 3")\nalert = Alert("Too many import errors", errors, "above", 10)',
     LiveFile: `root = Stack([intro, status])
