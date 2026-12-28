@@ -182,3 +182,14 @@ export function personHue(name: string): number {
   for (const ch of name.trim().toLowerCase().replace(/\s+/g, " ")) hash = Math.imul(hash ^ ch.codePointAt(0)!, 0x01000193);
   return (hash >>> 0) % 8;
 }
+
+/** One thing an Approval would change. */
+export type Change = { what: string; from?: string; to?: string };
+export const NO_UNDO = "No way to undo this was given.";
+
+const changeText = ({ what, from, to }: Change) => (from && to ? `${what}: ${from} → ${to}` : to ? `${what}: ${to}` : from ? `${what}: was ${from}` : what);
+
+/** The user's answer to an Approval. It says all of what they saw, so an approval can't pass to a card that changed since. */
+export function approvalText(verdict: "Approved" | "Not approved", { action, target, changes, undo }: { action: string; target: string; changes: Change[]; undo?: string }): string {
+  return [`${verdict}: ${action}`, `Where: ${target}`, "Changes:", ...changes.map((c) => `- ${changeText(c)}`), `Undo: ${undo ?? NO_UNDO}`].join("\n");
+}

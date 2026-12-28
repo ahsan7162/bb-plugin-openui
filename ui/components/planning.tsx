@@ -1,12 +1,12 @@
-// Time and planning: timelines, calendars, roadmaps, boards, status, plans to
-// approve, weighted decisions, three-point estimates, acceptance grids, milestones and people.
+// Time and planning: timelines, calendars, roadmaps, boards, status, plans and
+// changes to approve, weighted decisions, three-point estimates, acceptance grids, milestones and people.
 // Styles: planning.css (bbui-planning-*). Pure logic: planning/logic.ts.
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { defineComponent } from "@openuidev/react-lang";
 import { z } from "zod/v4";
 import {
   ArrowRight, Ban, Bug, Check, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleDashed, CircleHelp, CircleMinus, CircleX, Flag, Gavel, Info, Minus, Moon,
-  Plus, Rocket, Siren, StickyNote, TriangleAlert, Trophy, Upload, Users, Wrench, type LucideIcon,
+  Plus, Rocket, Siren, StickyNote, TriangleAlert, Trophy, Undo2, Upload, Users, Wrench, type LucideIcon,
 } from "lucide-react";
 import { Button, EmptyState, TONES, cat, cx, fmt, useAsk, useCardId, useKept, useStreaming, type Tone } from "./kit";
 import { qa } from "../answers";
@@ -16,8 +16,8 @@ import { initials } from "./expressive/logic";
 import { useThreadFile } from "../data";
 import type { ExtraGroup } from "./types";
 import {
-  dayOf, elbow, humanize, monthGrid, monthKey, monthOf, monthShort, monthTitle, moved, normalCdf, normalShape, ordered, personHue, pert, pertShape, rank,
-  shiftMonth, shortDate, sparkPath, stoneState, today, totals, weightedScore, Z90, type Month,
+  NO_UNDO, approvalText, dayOf, elbow, humanize, monthGrid, monthKey, monthOf, monthShort, monthTitle, moved, normalCdf, normalShape, ordered, personHue, pert, pertShape, rank,
+  shiftMonth, shortDate, sparkPath, stoneState, today, totals, weightedScore, Z90, type Change, type Month,
 } from "./planning/logic";
 
 const tone = z.enum(["neutral", "accent", "good", "warn", "bad", "info"]);
@@ -649,6 +649,69 @@ const Plan = defineComponent({
           actions={[
             { label: "Approve the plan", text: "Approve the plan", primary: true },
             { label: "Change something", text: "I want to change something in the plan before you start." },
+          ]}
+        />
+      </section>
+    );
+  },
+});
+
+// ---------------------------------------------------------------- Approval
+
+// OpenUI drops a value of another type without a word, and a change must never lose its figure.
+const changeValue = z.union([z.string(), z.number(), z.boolean()]);
+const Approval = defineComponent({
+  name: "Approval",
+  description: "One risky change the user says yes or no to before you make it: where it happens, each value before and after, and how to undo it.",
+  props: z.object({
+    action: z.string(),
+    target: z.string(),
+    changes: z.array(z.object({ what: z.string(), from: changeValue.optional(), to: changeValue.optional() })),
+    undo: z.string().optional(),
+    risk: risk.optional(),
+  }),
+  component: ({ props, statementId }) => {
+    const card = useCardId("Approval", { statementId, props });
+    const action = str(props.action);
+    const target = str(props.target);
+    const text = (v: unknown) => (typeof v === "number" || typeof v === "boolean" ? String(v) : str(v));
+    const changes = objects(props.changes).map((c): Change => ({ what: text(c.what) ?? "Unnamed change", from: text(c.from), to: text(c.to) }));
+    if (!action || !target || changes.length === 0) return <EmptyState title="Nothing to approve yet" hint="Give the action, where it happens and at least one change." />;
+    const undo = str(props.undo);
+    const seen = { action, target, changes, undo };
+    return (
+      <section className="bbui bbui-planning-approval" aria-label="Approval">
+        <div>
+          <p className="bbui-head">{action}</p>
+          <p className="bbui-planning-meta">
+            <span className="bbui-label">Where: <span className="bbui-planning-target">{target}</span></span>
+            {props.risk === "high" ? <State icon={TriangleAlert} tone="warn">High risk</State> : props.risk ? <span className="bbui-label">{humanize(props.risk)} risk</span> : null}
+          </p>
+        </div>
+        <ul className="bbui-planning-changes" aria-label="What changes">
+          {changes.map((c, i) => (
+            <li key={i}>
+              <span>{c.what}</span>
+              {c.from || c.to ? (
+                <span className="bbui-planning-change">
+                  {c.from ? <><span className="bbui-sr">from </span><del>{c.from}</del></> : null}
+                  {c.from && c.to ? <ArrowRight size={14} strokeWidth={1.75} aria-hidden /> : null}
+                  {c.to ? <><span className="bbui-sr"> to </span><ins>{c.to}</ins></> : null}
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+        {undo ? (
+          <p className="bbui-planning-undo"><Undo2 size={14} strokeWidth={1.75} aria-hidden /><span><span className="bbui-label">To undo: </span>{undo}</span></p>
+        ) : (
+          <p className="bbui-planning-undo" data-missing><TriangleAlert size={14} strokeWidth={1.75} aria-hidden />{NO_UNDO}</p>
+        )}
+        <Sendbar
+          card={card}
+          actions={[
+            { label: "Approve this change", text: approvalText("Approved", seen), primary: true },
+            { label: "Don't approve", text: approvalText("Not approved", seen) },
           ]}
         />
       </section>
@@ -1349,6 +1412,8 @@ p = Plan([
   PlanStep("Keep 429s out of the cache", "A rate-limited miss must not be cached for a day.", ["web/cache.ts"], "high", "1h"),
   PlanStep("Tests for bucket timing and Retry-After parsing", null, ["web/web.test.ts"], "low", "1.5h")
 ])`,
+  Approval: `root = Stack([a])
+a = Approval("Raise the checkout timeout", "production, checkout-api", [{what: "Request timeout", from: "5 s", to: "30 s"}, {what: "Retries", from: "3", to: "1"}, {what: "Restarts the service, one instance at a time"}], "Set both values back in config/checkout.yml and deploy; about 4 minutes.", "high")`,
   Decision: `root = Stack([d])
 d = Decision([
   DecisionOption("pg-boss", [4, 5, 4, 4], ["Runs on the Postgres we already operate"], ["Polling adds load at high volume"]),
@@ -1392,13 +1457,14 @@ export const planningGroup: ExtraGroup = {
   name: "Time and planning",
   notes: [
     "Dates are yyyy-mm-dd; months yyyy-mm.",
-    "Plan, Decision and Choice put the user's answer in their message box; several in one reply are answered in one message.",
+    "Plan, Approval, Decision and Choice put the user's answer in their message box; several in one reply are answered in one message.",
+    "Approval: list every change, side effects included. Do exactly what the answer repeats and nothing more; if anything in it changes, ask again. It asks the user; it does not replace bb's own permission prompts.",
     'A plan or status that will change while you work: keep it in a file and show it with LiveFile (openui_components has it), so you edit the file and the same card changes.',
     "Offering options to pick from (directions, designs, approaches)? Use Choice, not prose plus Buttons; use Decision only when options score against criteria.",
   ],
   components: [
     Timeline, TimelineItem, Calendar, CalendarEvent, Roadmap, RoadmapItem, Board, BoardItem, Status, StatusItem,
-    Plan, PlanStep, Decision, DecisionOption, Choice, ChoiceOption, Estimate, EstimateTask, Acceptance, AcceptanceCriterion, Milestones, People,
+    Plan, PlanStep, Approval, Decision, DecisionOption, Choice, ChoiceOption, Estimate, EstimateTask, Acceptance, AcceptanceCriterion, Milestones, People,
   ],
   examples,
 };

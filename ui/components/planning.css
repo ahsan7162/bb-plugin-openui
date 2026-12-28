@@ -532,3 +532,17 @@ div.bbui-planning-choice-img { display: grid; place-items: center; aspect-ratio:
 @media (prefers-reduced-motion: reduce) {
   .bbui-planning-dot.bbui-enter, .bbui-planning-path-h.bbui-enter, .bbui-planning-path-v.bbui-enter { animation: none; }
 }
+
+/* Approval: where, before and after, and the way back. */
+.bbui-planning-approval { display: grid; gap: var(--bbui-s3); }
+.bbui-planning-approval p { margin: 0; }
+.bbui-planning-target { color: var(--bbui-ink); font-weight: 500; }
+.bbui-planning-changes { list-style: none; margin: 0; padding: 0; border-block: 1px solid var(--bbui-rule); }
+.bbui-planning-changes > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--bbui-s1) var(--bbui-s3); padding: var(--bbui-s2) 0; overflow-wrap: anywhere; }
+.bbui-planning-changes > li + li { border-top: 1px solid var(--bbui-rule); }
+.bbui-planning-change { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--bbui-s1); min-width: 0; font-family: var(--bbui-mono); font-size: 13px; }
+.bbui-planning-change del { color: var(--bbui-muted); }
+.bbui-planning-change ins { color: var(--bbui-ink); font-weight: 600; text-decoration: none; }
+.bbui-planning-undo { display: flex; gap: var(--bbui-s2); align-items: baseline; }
+.bbui-planning-undo > svg { flex: none; translate: 0 2px; color: var(--bbui-muted); }
+.bbui-planning-undo[data-missing] > svg { color: var(--bbui-warning); }

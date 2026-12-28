@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  dayOf, elbow, humanize, monthGrid, monthOf, moved, normalCdf, normalShape, ordered, personHue, pert, pertShape, rank, shiftMonth, sparkPath, stoneState,
+  approvalText, dayOf, elbow, humanize, monthGrid, monthOf, moved, normalCdf, normalShape, ordered, personHue, pert, pertShape, rank, shiftMonth, sparkPath, stoneState,
   totals, weightedScore, Z90,
 } from "./planning/logic";
 
@@ -113,4 +113,12 @@ test("personHue is a stable 0-7 per name, ignoring case and spacing, and spreads
   const hues = Array.from({ length: 200 }, (_, i) => personHue(`Person ${i}`));
   assert.ok(hues.every((h) => Number.isInteger(h) && h >= 0 && h < 8));
   for (let h = 0; h < 8; h++) assert.ok(hues.filter((x) => x === h).length > 15, `hue ${h} is used`);
+});
+
+test("an approval says what was approved, so one changed value is another approval", () => {
+  const card = { action: "Raise the timeout", target: "production", changes: [{ what: "Timeout", from: "5 s", to: "30 s" }, { what: "Restarts the service" }], undo: "Set it back" };
+  const said = approvalText("Approved", card);
+  assert.equal(said, "Approved: Raise the timeout\nWhere: production\nChanges:\n- Timeout: 5 s → 30 s\n- Restarts the service\nUndo: Set it back");
+  for (const other of [{ ...card, target: "staging" }, { ...card, undo: undefined }, { ...card, changes: [{ what: "Timeout", from: "5 s", to: "60 s" }, card.changes[1]!] }]) assert.notEqual(approvalText("Approved", other), said);
+  assert.match(approvalText("Not approved", { ...card, undo: undefined }), /^Not approved: [\s\S]*No way to undo/);
 });

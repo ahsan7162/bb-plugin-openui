@@ -7,6 +7,7 @@ Agents put OpenUI Lang blocks in their replies wherever a picture beats a paragr
 - **Answers, not just charts**: Focus marks what a chart is about (a highlight, a target line, notes, a story in steps), with KPI tiles, insight cards and head-to-head comparisons. Click a point, slice, row, node or word to ask the agent about it.
 - **Numbers and graphs**: gauges, sparklines, treemaps, heatmaps, funnels, Sankey flows, waffles, rings, candlesticks, sunbursts, network graphs, ridgelines, word clouds and Mermaid diagrams.
 - **Decisions you can click**: weighted comparisons that re-rank live, options to pick from, and plans you approve before work starts. Your answer goes into your message box, together with any others, and you send it when ready.
+- **Approvals and commands**: a risky change shows what it does, where and how to undo it before you say yes. A command you should run yourself is typed in a terminal for you, and runs only when you press Enter there.
 - **Questions the agent waits on**: when it can't go on without your answer, the agent opens a form above the message box. Send it and the agent carries on at once, or skip it.
 - **Cards that update in place**: a plan or the status of a long job lives in a file, and the card changes as the agent edits it. A changed plan asks for your approval again.
 - **Pinned cards**: keep up to five cards above the message box, such as the status of a long job. One in a file can alert you when a number passes a limit. A Cards page lists the ones you have seen.
