@@ -31,6 +31,7 @@ import { takeClicked } from "./ui/components/stock";
 import { PageSize } from "./ui/components/table";
 import { DiagramView } from "./ui/Diagram";
 import { FenceContext, SCOPE_ROOT } from "./ui/data";
+import { registerAsCard } from "./ui/ascard";
 import { ASK_FORM } from "./ui/ask";
 import type { rpcContract } from "./server";
 import { useProgramState, useSharedState } from "./ui/keep";
@@ -474,4 +475,5 @@ export default definePluginApp((app) => {
   app.slots.fileOpener({ id: "table", title: "Table to sort and search", extensions: ["csv"], component: CsvFile });
   app.slots.fileOpener({ id: "card", title: "Card", extensions: ["openui", "xml", "info"], component: CardFile });
   app.slots.pendingInteraction({ id: ASK_FORM, component: Ask });
+  registerAsCard(app);
 });

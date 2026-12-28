@@ -1,0 +1,48 @@
+// "Show as a card" on a reply that is plain text: asks the agent for the same thing as a card, in the message box.
+import { toast } from "sonner";
+import type { PluginAppBuilder, PluginComposerApi } from "@get-bb/plugin-sdk/app";
+import { locate, swap } from "./outbox";
+
+const CARD = /^\s*(`{3,}|~{3,})openui(-lang)?\b/m;
+const MAX_QUOTE = 120;
+
+/** Whether a reply already shows a card. */
+export const hasCard = (reply: string) => CARD.test(reply);
+
+/** What the user asks: about the words they selected, or about a whole reply, named by its first words. */
+export function askForCard(reply: string, selected?: string): string {
+  if (selected?.trim()) return `Show this as a card:\n\n${selected.trim().split("\n").map((line) => `> ${line}`.trimEnd()).join("\n")}`;
+  const words = reply
+    .replace(/^\s*(`{3,}|~{3,})[^\n]*\n[\s\S]*?(^\s*\1[^\n]*$|$(?![\s\S]))/gm, "")
+    .split("\n")
+    .map((line) => line.replace(/^[\s#>*+-]+/, "").replace(/[*_`]/g, "").trim())
+    .find((line) => /[\p{L}\p{N}]/u.test(line));
+  if (!words) return "Show your reply as a card.";
+  return `Show your reply that starts "${words.length > MAX_QUOTE ? `${words.slice(0, MAX_QUOTE - 1).trimEnd()}…` : words}" as a card.`;
+}
+
+function write(composer: PluginComposerApi | null, text: string): void {
+  if (!composer) return void toast("Open the thread to ask for a card");
+  composer.replace((draft) => (locate(draft.text, text) >= 0 ? draft : swap(draft, null, text)));
+  composer.focus();
+}
+
+type Message = { role: "assistant" | "user"; text: string };
+type Item = { message: Message; composer: PluginComposerApi | null };
+type MessageAction = Parameters<PluginAppBuilder["slots"]["messageAction"]>[0];
+
+export function registerAsCard(app: PluginAppBuilder): void {
+  const action = { id: "as-card", title: "Show as a card", icon: "AppWindow" };
+  try {
+    // Only on replies, and not on one that has a card. The pinned SDK's types know the older form below alone.
+    app.slots.messageAction({
+      ...action,
+      experimental_item: ({ message, composer }: Item) =>
+        message.role === "assistant" && composer && !hasCard(message.text) ? { label: action.title, run: () => write(composer, askForCard(message.text)) } : null,
+      experimental_selectionItem: ({ message, composer, selection }: Item & { selection: { text: string; markdown: string } }) =>
+        composer ? { label: action.title, run: () => write(composer, askForCard(message.text, selection.markdown || selection.text)) } : null,
+    } as unknown as MessageAction);
+  } catch {
+    app.slots.messageAction({ ...action, run: ({ message, composer, selectedText }) => write(composer, askForCard(message.text, selectedText)) });
+  }
+}
