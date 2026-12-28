@@ -3,17 +3,18 @@
 // the block. A block without a Look renders exactly as before. Shared by app.tsx and the preview harness.
 import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { experimental_copyToClipboard } from "@get-bb/plugin-sdk/app";
+import { experimental_copyToClipboard, experimental_saveFile } from "@get-bb/plugin-sdk/app";
 import { ThemeProvider, useTheme, type Theme } from "@openuidev/react-ui";
 import { Copy, Maximize2, MessageSquarePlus, Minimize2, Pin, PinOff } from "lucide-react";
 import { asText } from "./astext";
-import { blockImage } from "./capture";
+import { blockImage, blockPage } from "./capture";
 import { CommentLayer } from "./Comment";
 import { SCOPE_ROOT, ScopeContext, useScopeId } from "./data";
 import { loadFont } from "./fonts";
 import { resolveLook, type LookInput, type ResolvedLook } from "./look";
 import { createSight, SightContext } from "./live";
 import { MotionContext, useFenceMotion } from "./motion";
+import { fileNameOf } from "./title";
 import { lookTheme } from "./theme";
 
 const isCssColor = (css: string) => typeof CSS !== "undefined" && CSS.supports("color", css);
@@ -102,6 +103,7 @@ export function LookFence({
   motionKey = "",
   streaming = false,
   onSave,
+  titled,
   pin,
   onComment,
   children,
@@ -114,6 +116,8 @@ export function LookFence({
   streaming?: boolean;
   /** Saves the block's image when the clipboard refuses it; with it, the block gets Open wide and the copy menu. */
   onSave?: (png: Blob) => Promise<unknown>;
+  /** What the block is called, for a file saved from it. */
+  titled?: () => string;
   /** Keeps the block above the message box, or lets it go; says what to show when it could not. */
   pin?: { on: boolean; toggle: () => Promise<string> };
   /** Puts a comment on one part of the block in the user's message; `about` is empty for the whole block. */
@@ -192,6 +196,15 @@ export function LookFence({
     );
   };
 
+  const savePage = () => {
+    const fence = frame.current;
+    if (!fence) return;
+    const title = titled?.() || "Card";
+    blockPage(fence, title)
+      .then((blob) => experimental_saveFile({ fileName: fileNameOf(title, "html"), blob }))
+      .then((outcome) => say(outcome === "started" ? "Saved" : "Could not save"), () => say("Could not save"));
+  };
+
   const tools = onSave && !streaming ? (
     <div className="bbui-tools" data-bbui-toolbar="">
       {said ? <span className="bbui-tools-said">{said}</span> : null}
@@ -209,7 +222,7 @@ export function LookFence({
       <button ref={opener} type="button" aria-label={wide ? "Close wide view" : "Open wide"} title={wide ? "Close wide view (Esc)" : "Open wide"} onClick={() => (wide ? setWide(false) : open())}>
         {wide ? <Minimize2 size={15} strokeWidth={1.75} aria-hidden={true} /> : <Maximize2 size={15} strokeWidth={1.75} aria-hidden={true} />}
       </button>
-      <CopyMenu items={[["Copy as text", copyText], ["Copy as image", copyImage]]} />
+      <CopyMenu items={[["Copy as text", copyText], ["Copy as image", copyImage], ["Save as web page", savePage]]} />
     </div>
   ) : null;
 

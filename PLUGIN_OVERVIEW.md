@@ -19,7 +19,7 @@ Agents put OpenUI Lang blocks in their replies wherever a picture beats a paragr
 - **Looks**: seven presets or your own accent, colours and fonts, with five bundled display faces loaded only when named.
 - **Build your own**: when nothing fits, the agent draws a component from boxes, text and shapes with CSS scoped to the block, and can reuse it later in the thread.
 
-Every finished block can be pinned, opened wide, or copied as text or as an image. Blocks you watched stream in play a short entrance once; blocks from history show their final state. Agents fetch a component's details only when they need it, so the always-on prompt stays small.
+Every finished block can be pinned, opened wide, copied as text or as an image, or saved as a web page. Blocks you watched stream in play a short entrance once; blocks from history show their final state. Agents fetch a component's details only when they need it, so the always-on prompt stays small.
 
 The full component list and screenshots are in the [README](https://github.com/ahsan7162/bb-plugin-openui#readme).
 

@@ -292,7 +292,7 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
   if (failed && !streaming) return broken;
   return (
     <FenceContext.Provider value={fence}>
-      <LookFence look={look} dark={dark} theme={theme} motionKey={motionKey} streaming={streaming} onSave={save} pin={pin} onComment={pinnable ? onComment : undefined}>
+      <LookFence look={look} dark={dark} theme={theme} motionKey={motionKey} streaming={streaming} onSave={save} titled={() => titleOf(root.current)} pin={pin} onComment={pinnable ? onComment : undefined}>
         <div ref={body} style={SCOPE_ROOT}>
         <ProgramView
           key={turn}
