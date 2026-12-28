@@ -79,10 +79,11 @@ function labelAsText(box: SVGForeignObjectElement): SVGElement {
 
 /** The diagram as a file, on `background`; whole, even while part of it is faded. */
 export function diagramFile(svg: SVGSVGElement, background: string): string {
-  const faded = svg.hasAttribute("data-bbui-focus");
-  const picked = svg.querySelector("[aria-pressed='true']");
-  svg.removeAttribute("data-bbui-focus");
-  picked?.setAttribute("aria-pressed", "false");
+  // Focus, pick and play marks come off for the copy, all at once, and go back after it.
+  const marks = [svg, ...Array.from(svg.querySelectorAll("[aria-pressed='true'], [data-bbui-now]"))].flatMap((el) =>
+    ["data-bbui-focus", "aria-pressed", "data-bbui-now"].filter((name) => el.hasAttribute(name)).map((name) => [el, name, el.getAttribute(name)!] as const),
+  );
+  marks.forEach(([el, name]) => el.removeAttribute(name));
   try {
     const copy = svg.cloneNode(true) as SVGSVGElement;
     const from = Array.from(svg.querySelectorAll("*"));
@@ -122,7 +123,6 @@ export function diagramFile(svg: SVGSVGElement, background: string): string {
     copy.prepend(make("rect", { x: round(view.x), y: round(view.y), width: round(view.width), height: round(view.height), ...paint("fill", background) }));
     return new XMLSerializer().serializeToString(copy);
   } finally {
-    svg.toggleAttribute("data-bbui-focus", faded);
-    picked?.setAttribute("aria-pressed", "true");
+    marks.forEach(([el, name, value]) => el.setAttribute(name, value));
   }
 }

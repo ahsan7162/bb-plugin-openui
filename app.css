@@ -165,15 +165,22 @@ html[data-bbui-viewer] > body > [role="dialog"][aria-modal="true"] { z-index: 10
 .openui-diagram-box { position: relative; }
 /* shortcut: 96px clears bb 0.52's three buttons; re-measure if it adds one. */
 .openui-diagram-tools { position: absolute; right: 96px; bottom: 0; z-index: 1; display: flex; padding: 2px; border-radius: var(--radius); background: var(--card); transition: opacity 0.15s; }
-.openui-diagram-tools > button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--bbui-r-control, 6px); background: none; color: var(--muted-foreground); cursor: pointer; }
-.openui-diagram-tools > button:focus-visible { outline: 2px solid var(--bbui-ring, var(--ring)); outline-offset: -2px; }
+:is(.openui-diagram-tools, .openui-diagram-player) > button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--bbui-r-control, 6px); background: none; color: var(--muted-foreground); cursor: pointer; }
+:is(.openui-diagram-tools, .openui-diagram-player) > button:focus-visible { outline: 2px solid var(--bbui-ring, var(--ring)); outline-offset: -2px; }
 @media (hover: hover) {
-  .openui-diagram-tools > button:hover { color: var(--card-foreground); }
+  :is(.openui-diagram-tools, .openui-diagram-player) > button:hover:not(:disabled) { color: var(--card-foreground); }
   .openui-diagram-box:not(:hover):not(:focus-within) :is([class~="justify-between"], .openui-diagram-tools) { opacity: 0; }
 }
 .openui-diagram [class~="bg-surface-recessed"] > [class~="overflow-x-auto"] { padding: 4px 0 0; }
 /* Tall diagrams stay readable inline; the expand button shows them full size. */
 .openui-diagram svg[aria-roledescription] { max-height: 480px; }
+
+/* Play: a bar under the picture; the link of this step in the accent colour. */
+.openui-diagram-player { display: flex; align-items: center; gap: 2px; margin-top: 8px; padding: 2px; border: 1px solid var(--border); border-radius: calc(var(--radius) + 2px); font: 500 13px/1.4 var(--font-sans); }
+.openui-diagram-player > button:disabled { opacity: .35; cursor: default; }
+.openui-diagram-count { flex: none; margin: 0 8px 0 4px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.openui-diagram-said { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.openui-diagram svg[aria-roledescription] [data-bbui-now] { stroke: var(--bbui-accent, var(--primary)) !important; stroke-width: 2.5px !important; }
 
 /* Explore: click a box and what it isn't connected to fades (ui/diagram/graph.ts marks the parts). */
 .openui-diagram svg[aria-roledescription] [role="button"] { cursor: pointer; outline: none; }

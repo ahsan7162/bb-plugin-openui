@@ -26,15 +26,18 @@ export function partAt(point: { x: number; y: number }, parts: Pick<Part, "box">
   return best;
 }
 
+const holds = ({ parts }: Graph, frame: number, inner: number) => {
+  const [f, b] = [parts[frame]!.box, parts[inner]!.box];
+  return frame !== inner && !!f && !!b && b.left >= f.left - 1 && b.right <= f.right + 1 && b.top >= f.top - 1 && b.bottom <= f.bottom + 1;
+};
+/** A frame is lit with any box in it. */
+function addFrames(graph: Graph, lit: Set<number>): void {
+  for (const f of graph.frames) if ([...lit].some((n) => !graph.frames.has(n) && holds(graph, f, n))) lit.add(f);
+}
+
 /** What lights with part `i`: itself, its links and the parts they reach; what a lit frame holds, and the frames around it. */
 export function around(graph: Graph, i: number): { parts: Set<number>; links: Set<number> } {
-  const { parts: all, frames } = graph;
-  const holds = (frame: number, inner: number) => {
-    const [f, b] = [all[frame]!.box, all[inner]!.box];
-    return frame !== inner && !!f && !!b && b.left >= f.left - 1 && b.right <= f.right + 1 && b.top >= f.top - 1 && b.bottom <= f.bottom + 1;
-  };
-  const ids = all.map((_, n) => n);
-  const own = new Set([i, ...(frames.has(i) ? ids.filter((n) => holds(i, n)) : [])]);
+  const own = new Set([i, ...(graph.frames.has(i) ? graph.parts.map((_, n) => n).filter((n) => holds(graph, i, n)) : [])]);
   const links = new Set<number>();
   const lit = new Set(own);
   graph.links.forEach((l, n) => {
@@ -43,8 +46,26 @@ export function around(graph: Graph, i: number): { parts: Set<number>; links: Se
     links.add(n);
     ends.forEach((e) => lit.add(e));
   });
-  for (const f of frames) if (ids.some((n) => lit.has(n) && !frames.has(n) && holds(f, n))) lit.add(f);
+  addFrames(graph, lit);
   return { parts: lit, links };
+}
+
+/** The first links up to `step`, with what they join; a part no link reaches is there from the start. */
+export function upTo(graph: Graph, step: number): { parts: Set<number>; links: Set<number> } {
+  const joined = (links: Link[]) => new Set(links.flatMap((l) => [l.from, l.to]).filter((e): e is number => e !== null));
+  const reached = joined(graph.links);
+  const parts = joined(graph.links.slice(0, step + 1));
+  graph.parts.forEach((_, i) => !reached.has(i) && !graph.frames.has(i) && parts.add(i));
+  addFrames(graph, parts);
+  return { parts, links: new Set(graph.links.slice(0, step + 1).keys()) };
+}
+
+/** What happens in one step: "Build → Tests pass?: yes". */
+export function stepText(graph: Graph, step: number): string {
+  const link = graph.links[step];
+  if (!link) return "";
+  const [from, to] = [link.from, link.to].map((i) => (i === null ? "" : graph.parts[i]!.name));
+  return `${[from, to].filter(Boolean).join(" → ")}${link.label ? `: ${link.label}` : ""}`;
 }
 
 /** A part's connections as a sentence, for a screen reader. */
@@ -86,6 +107,9 @@ function ends(path: SVGGraphicsElement): [DOMPoint, DOMPoint] | null {
 export const handles = (svg: Element) =>
   svg.querySelector("[data-et='edge'], [data-et='message']") ? Array.from(svg.querySelectorAll(".node, .cluster, [data-et='participant']")) : [];
 
+/** How many steps a diagram plays in: one per link, for the kinds that happen in order. shortcut: Mermaid draws links as written, but a nested frame's after the rest. */
+export const stepCount = (svg: Element) => (/^(flowchart|sequence|stateDiagram)/.test(svg.getAttribute("aria-roledescription") ?? "") ? svg.querySelectorAll("[data-et='edge'], [data-et='message']").length : 0);
+
 /** Boxes in `handles` order, with links measured where they are on screen now; a picture that isn't shown has none. */
 export function readGraph(svg: Element): Graph {
   const frames = new Set<number>();
@@ -114,12 +138,9 @@ export function readGraph(svg: Element): Graph {
   return { parts, links, frames };
 }
 
-/** Marks what stays bright; the styles fade every other part. Null puts the whole picture back. */
-export function light(svg: Element, graph: Graph | null, lit: { parts: Set<number>; links: Set<number> } | null): void {
-  svg.querySelectorAll("[data-bbui-part]").forEach((el) => {
-    el.removeAttribute("data-bbui-part");
-    el.removeAttribute("data-bbui-lit");
-  });
+/** Marks what stays bright, and the link in play (`now`); the styles fade every other part. Null puts the whole picture back. */
+export function light(svg: Element, graph: Graph | null, lit: { parts: Set<number>; links: Set<number> } | null, now?: number): void {
+  svg.querySelectorAll("[data-bbui-part]").forEach((el) => ["data-bbui-part", "data-bbui-lit", "data-bbui-now"].forEach((name) => el.removeAttribute(name)));
   svg.toggleAttribute("data-bbui-focus", !!graph && !!lit);
   if (!graph || !lit) return;
   const mark = (els: Element[], on: boolean) => els.forEach((el) => {
@@ -128,4 +149,5 @@ export function light(svg: Element, graph: Graph | null, lit: { parts: Set<numbe
   });
   graph.parts.forEach((p, i) => mark(p.els, lit.parts.has(i)));
   graph.links.forEach((l, i) => mark(l.els, lit.links.has(i)));
+  if (now !== undefined) graph.links[now]?.els[0]?.setAttribute("data-bbui-now", "");
 }
