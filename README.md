@@ -125,6 +125,7 @@ Every finished block also has these buttons on hover: **Pin**, **Comment on a pa
 | Waffle | Shares as a 10 by 10 grid, so "7 in 10" reads at a glance. |
 | Rings | Progress toward targets as nested rings, fitness-watch style. |
 | LiquidGauge | A level as a round tank filled to it, e.g. storage used. |
+| Simulation | Amounts that change step by step (a rumour, a loan, a cooling cup), with Play, Pause, Step and a slider; inputs in the card can change the run. |
 | Plot | Curves from formulas such as `sin(x)` or `a x^2 + 1`; Sliders and Steppers can bend them, and the pointer reads values. |
 | Candlestick | Open, high, low and close per period, the last close tagged on the axis. |
 | Versus | Two things head to head with mirrored bars per attribute, each winner marked. |
@@ -171,8 +172,8 @@ Every finished block also has these buttons on hover: **Pin**, **Comment on a pa
 | Json | Collapsible JSON explorer for an inline value (object, array, or a string holding JSON); the user can copy any path or value. |
 | Diff | One file's unified diff (a patch with ---/+++ and @@ hunks); language names the file type when the patch has no file headers. |
 | Compare | Before and after, or reference against candidates: images side by side, as a wipe, a blink or the pixels that changed; the first image is the reference. |
-| Hotspots | Numbered pins on an image (https URL or thread file path); selecting a pin shows its text. |
 | Parts | A line drawing you explore part by part: press the wheel of a bike and it lights up, with its text under the drawing. |
+| Hotspots | Numbered pins on an image (https URL or thread file path); selecting a pin shows its text. |
 | Sources | Numbered list of cited web pages, matching [1], [2] in the text; opens them in BB's browser. |
 | Entity | A product, place, person or organisation at a glance: facts is an object of label to value; image is an https URL or thread file path. |
 

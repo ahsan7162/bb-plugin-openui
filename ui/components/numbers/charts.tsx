@@ -8,7 +8,7 @@ import { AreaChartCondensed, BarChartCondensed, LineChartCondensed } from "@open
 import { z } from "zod/v4";
 import { Markdown } from "@get-bb/plugin-sdk/app";
 import { SCOPE_ROOT, useScopeId } from "../../data";
-import { chartTable } from "../../astext";
+import { chartTable, saysAs } from "../../astext";
 import { drawsRows } from "../../parts";
 import { Button, EmptyState, Skeleton, cx, fmt, useDrawIn, useAsk, useStreaming } from "../kit";
 import { FocusedRow } from "../table";
@@ -223,7 +223,7 @@ export const detailOf = (details: Emphasis["details"], label: string) => (detail
 /** What is under a chart whose points can be pressed: the hint that some have more to say, or the picked one's words and question. */
 function Picked({ label, value, story, onAsk, askText, onClear, what }: { label: string | null; value: string; story: Emphasis; askText: string | null; onAsk: () => void; onClear: () => void; what: string }) {
   const streaming = useStreaming();
-  if (label === null) return story.details && !streaming ? <p className="bbui-label">Press a {what} for more about it.</p> : null;
+  if (label === null) return story.details && !streaming ? <p ref={saysAs(() => Object.entries(story.details ?? {}).map(([at, text]) => `- **${at}**: ${text}`).join("\n"))} className="bbui-label">Press a {what} for more about it.</p> : null;
   const detail = detailOf(story.details, label);
   return (
     <div className="bbui-numbers-focus-ask">

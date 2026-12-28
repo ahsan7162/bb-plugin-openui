@@ -453,6 +453,12 @@
 .bbui-numbers-plot .bbui-numbers-grid[data-zero] { stroke: var(--bbui-muted); }
 .bbui-numbers-plot-line { fill: none; background: none; stroke: var(--bbui-cat); stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; }
 .bbui-numbers-plot-point { stroke: var(--bbui-ink); stroke-opacity: .4; stroke-width: 1px; }
+.bbui-numbers-simulation svg { display: block; }
+.bbui-numbers-simulation circle { fill: var(--bbui-cat); }
+.bbui-numbers-simulation-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bbui-s2); }
+.bbui-numbers-simulation-bar > input { flex: 1 1 140px; min-width: 0; height: 24px; margin: 0; accent-color: var(--bbui-accent); cursor: pointer; }
+.bbui-numbers-simulation-bar > input:focus-visible { outline: 2px solid var(--bbui-ring); outline-offset: 2px; border-radius: var(--bbui-r-control); }
+.bbui-numbers-simulation-bar > .bbui-label { min-width: 9ch; text-align: end; font-variant-numeric: tabular-nums; }
 .bbui-numbers-plot-key { display: flex; flex-wrap: wrap; gap: var(--bbui-s1) var(--bbui-s4); margin: 0; padding: 0; list-style: none; min-height: 20px; font: var(--bbui-small); color: var(--bbui-muted); font-variant-numeric: tabular-nums; }
 .bbui-numbers-plot-key > li { display: inline-flex; align-items: center; gap: var(--bbui-s2); }
 .bbui-numbers-plot-key strong { font-weight: 600; color: var(--bbui-ink); }

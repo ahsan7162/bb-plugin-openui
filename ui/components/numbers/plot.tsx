@@ -13,7 +13,34 @@ const TOP = 8;
 const BOTTOM = 22; // x labels
 const MAX_FORMULAS = 6;
 /** Four figures are enough to read off a curve. */
-const figure = (v: number) => (Number.isFinite(v) ? fmt(Number(v.toPrecision(4)), { decimals: Math.min(6, decimalsOf([Number(v.toPrecision(4))])) }) : "no value");
+export const figure = (v: number) => (Number.isFinite(v) ? fmt(Number(v.toPrecision(4)), { decimals: Math.min(6, decimalsOf([Number(v.toPrecision(4))])) }) : "no value");
+
+/**
+ * A formula's variables by name. A $var its input hasn't filled yet is a known name without a value: no curve for now,
+ * not an error. A Slider's is a list of one.
+ */
+export const readVars = (vars: Record<string, unknown> | undefined): Record<string, number> =>
+  Object.fromEntries(Object.entries(vars ?? {}).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]).map(([k, v]) => [k, isNum(v) ? v : NaN]));
+
+/** Grid lines with their figures, in the plot's own coordinates. */
+export function Axes({ axis, along, px, py, xName, yName, left, width, top, bottom }: { axis: number[]; along: number[]; px: (v: number) => number; py: (v: number) => number; xName: (v: number) => string; yName: (v: number) => string; left: number; width: number; top: number; bottom: number }) {
+  return (
+    <>
+      {axis.map((v) => (
+        <g key={v}>
+          <line className="bbui-numbers-grid" data-zero={v === 0 || undefined} x1={left} x2={width - 2} y1={py(v)} y2={py(v)} />
+          <text className="bbui-numbers-tick" x={left - 6} y={py(v) + 4} textAnchor="end">{yName(v)}</text>
+        </g>
+      ))}
+      {along.map((v) => (
+        <g key={`x${v}`}>
+          <line className="bbui-numbers-grid" data-zero={v === 0 || undefined} x1={px(v)} x2={px(v)} y1={top} y2={bottom} />
+          <text className="bbui-numbers-tick" x={clamp(px(v), left + textWidth(xName(v)) / 2, width - textWidth(xName(v)) / 2)} y={bottom + 16} textAnchor="middle">{xName(v)}</text>
+        </g>
+      ))}
+    </>
+  );
+}
 
 type Drawing = { text: string; at: (x: number) => number; curve: Curve; error: null } | { text: string; error: string };
 
@@ -30,8 +57,7 @@ export const Plot = defineComponent({
     const [from, to] = [Math.min(...ends), Math.max(...ends)];
     const given = JSON.stringify([props.formulas, props.vars]);
     const drawings = useMemo(() => {
-      // A $var its input hasn't filled yet is a known name without a value: no curve for now, not an error. A Slider's is a list of one.
-      const vars = Object.fromEntries(Object.entries(props.vars ?? {}).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]).map(([k, v]) => [k, isNum(v) ? v : NaN]));
+      const vars = readVars(props.vars);
       return list<unknown>(props.formulas).filter((f): f is string => typeof f === "string" && f.trim() !== "").slice(0, MAX_FORMULAS).map((text): Drawing => {
         try {
           const formula = parseFormula(text, Object.keys(vars));
@@ -77,18 +103,7 @@ export const Plot = defineComponent({
         <div ref={ref}>
           <svg width={width} height={H} role="img" tabIndex={0} aria-label={`${label || "Plot"}: ${good.map((d) => d.text).join("; ")}, for x from ${figure(from)} to ${figure(to)}. Left and right arrows read values.`} onPointerMove={follow} onPointerDown={follow} onPointerLeave={() => setPoint(null)} onBlur={() => setPoint(null)} onKeyDown={onKeyDown}>
             <clipPath id={clip}><rect x={left} y={TOP - 2} width={plotW} height={H - TOP - BOTTOM + 4} /></clipPath>
-            {axis.values.map((v) => (
-              <g key={v}>
-                <line className="bbui-numbers-grid" data-zero={v === 0 || undefined} x1={left} x2={left + plotW} y1={py(v)} y2={py(v)} />
-                <text className="bbui-numbers-tick" x={left - 6} y={py(v) + 4} textAnchor="end">{yName(v)}</text>
-              </g>
-            ))}
-            {along.map((v) => (
-              <g key={v}>
-                <line className="bbui-numbers-grid" data-zero={v === 0 || undefined} x1={px(v)} x2={px(v)} y1={TOP} y2={H - BOTTOM} />
-                <text className="bbui-numbers-tick" x={clamp(px(v), left + textWidth(xName(v)) / 2, width - textWidth(xName(v)) / 2)} y={H - 6} textAnchor="middle">{xName(v)}</text>
-              </g>
-            ))}
+            <Axes axis={axis.values} along={along} px={px} py={py} xName={xName} yName={yName} left={left} width={width} top={TOP} bottom={H - BOTTOM} />
             <Drawn>
               <g className="bbui-numbers-fade" clipPath={`url(#${clip})`}>
                 {drawings.map((d, i) => d.error === null ? <path key={i} className={`bbui-numbers-plot-line ${cat(i)}`} d={d.curve.lines.map((line) => `M${line.map(at).join("L")}`).join("")} /> : null)}

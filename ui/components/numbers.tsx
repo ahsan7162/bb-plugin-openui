@@ -11,6 +11,7 @@ import { Insight, LiquidGauge, SparkCard, SparkMarks } from "./numbers/tiles";
 import { Rings, Versus, Waffle } from "./numbers/shares";
 import { Candlestick } from "./numbers/candles";
 import { Plot } from "./numbers/plot";
+import { Simulation } from "./numbers/simulation";
 import type { ExtraGroup } from "./types";
 import {
   arc,
@@ -1311,10 +1312,10 @@ export const numbersGroup: ExtraGroup = {
     "For bar, line, area, pie, radar and scatter charts and tables use the built-ins; these cover KPI tiles, levels, shares, distributions, matrices, flows, overlaps and targets.",
     'Object arguments are written inline: Funnel([{label: "Visited", value: 1200}, {label: "Paid", value: 90}]).',
     "Focus(chart, emphasis, $selected): highlight is a label or a series name; notes point at labels; ask fills {label}, {series} and {value} and shows a button once a point is clicked; goodWhen colours the first-to-last change; a shared $selected links charts. details: {Wed: \"The **launch post** went out at 9.\"} opens under a bar, point, slice or row when it is pressed, by its label (a Table row's first cell): keep the card short and put the reasons there. For a forecast or an estimate, range: {low: [null, null, 40, 38], high: [null, null, 52, 60], label: \"80% range\"} shades between them on a LineChart (no other chart), one value per label and null where there is no doubt. steps go fourth: Focus(chart, {target: 400}, null, [{title, text, highlight, notes}]).",
-    "Plot formulas know + - * / ^, brackets, pi, e, sin cos tan asin acos atan sinh cosh tanh exp ln log (base 10) log2 sqrt cbrt abs sign floor ceil round min max. y = in front is fine.",
+    "Plot formulas know + - * / ^, brackets, pi, e, sin cos tan asin acos atan sinh cosh tanh exp ln log (base 10) log2 sqrt cbrt abs sign floor ceil round min max. y = in front is fine. Simulation takes the same formulas for next, up to 500 steps; each reads the step before, so an amount that only shrinks still has to be written out: \"left - 5\".",
     "KPI tiles: several SparkCards in a Grid, e.g. Grid([a, b, c, d], 4).",
   ],
-  components: [Progress, Gauge, Sparkline, SegmentedBar, SegmentedBarPart, CalendarHeatmap, Treemap, Histogram, BoxPlot, Heatmap, Funnel, KeyValue, Grid, Sankey, Quadrant, Bullet, Venn, Bridge, Focus, SparkCard, Insight, Waffle, Rings, LiquidGauge, Candlestick, Versus, Plot],
+  components: [Progress, Gauge, Sparkline, SegmentedBar, SegmentedBarPart, CalendarHeatmap, Treemap, Histogram, BoxPlot, Heatmap, Funnel, KeyValue, Grid, Sankey, Quadrant, Bullet, Venn, Bridge, Focus, SparkCard, Insight, Waffle, Rings, LiquidGauge, Candlestick, Versus, Plot, Simulation],
   examples: {
     Focus: `root = Stack([title, chart])
 title = TextContent("Signups this week (sample)", "large-heavy")
@@ -1410,6 +1411,11 @@ title = TextContent("Build machine, sample", "large-heavy")
 grid = Grid([disk, memory], 2)
 disk = LiquidGauge(68, 100, "Disk used")
 memory = LiquidGauge(7.2, 8, "Memory", "warn", "GB")`,
+    Simulation: `root = Stack([title, run, spread])
+title = TextContent("How a rumour spreads in a school of 1,000", "large-heavy")
+run = Simulation([{name: "new", start: 999, next: "new - r new heard / 1000", label: "Not heard yet"}, {name: "heard", start: 1, next: "heard + r new heard / 1000", label: "Heard it"}], 60, {r: $r}, "People over the days", "day")
+spread = Stepper("spread", $r, 0.1, 1, 0.1, "How fast it is passed on")
+$r = 0.3`,
     Plot: `root = Stack([wave, size, speed])
 wave = Plot(["a sin(b x)", "a"], 0, 10, {a: $size, b: $speed}, "How size and speed shape a wave")
 size = Stepper("size", $size, 1, 5, 0.5, "Size a")
