@@ -14,7 +14,7 @@ https://github.com/user-attachments/assets/7782c2af-29fb-43af-956a-e492a8bacd75
 
 Everything below is the plugin's own rendering, on bb's dark theme.
 
-<img width="3200" height="2000" alt="01-hero" src="https://github.com/user-attachments/assets/6c91d47d-7570-47a8-9fb0-5b64aba7030d" />
+<img width="3200" height="2000" alt="Three figures with their trends over a bar chart with Friday highlighted" src="screenshots/hero.png" />
 
 **Dashboards**: gauges and charts from numbers the agent already has.
 
@@ -43,6 +43,32 @@ Everything below is the plugin's own rendering, on bb's dark theme.
 **Code and logs**: diffs and build output with errors counted.
 
 <img width="3200" height="2000" alt="08-code" src="https://github.com/user-attachments/assets/07ea66fb-2550-4de6-b5a6-7d01a954790b" />
+
+### New in 0.4
+
+**Approvals and commands**: what changes, where and how to undo it, before you say yes.
+
+<img width="3200" height="2000" alt="An approval with the values before and after, over a command to type in a terminal" src="screenshots/approvals.png" />
+
+**Cards that stay current**: a job's status lives in a file, and the card follows it.
+
+<img width="3200" height="2000" alt="A status card for a long job with four steps and an alert" src="screenshots/live-cards.png" />
+
+**Numbers from your files**: charts and tables read a CSV or JSON file directly.
+
+<img width="3200" height="2000" alt="A bar chart and a sortable table read from sales.csv" src="screenshots/files.png" />
+
+**Review**: comment on the exact line, then send every comment together.
+
+<img width="3200" height="2000" alt="A migration plan with a comment being written on line 6" src="screenshots/review.png" />
+
+**Simulations and formulas**: press play and see it happen.
+
+<img width="3200" height="2000" alt="Two curves of a spreading rumour, stopped at day 26 of 60" src="docs/screenshots/simulation.png" />
+
+**The Playground**: every card, drawn live, to try and change.
+
+<img width="3200" height="2000" alt="A wall of small live cards with a search box and tabs" src="screenshots/playground.png" />
 
 ### New in 0.3
 
