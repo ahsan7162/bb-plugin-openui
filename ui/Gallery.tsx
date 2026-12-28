@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import type { rpcContract } from "../server";
 import { ErrorState, Skeleton } from "./components/kit";
 
-type Item = { name: string; group: string; signature: string; about: string; example: string; live: boolean };
+type Item = { name: string; group: string; signature: string; about: string; example: string; live: boolean; uses: number };
 const START = 'root = Stack([title, chart])\ntitle = TextContent("Try your own", "large-heavy")\nchart = BarChart(["Mon", "Tue", "Wed"], [Series("Orders", [4, 7, 5])])';
 const CHECK_MS = 400;
 
@@ -40,8 +40,8 @@ export function Gallery({ query, draw }: { query: string; draw: (program: string
         {[...groups].map(([group, list]) => (
           <section key={group}>
             <h2>{group}</h2>
-            {list.map(({ name }) => (
-              <button key={name} type="button" aria-pressed={own === null && item?.name === name} onClick={() => (setPicked(name), setOwn(null))}>{name}</button>
+            {list.map(({ name, uses }) => (
+              <button key={name} type="button" aria-pressed={own === null && item?.name === name} onClick={() => (setPicked(name), setOwn(null))}>{name}{uses > 0 ? <small aria-label={`on ${uses} ${uses === 1 ? "card" : "cards"}`} title={`On ${uses} ${uses === 1 ? "card" : "cards"} here`}>{uses}</small> : null}</button>
             ))}
           </section>
         ))}

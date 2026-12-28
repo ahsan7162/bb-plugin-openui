@@ -51,7 +51,7 @@ export function CardsPage({ draw }: { draw: (program: string, name: string) => R
         {views}
         <input type="search" aria-label="Find a component" placeholder="Find a component, such as map or funnel" value={query} onChange={(e) => setQuery(e.target.value)} />
         <Gallery query={query} draw={draw} />
-        <p className="bbui-label">Agents know all of these. Ask for one by name, or say what you want to see. Buttons and forms here send nothing.</p>
+        <p className="bbui-label">Agents know all of these. Ask for one by name, or say what you want to see. Buttons and forms here send nothing. A number says on how many of your cards a component was; it stays on this computer.</p>
       </div>
     );
   }

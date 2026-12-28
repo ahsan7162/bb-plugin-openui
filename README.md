@@ -84,7 +84,7 @@ Answers go to the agent, so don't type a key or password into a block. `ask_open
 
 **Show as a card.** A longer reply that is plain text has this button, and text you select in a reply has it too. It puts the request in your message box; you send it.
 
-**The Gallery** on the Cards page shows every component with a working example, finds one by word ("map", "approve"), and has a box to change an example or try a program of your own. Its buttons and forms send nothing.
+**The Gallery** on the Cards page shows every component with a working example, finds one by word ("map", "approve"), and has a box to change an example or try a program of your own. Its buttons and forms send nothing. A number beside a name says on how many of your cards it was; that count is kept in the plugin's own database, and deleting a thread deletes its part.
 
 **The Cards page** in the sidebar lists the cards of every thread opened since the page was added, so you can find an old one. **Your answers** there lists what you sent from cards and when: picks, forms and approvals, but not password forms or comments. It is kept in the plugin's own data on your machine and goes when the thread is deleted.
 

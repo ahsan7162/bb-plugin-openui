@@ -17,7 +17,7 @@ import { FILE_TOOL, columnProblems, queriesOf, readData } from "./ui/rows";
 import { MAX_TITLE, titleOf } from "./ui/title";
 import { ALERT_EVERY_MS, alertKey, alertsIn, checkAlerts, hasWorkedOutAlert, type Alert } from "./server/alerts";
 import { createCards } from "./server/cards";
-import { chartProblems, filesNamed } from "./server/check";
+import { chartProblems, elementsOf, filesNamed } from "./server/check";
 import { createCli } from "./server/cli";
 import { createDefines } from "./server/defines";
 import { readFeed } from "./server/feeds";
@@ -97,7 +97,7 @@ export const rpcContract = defineRpcContract({
   // The Gallery (server/gallery.ts), and its box for trying a program.
   gallery_list: {
     input: z.object({}),
-    output: z.array(z.object({ name: z.string(), group: z.string(), signature: z.string(), about: z.string(), example: z.string(), live: z.boolean() })),
+    output: z.array(z.object({ name: z.string(), group: z.string(), signature: z.string(), about: z.string(), example: z.string(), live: z.boolean(), uses: z.number() })),
   },
   gallery_check: { input: z.object({ program: z.string().max(MAX_SPEC_CHARS) }), output: z.string() },
   // LiveFile: a program kept in a file, held back while it is cut off or half edited.
@@ -424,7 +424,7 @@ export default (bb: BbPluginApi) => {
       return { ok: true as const };
     },
     card_seen: async ({ threadId, block, program }) => {
-      if (!unfinished(program)) cards.seen(threadId, block, await titleFor(program, threadId));
+      if (!unfinished(program)) cards.seen(threadId, block, await titleFor(program, threadId), elementsOf(parse(program).root).map((el) => el.typeName));
       return { ok: true as const };
     },
     cards_list: async () => {
@@ -436,7 +436,10 @@ export default (bb: BbPluginApi) => {
       return { ok: true as const };
     },
     answers_list: () => cards.answers(),
-    gallery_list: () => gallery((program) => parse(program).root),
+    gallery_list: () => {
+      const uses = cards.uses();
+      return gallery((program) => parse(program).root).map((item) => ({ ...item, uses: uses.get(item.name) ?? 0 }));
+    },
     gallery_check: ({ program }) => checkProgram(program),
     cards_read: async ({ id, cards }) => {
       reads.answer(id, cards);
