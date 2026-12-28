@@ -26,8 +26,8 @@ export function createCli(deps: {
   /** What is wrong with a block; "" when it draws. */
   problemsOf: (spec: string, threadId: string) => Promise<string>;
   titleFor: (spec: string, threadId: string) => Promise<string>;
-  /** What is wrong with the card in a file, the files it only names included; "" when it draws. */
-  checkFile: (file: string, threadId: string) => Promise<string>;
+  /** Whether the card in a file draws, the files it only names included, and what to say of it. */
+  checkFile: (file: string, threadId: string) => Promise<{ ok: boolean; text: string }>;
   docs: (names: string[]) => { text: string; ok: boolean };
 }): PluginCliRegistration {
   return {
@@ -54,8 +54,8 @@ export function createCli(deps: {
       if (!name || more.length > 0) return fail(`Usage: ${known.usage}`);
       const file = cardFile(name, cwd);
       if (command === "check") {
-        const problems = await deps.checkFile(file, threadId);
-        return problems ? fail(problems) : done("OK: the card parses and renders.");
+        const { ok, text } = await deps.checkFile(file, threadId);
+        return ok ? done(text) : fail(text);
       }
       const block = `file:${file}`;
       if (command === "unpin") {

@@ -71,3 +71,36 @@ export function filesNamed(root: unknown): { paths: string[]; problems: string[]
   }
   return { paths: [...paths], problems: [...problems] };
 }
+
+const MAX_SLICES = 6;
+const MAX_ADVICE = 2;
+const EXPRESSIVE = new Set(["CountUp", "Marquee", "Beams", "Spotlight", "Hero", "Celebrate", "Typewriter", "Orbit"]);
+const YES_NO = /^\s*(yes|no|true|false|partial|partly|✓|✔|✅|✗|✘|❌|x|-|–|—)\s*$/i;
+
+/**
+ * Better cards for what a block that already draws is saying. Only shapes that are plain from the program, and never a
+ * reason to refuse one: check_openui adds it to a passing answer.
+ */
+export function adviceOn(root: unknown): string[] {
+  const advice: string[] = [];
+  const all = elementsOf(root);
+  for (const { typeName, props } of all) {
+    const labels = Array.isArray(props.labels) ? props.labels.map(String) : [];
+    if (typeName === "PieChart" && labels.length > MAX_SLICES) advice.push(`PieChart has ${labels.length} slices, too many to compare: HorizontalBarChart, longest first, reads better`);
+    if ((typeName === "LineChart" || typeName === "AreaChart") && (labels.length === 1 || labels.length === 2)) advice.push(`${typeName} has ${count(labels.length, "point")}, which is no trend: use BarChart, or say it in words`);
+    if (typeName === "BarChart" && labels.length > 3 && labels.reduce((sum, label) => sum + label.length, 0) / labels.length > 18) advice.push("BarChart has long labels, which get cut off: HorizontalBarChart gives them room");
+    if ((typeName === "TextContent" || typeName === "MarkDownRenderer") && /^1[.)] .*\n+2[.)] .*\n+3[.)] /m.test(String(props.text ?? props.textMarkdown ?? ""))) advice.push(`${typeName} holds a numbered list: Steps draws it as steps`);
+    if (typeName === "Table" && Array.isArray(props.columns)) {
+      const columns = props.columns.filter(isElement).flatMap((col) => (Array.isArray(col.props.data) && col.props.data.length > 0 ? [{ label: String(col.props.label), data: col.props.data as unknown[] }] : []));
+      const [, a, b] = columns;
+      if (columns.length === 3 && a && b && /^(before|old|was|from)\b/i.test(a.label) && /^(after|new|now|to)\b/i.test(b.label) && [...a.data, ...b.data].every((cell) => typeof cell === "number")) {
+        advice.push(`Table compares ${a.label} and ${b.label}: Versus shows how far apart they are, and which is better`);
+      } else if (columns.filter((col) => col.data.every((cell) => typeof cell === "boolean" || (typeof cell === "string" && YES_NO.test(cell)))).length > 1) {
+        advice.push("Table is mostly yes and no: FeatureMatrix draws the marks and can show only the differences");
+      }
+    }
+  }
+  const effects = all.filter((el) => EXPRESSIVE.has(el.typeName));
+  if (effects.length > 1) advice.push(`${effects.map((el) => el.typeName).join(" and ")} compete for attention: keep one`);
+  return [...new Set(advice)].slice(0, MAX_ADVICE);
+}

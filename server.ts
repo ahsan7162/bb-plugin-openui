@@ -17,7 +17,7 @@ import { FILE_TOOL, columnProblems, queriesOf, readData } from "./ui/rows";
 import { MAX_TITLE, titleOf } from "./ui/title";
 import { ALERT_EVERY_MS, alertKey, alertsIn, checkAlerts, hasWorkedOutAlert, type Alert } from "./server/alerts";
 import { createCards } from "./server/cards";
-import { chartProblems, elementsOf, filesNamed } from "./server/check";
+import { adviceOn, chartProblems, elementsOf, filesNamed } from "./server/check";
 import { createCli } from "./server/cli";
 import { createDefines } from "./server/defines";
 import { readFeed } from "./server/feeds";
@@ -197,6 +197,9 @@ export function componentDocs(names: string[]): { text: string; ok: boolean } {
   return { text: parts.join("\n\n"), ok: unknown.length === 0 };
 }
 
+/** What a check says of a block that draws. */
+const passed = (spec: string) => ["OK: the block parses and renders.", ...adviceOn(parse(spec).root).map((advice) => `Worth a thought, not an error: ${advice}.`)].join("\n");
+
 function wholeProgram(from: string, program: string, sha256: string) {
   const problem = program.length > MAX_SPEC_CHARS ? `it is over ${MAX_SPEC_CHARS} characters` : unfinished(program);
   return problem ? { ok: false as const, error: `${from} is not a whole OpenUI program: ${problem}` } : { ok: true as const, program, sha256 };
@@ -352,7 +355,9 @@ export default (bb: BbPluginApi) => {
     docs: componentDocs,
     checkFile: async (path, threadId) => {
       const file = await readThreadFile(bb, threadId, path, MAX_SPEC_CHARS * 4);
-      return file.ok === true ? check(file.content, threadId) : file.ok === false ? `${path}: ${file.error}` : "";
+      if (file.ok !== true) return { ok: false, text: file.ok === false ? `${path}: ${file.error}` : "" };
+      const text = await check(file.content, threadId);
+      return { ok: text === "", text: text || passed(file.content) };
     },
   }));
 
@@ -380,7 +385,7 @@ export default (bb: BbPluginApi) => {
     presentation: { label: { pending: "Checking OpenUI", completed: "Checked OpenUI" }, suppress: true },
     async execute({ spec }, context) {
       const text = await check(spec, context.threadId);
-      return { content: [{ type: "text", text: text || "OK: the block parses and renders." }], isError: text !== "" };
+      return { content: [{ type: "text", text: text || passed(spec) }], isError: text !== "" };
     },
   });
 
