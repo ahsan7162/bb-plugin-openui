@@ -6,6 +6,7 @@ import path from "node:path";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 
 export const THREAD_STORAGE_PREFIX = "$BB_THREAD_STORAGE/";
+export const NOT_FOUND = "file not found";
 export const MAX_TEXT_BYTES = 2 * 1024 * 1024;
 export const MAX_MEDIA_BYTES = 10 * 1024 * 1024;
 
@@ -78,7 +79,7 @@ export async function readThreadFile(bb: BbPluginApi, threadId: string, requeste
       return { ok: true, content: result.content, encoding: result.contentEncoding, sha256: result.sha256 };
     } catch (cause) {
       const status = typeof cause === "object" && cause !== null && "status" in cause ? cause.status : null;
-      first ??= { ok: false, error: status === 404 ? "file not found" : cause instanceof Error ? cause.message : String(cause) };
+      first ??= { ok: false, error: status === 404 ? NOT_FOUND : cause instanceof Error ? cause.message : String(cause) };
     }
   }
   return first!;

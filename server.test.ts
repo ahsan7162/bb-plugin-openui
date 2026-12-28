@@ -80,6 +80,17 @@ test("a program in a file is held back while it is half written, not for a small
   for (const n of [0, 12, 30, 45, whole.length - 25, whole.length - 1]) assert.notEqual(unfinished(whole.slice(0, n)), "", `${n} characters`);
 });
 
+test("a chart that draws nothing or a gap is reported, one drawn from a file is not", () => {
+  const chart = (call: string) => checkProgram(`root = Stack([c])\nc = ${call}`);
+  assert.match(chart('BarChart([], [Series("A", [])])'), /no labels/);
+  assert.match(chart('LineChart(["a", "b"], [])'), /no series/);
+  assert.match(chart('LineChart(["a", "b"], [Series("Cost", [1])])'), /Series "Cost" has 1 value for 2 labels/);
+  assert.match(chart('PieChart(["a", "b"], [1, 2, 3])'), /2 labels and 3 values/);
+  assert.match(chart('Table([Col("A", [1, 2]), Col("B", [1])])'), /different lengths.*"A" 2, "B" 1/);
+  assert.equal(chart('Table([Col("A", [1, 2]), Col("B", [3, 4])])'), "");
+  assert.equal(checkProgram('root = Stack([c])\nc = LineChart(s.rows.m, [Series("A", s.rows.a)])\ns = Query("file", {path: "a.csv"})'), "");
+});
+
 test("a block's check reads the files it shows as cards", async () => {
   const files: Record<string, string> = {
     "ok.openui": 'root = Stack([a])\na = TextContent("hi")',
@@ -116,6 +127,17 @@ test("a block's check reads the files it shows as cards", async () => {
   assert.match(await alert("3"), /OK: the block/);
   assert.match(await query('Mutation("file", {path: "sales.csv"})'), /Mutation does nothing here/);
   assert.deepEqual(await harness.callRpc("read_program", { threadId: "t", path: "ok.openui", known: "sha-/work/ok.openui" }), { ok: "same" });
+
+  // A file a card only shows or links to: reported by the check, but a card may be pinned before its log is there.
+  const named = async (call: string) => JSON.stringify(await harness.callAgentTool("check_openui", { spec: `root = Stack([c])\nc = ${call}` }));
+  assert.match(await named('Logs("build.log")'), /build.log: file not found/);
+  assert.match(await named('Moodboard([{src: "shots/a.png"}, {src: "https://x.dev/b.png"}])'), /"shots\/a.png: file not found[^,]*, or fix the path"/);
+  assert.match(await named('Image("Shot", "shots/a.png")'), /use FileImage/);
+  assert.match(await named('Logs("error: all of it went wrong")'), /OK: the block/);
+  assert.match(await named('Snippet("sales.csv")'), /OK: the block/);
+  files["log.openui"] = 'root = Stack([a])\na = Logs("build.log")';
+  assert.equal((await harness.runCli(["pin", "log.openui"], { threadId: "t", cwd: "/work" })).exitCode, 0);
+  assert.equal((await harness.runCli(["unpin", "log.openui"], { threadId: "t", cwd: "/work" })).exitCode, 0);
 
   // The same files, pinned by the agent.
   const run = (...argv: string[]) => harness.runCli(argv, { threadId: "t", cwd: "/work" });

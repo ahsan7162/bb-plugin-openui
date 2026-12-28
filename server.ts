@@ -16,16 +16,18 @@ import { FILE_TOOL, columnProblems, queriesOf, readData } from "./ui/rows";
 import { MAX_TITLE, titleOf } from "./ui/title";
 import { ALERT_EVERY_MS, alertKey, alertsIn, checkAlerts, hasWorkedOutAlert, type Alert } from "./server/alerts";
 import { createCards } from "./server/cards";
+import { chartProblems, filesNamed } from "./server/check";
 import { createCli } from "./server/cli";
 import { createDefines } from "./server/defines";
 import { readFeed } from "./server/feeds";
-import { MAX_MEDIA_BYTES, MAX_TEXT_BYTES, mediaUrls, readThreadFile } from "./server/files";
+import { MAX_MEDIA_BYTES, MAX_TEXT_BYTES, NOT_FOUND, mediaUrls, readThreadFile } from "./server/files";
 import { createPins } from "./server/pins";
 import { createReads } from "./server/reads";
 import { createWeb, WEB_SETTING, webMethods } from "./server/web";
 import { projectMethods, readChanges, readCommits, readContext, readEnvironments, readPatch, readPullRequest } from "./server/project";
 
 const MAX_SPEC_CHARS = 60_000;
+const MAX_FILES_CHECKED = 20;
 
 const fileResult = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(true), content: z.string(), encoding: z.enum(["utf8", "base64"]), sha256: z.string() }),
@@ -145,6 +147,7 @@ export function checkProgram(spec: string): string {
   for (const query of queriesOf(result)) {
     if (query.tool !== FILE_TOOL) problems.push(`${query.id}: the only Query is Query("${FILE_TOOL}", {path: "sales.csv"})`);
   }
+  problems.push(...chartProblems(result.root));
   if (hasWorkedOutAlert(result.root)) {
     problems.push("Alert needs its value and limit written as numbers: bb follows the file without working anything out, so a value from a Query or a sum would never notify.");
   }
@@ -239,6 +242,22 @@ export default (bb: BbPluginApi) => {
     return problems.filter(Boolean).join("\n");
   };
 
+  /**
+   * The files a block names that aren't there. Said to the agent that asks for a check, but no reason to refuse a pin or
+   * a question: a card may be there before the log it shows.
+   */
+  const missingFiles = async (spec: string, threadId: string): Promise<string[]> => {
+    const { paths, problems } = filesNamed(parse(spec).root);
+    const missing = await Promise.all(
+      paths.slice(0, MAX_FILES_CHECKED).map(async (path) => {
+        const file = await readThreadFile(bb, threadId, path, MAX_TEXT_BYTES);
+        return file.ok === false && file.error === NOT_FOUND ? [`${path}: ${NOT_FOUND}. Write it first, or fix the path`] : [];
+      }),
+    );
+    return [...problems, ...missing.flat()];
+  };
+  const check = async (spec: string, threadId: string) => [await problemsOf(spec, threadId), ...(await missingFiles(spec, threadId))].filter(Boolean).join("\n");
+
   /** What a block is called: by its own title, else by the card it shows from a file. */
   const titleFor = async (spec: string, threadId: string): Promise<string> => {
     const own = titleOf(parse(spec).root);
@@ -325,7 +344,7 @@ export default (bb: BbPluginApi) => {
     }),
     presentation: { label: { pending: "Checking OpenUI", completed: "Checked OpenUI" }, suppress: true },
     async execute({ spec }, context) {
-      const text = await problemsOf(spec, context.threadId);
+      const text = await check(spec, context.threadId);
       return { content: [{ type: "text", text: text || "OK: the block parses and renders." }], isError: text !== "" };
     },
   });
