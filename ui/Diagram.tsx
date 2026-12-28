@@ -7,6 +7,7 @@ import { experimental_saveFile, Markdown } from "@get-bb/plugin-sdk/app";
 import { useIsStreaming, type ComponentRenderer } from "@openuidev/react-lang";
 import { ChevronLeft, ChevronRight, Download, Pause, Play, X } from "lucide-react";
 import { toast } from "sonner";
+import { saysAs } from "./astext";
 import { around, handles, light, readGraph, sentence, stepCount, stepText, upTo } from "./diagram/graph";
 import { diagramFile } from "./diagram/svg";
 import { mermaidFence } from "./mermaidFence";
@@ -120,7 +121,7 @@ function Explorable({ source }: { source: string }) {
 
   return (
     <div ref={box} className="openui-diagram-box min-w-0" onClick={pick} onKeyDown={onKeyDown}>
-      <div className="openui-diagram-stage">
+      <div ref={saysAs(() => mermaidFence(source))} className="openui-diagram-stage">
         <Markdown content={mermaidFence(source)} className="openui-diagram min-w-0 text-sm" />
         {svg ? (
           <div className="openui-diagram-tools" data-bbui-toolbar="">

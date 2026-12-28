@@ -86,7 +86,7 @@ Answers go to the agent, so don't type a key or password into a block. `ask_open
 
 **The Cards page** in the sidebar lists the cards of every thread opened since the page was added, so you can find an old one. **Your answers** there lists what you sent from cards and when: picks, forms and approvals, but not password forms or comments. It is kept in the plugin's own data on your machine and goes when the thread is deleted.
 
-Every finished block also has these buttons on hover: **Pin**, **Comment on a part**, **Open wide** shows it over the chat at up to 1400px (Escape closes it, inputs keep their values) and **Copy as image** puts a PNG on the clipboard, or saves it when the clipboard refuses. A picture opens in bb's viewer: zoom, drag, and step to the other pictures of the block. Blocks the user watched stream in play a short entrance once (bars grow, lines trace, figures count up); blocks from history and reduced motion show the final state.
+Every finished block also has these buttons on hover: **Pin**, **Comment on a part**, **Open wide** shows it over the chat at up to 1400px (Escape closes it, inputs keep their values) and **Copy or save** takes the card elsewhere: **as text** copies Markdown to paste into a pull request or a document (charts become tables of their numbers, a table gives all its rows, a diagram its Mermaid source, and a password is never copied), **as image** puts a PNG on the clipboard, or saves it when the clipboard refuses. A picture opens in bb's viewer: zoom, drag, and step to the other pictures of the block. Blocks the user watched stream in play a short entrance once (bars grow, lines trace, figures count up); blocks from history and reduced motion show the final state.
 
 ### Numbers and charts
 

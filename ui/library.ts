@@ -10,6 +10,7 @@ import { z } from "zod/v4";
 import { ACTIONS } from "./actions";
 import { EXTRA_GROUPS } from "./components";
 import { withCardLooks } from "./components/looks";
+import { TABLES, withTable } from "./components/numbers/astable";
 import { CHART_KINDS, ChartView } from "./components/numbers/charts";
 import { ButtonsView, CalloutView, TagBlockView, withFigures, withFormulas } from "./components/stock";
 import { TableView } from "./components/table";
@@ -119,7 +120,7 @@ export function buildLibrary(diagramView: DiagramRenderer, groups: ExtraGroup[] 
     current.set(name, rebuilt);
   }
 
-  // TagBlock (status words get their tone), TextContent (KPI figures, formulas), MarkDownRenderer (formulas), Callout (error reads as error), Buttons (which group was clicked), Table (sort, search, save), Image and ImageBlock (open larger) keep their
+  // TagBlock (status words get their tone), TextContent (KPI figures, formulas), MarkDownRenderer (formulas), Callout (error reads as error), Buttons (which group was clicked), Table (sort, search, save), Image and ImageBlock (open larger), the other charts (their numbers as text) keep their
   // stock props and descriptions, so the prompt is unchanged; only the drawing differs (ui/components/stock.tsx, table.tsx, viewer.tsx).
   const draws: Record<string, (stock: never) => unknown> = {
     TagBlock: () => TagBlockView,
@@ -130,6 +131,7 @@ export function buildLibrary(diagramView: DiagramRenderer, groups: ExtraGroup[] 
     Table: () => TableView,
     Image: withZoom("image"),
     ImageBlock: withZoom("block"),
+    ...Object.fromEntries(Object.keys(TABLES).map((name) => [name, withTable(name)])),
   };
   for (const [name, draw] of Object.entries(draws)) {
     const stock = current.get(name);

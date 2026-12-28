@@ -7,9 +7,11 @@ import { defineComponent, isReactiveAssign, reactive, useIsQueryLoading, useStat
 import { AreaChartCondensed, BarChartCondensed, LineChartCondensed } from "@openuidev/react-ui";
 import { z } from "zod/v4";
 import { SCOPE_ROOT, useScopeId } from "../../data";
+import { chartTable } from "../../astext";
 import { drawsRows } from "../../parts";
 import { Button, EmptyState, Skeleton, cx, fmt, useDrawIn, useAsk, useStreaming } from "../kit";
 import { FocusedRow } from "../table";
+import { AsTable } from "./astable";
 import { cellText } from "../table/cells";
 import { readGeometry, sameGeometry, type Geometry } from "./geometry";
 
@@ -105,6 +107,7 @@ export function ChartView({ kind, chart, onClick }: { kind: ChartKind; chart: Ch
   const Impl = IMPL[kind] as unknown as (props: Record<string, unknown>) => ReactElement;
   const missing = missingValues(data);
   const drawn = (
+    <AsTable rows={() => chartTable(data)}>
     <div ref={rows} data-bbui-chart="" style={SCOPE_ROOT}>
       <Impl
         data={data}
@@ -118,6 +121,7 @@ export function ChartView({ kind, chart, onClick }: { kind: ChartKind; chart: Ch
         isAnimationActive={draw.animate && (kind !== "BarChart" || data.length <= MAX_STAGGERED)}
       />
     </div>
+    </AsTable>
   );
   if (missing.length === 0) return drawn;
   return (

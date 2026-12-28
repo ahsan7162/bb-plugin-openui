@@ -5,7 +5,7 @@ import { readGeometry } from "./components/numbers/geometry";
 
 /** `box` in the window. */
 export type Part = { name: string; box: { left: number; top: number; width: number; height: number } };
-type Row = Record<string, string | number>;
+export type Row = Record<string, string | number>;
 
 const MAX_NAME = 90;
 type Chart = { rows: Row[]; stacked: boolean };

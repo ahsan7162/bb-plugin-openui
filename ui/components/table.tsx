@@ -6,8 +6,9 @@ import { IconButton, ScrollableTable, TableBody, TableCell, TableHead, TableHead
 import { experimental_copyToClipboard, experimental_saveFile } from "@get-bb/plugin-sdk/app";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Copy, Download, Search } from "lucide-react";
 import { toast } from "sonner";
+import { mdTable, saysAs } from "../astext";
 import { useStreaming } from "./kit";
-import { delimited, grouped, shownRows, type Column, type Sort } from "./table/cells";
+import { cellText, delimited, grouped, shownRows, type Column, type Sort } from "./table/cells";
 
 /** Rows on a page: OpenUI's own 10 in a reply, more where a table has a tab of its own. */
 export const PageSize = createContext(10);
@@ -67,11 +68,16 @@ export const TableView: ComponentRenderer<{ columns?: unknown }> = ({ props, ren
     void experimental_saveFile({ fileName: "table.csv", blob: new Blob(["\uFEFF", delimited(columns, rows, ",")], { type: "text/csv" }) }).then(
       (outcome) => void (outcome !== "started" && toast.error("The table could not be saved")),
     );
+  // Copy as text gets every row shown by the search, not only this page.
+  const said = () => {
+    const kept = columns.filter((c) => c.sortable);
+    return mdTable([kept.map((c) => c.label), ...rows.map((row) => kept.map((c) => (c.number ? grouped(c.cells[row]) : cellText(c.cells[row]))))]);
+  };
   const long = count > 10;
   const usable = !streaming && count > 1;
 
   return (
-    <div className="bbui-table" data-long={long || undefined}>
+    <div ref={saysAs(said)} className="bbui-table" data-long={long || undefined}>
       {usable ? (
         <div className="bbui-table-tools" data-bbui-toolbar="">
           {long ? (

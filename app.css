@@ -12,7 +12,7 @@
   position: relative;
 }
 
-/* Open wide and Copy as image: on hover or focus, always on touch, never while streaming (LookFence.tsx). */
+/* Pin, Comment, Open wide and the copy menu: on hover or focus, always on touch, never while streaming (LookFence.tsx). */
 .bbui-tools { position: absolute; top: 8px; right: 8px; z-index: 3; display: flex; align-items: center; gap: 4px; opacity: 0; transition: opacity var(--bbui-micro) var(--bbui-ease-out); }
 .openui-fence:is(:hover, :focus-within) > .bbui-tools, .openui-fence[data-wide] > .bbui-tools { opacity: 1; }
 @media (hover: none) { .bbui-tools { opacity: 1; } }
@@ -21,6 +21,10 @@
 .bbui-tools button[aria-pressed="true"] { color: var(--card-foreground); border-color: var(--bbui-ring, var(--ring)); }
 .bbui-tools button:active { transform: translateY(1px); }
 .bbui-tools button:focus-visible { outline: 2px solid var(--bbui-ring, var(--ring)); outline-offset: 1px; }
+.bbui-tools-more { position: relative; }
+.bbui-tools .bbui-tools-menu { position: absolute; top: 34px; right: 0; display: grid; padding: 4px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); box-shadow: var(--bbui-depth); }
+.bbui-tools .bbui-tools-menu button { width: 100%; height: 32px; padding: 0 12px; border: 0; background: none; color: var(--card-foreground); font: 500 13px/1.4 var(--font-sans); text-align: left; white-space: nowrap; place-items: center start; }
+@media (hover: hover) { .bbui-tools .bbui-tools-menu button:hover { background: var(--muted); } }
 .bbui-tools-said { padding: 4px 8px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); font: 500 12px/1.4 var(--font-sans); color: var(--card-foreground); white-space: nowrap; }
 /* Wide: the same block, moved to <body>, centred over a scrim; OpenUI's popups (z-index 1000 and up) stay above it. */
 .openui-fence[data-wide] { box-sizing: border-box; position: fixed; inset: 24px; z-index: 901; max-width: 1400px; height: fit-content; max-height: calc(100% - 48px); margin: auto; overflow: auto; overscroll-behavior: contain; padding-top: 44px; }

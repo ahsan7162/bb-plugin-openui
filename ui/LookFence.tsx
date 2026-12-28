@@ -3,8 +3,10 @@
 // the block. A block without a Look renders exactly as before. Shared by app.tsx and the preview harness.
 import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { experimental_copyToClipboard } from "@get-bb/plugin-sdk/app";
 import { ThemeProvider, useTheme, type Theme } from "@openuidev/react-ui";
-import { Image as ImageIcon, Maximize2, MessageSquarePlus, Minimize2, Pin, PinOff } from "lucide-react";
+import { Copy, Maximize2, MessageSquarePlus, Minimize2, Pin, PinOff } from "lucide-react";
+import { asText } from "./astext";
 import { blockImage } from "./capture";
 import { CommentLayer } from "./Comment";
 import { SCOPE_ROOT, ScopeContext, useScopeId } from "./data";
@@ -49,6 +51,44 @@ function PortalLook({ vars }: { vars: Record<string, string> }) {
   return null;
 }
 
+/** The ways to take a block elsewhere, behind one button. */
+function CopyMenu({ items }: { items: [string, () => void][] }) {
+  const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (open) first.current?.focus();
+  }, [open]);
+  const close = () => {
+    opener.current?.focus();
+    setOpen(false);
+  };
+  return (
+    <div
+      className="bbui-tools-more"
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !open) return;
+        e.preventDefault(); // or it also closes the wide view
+        close();
+      }}
+    >
+      <button ref={opener} type="button" aria-label="Copy or save" aria-expanded={open} title="Copy or save" onClick={() => setOpen(!open)}>
+        <Copy size={15} strokeWidth={1.75} aria-hidden={true} />
+      </button>
+      {open ? (
+        <div className="bbui-tools-menu">
+          {items.map(([label, run], i) => (
+            <button key={label} ref={i === 0 ? first : undefined} type="button" onClick={() => (close(), run())}>
+              {label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * One OpenUI theme provider per block, so the tree never changes shape when a look arrives (the program is not
  * parsed again and keeps its state). Without a look it themes the page body, as before: unscoped on purpose, Radix
@@ -72,7 +112,7 @@ export function LookFence({
   /** Message and fence, so a block's draw-in survives bb remounting it (see ui/motion.ts). */
   motionKey?: string;
   streaming?: boolean;
-  /** Saves the block's image when the clipboard refuses it; with it, the block gets Open wide and Copy as image. */
+  /** Saves the block's image when the clipboard refuses it; with it, the block gets Open wide and the copy menu. */
   onSave?: (png: Blob) => Promise<unknown>;
   /** Keeps the block above the message box, or lets it go; says what to show when it could not. */
   pin?: { on: boolean; toggle: () => Promise<string> };
@@ -131,7 +171,12 @@ export function LookFence({
     setSaid(text);
     setTimeout(() => setSaid(""), 2400);
   };
-  const copy = () => {
+  const copyText = () => {
+    const text = body.current ? asText(body.current) : "";
+    if (!text) return say("No words to copy");
+    void experimental_copyToClipboard({ text }).then((done) => say(done === false ? "Could not copy" : "Copied"), () => say("Could not copy"));
+  };
+  const copyImage = () => {
     const fence = frame.current;
     if (!fence || !onSave) return;
     const png = blockImage(fence);
@@ -164,9 +209,7 @@ export function LookFence({
       <button ref={opener} type="button" aria-label={wide ? "Close wide view" : "Open wide"} title={wide ? "Close wide view (Esc)" : "Open wide"} onClick={() => (wide ? setWide(false) : open())}>
         {wide ? <Minimize2 size={15} strokeWidth={1.75} aria-hidden={true} /> : <Maximize2 size={15} strokeWidth={1.75} aria-hidden={true} />}
       </button>
-      <button type="button" aria-label="Copy as image" title="Copy as image" onClick={copy}>
-        <ImageIcon size={15} strokeWidth={1.75} aria-hidden={true} />
-      </button>
+      <CopyMenu items={[["Copy as text", copyText], ["Copy as image", copyImage]]} />
     </div>
   ) : null;
 
