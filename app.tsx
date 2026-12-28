@@ -51,7 +51,8 @@ import { THREAD_STORAGE_PREFIX, cardFor } from "./ui/filecard";
 import { useBbTheme } from "./ui/theme";
 import { titleOf } from "./ui/title";
 
-const LANGUAGES = ["openui-lang", "openui"] as const;
+// Not "openui" too: other plugins draw that one, and when two claim a language bb lets neither draw it.
+const LANGUAGES = ["openui-lang"] as const;
 // Module scope: OpenUI parsers memoize by library identity.
 const library = buildLibrary(DiagramView);
 // Saves the image when the clipboard refuses it; saveFile resolves "failed" rather than rejecting.

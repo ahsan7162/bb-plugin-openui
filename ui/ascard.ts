@@ -4,7 +4,7 @@ import type { PluginAppBuilder, PluginComposerApi } from "@get-bb/plugin-sdk/app
 import { locate, swap } from "./outbox";
 import { unmarked } from "./title";
 
-const CARD = /^\s*(`{3,}|~{3,})openui(-lang)?\b/m;
+const CARD = /^\s*(`{3,}|~{3,})openui-lang\b/m;
 const MAX_QUOTE = 120;
 /** Two or three sentences: a shorter reply gains nothing as a card. */
 const MIN_REPLY = 240;
