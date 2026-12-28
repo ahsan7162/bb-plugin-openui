@@ -2,7 +2,9 @@
 import type { ElementNode } from "@openuidev/react-lang";
 
 export const MAX_TITLE = 80;
-const text = (value: unknown) => (typeof value === "string" ? value.replace(/[*_`#]/g, "").replace(/\s+/g, " ").trim() : "");
+/** Words without Markdown's bold, italic and code marks; an underscore inside a name (orders_v2) stays. */
+export const unmarked = (words: string) => words.replace(/[*`]|(?<![\p{L}\p{N}_])_+(?=[\p{L}\p{N}])|(?<=[\p{L}\p{N}])_+(?![\p{L}\p{N}_])/gu, "").replace(/\s+/g, " ").trim();
+const text = (value: unknown) => (typeof value === "string" ? unmarked(value.replace(/#/g, "")) : "");
 const isElement = (value: unknown): value is ElementNode => typeof value === "object" && value !== null && (value as { type?: unknown }).type === "element";
 
 /** The first title in the program, else its first words; "" when it has neither. */

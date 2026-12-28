@@ -104,9 +104,11 @@ export async function blockSvg(fence: HTMLElement): Promise<{ svg: string; w: nu
   const { width, height } = fence.getBoundingClientRect();
   // The wide view scrolls and keeps room for its buttons; its image is the whole card without either.
   const wide = fence.hasAttribute("data-wide");
-  const spare = wide ? parseFloat(getComputedStyle(fence).paddingTop) - 16 : 0;
+  // So are the lines under the card: the user's answers and the comment being written.
+  const under = Array.from(fence.querySelectorAll<HTMLElement>(".bbui-receipts, .bbui-comment")).reduce((sum, el) => sum + el.offsetHeight + parseFloat(getComputedStyle(el).marginTop), 0);
+  const spare = under + (wide ? parseFloat(getComputedStyle(fence).paddingTop) - 16 : 0);
   const w = wide ? fence.scrollWidth + 2 : Math.ceil(width);
-  const h = wide ? fence.scrollHeight + 2 - spare : Math.ceil(height);
+  const h = wide ? fence.scrollHeight + 2 - spare : Math.ceil(height - spare);
   const clone = fence.cloneNode(true) as HTMLElement;
   const families = new Set<string>();
   carryOver(fence, clone, families);

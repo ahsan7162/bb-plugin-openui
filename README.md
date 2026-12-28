@@ -80,7 +80,7 @@ Answers go to the agent, so don't type a key or password into a block. `ask_open
 
 **Commenting on a part.** Press the comment button, then click a bar, a table cell, a plan step or any words, and say what should change. The arrow keys step through the parts, Enter picks one and Escape leaves. Each comment goes in your message box with the name of the part, so you can collect several before you send.
 
-**Show as a card.** A reply that is plain text has this button, and text you select in a reply has it too. It puts the request in your message box; you send it.
+**Show as a card.** A longer reply that is plain text has this button, and text you select in a reply has it too. It puts the request in your message box; you send it.
 
 **The Cards page** in the sidebar lists the cards of every thread opened since the page was added, so you can find an old one. **Your answers** there lists what you sent from cards and when: picks, forms and approvals, but not password forms or comments. It is kept in the plugin's own data on your machine and goes when the thread is deleted.
 

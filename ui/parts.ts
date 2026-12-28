@@ -18,7 +18,7 @@ const quoted = (text: string) => `"${short(text)}"`;
 const words = (el: Element) =>
   ((el as HTMLElement).innerText ?? el.textContent ?? "").split(/\s*[\n\t]\s*/).map((line) => line.replace(/\s+/g, " ").trim()).filter((line, i, all) => line && line !== all[i - 1]).join(" · ");
 
-const NAMED = "[data-bbui-about], [data-tip], tr, td, th, li, figure, img[alt], svg[aria-label], [aria-label], .node, .cluster, [data-bbui-chart], h1, h2, h3, h4, h5, h6, p";
+const NAMED = "[data-bbui-about], [data-tip], tr, td, th, li, figure, img[alt], svg[aria-label], [aria-label], .node, .cluster, [data-bbui-chart], h1, h2, h3, h4, h5, h6, p, pre";
 const SKIP = "[data-bbui-toolbar], [data-bbui-picker], .bbui-sr, [class$='-sr'], defs, style, script, option";
 const hasWords = (el: Element) => Array.from(el.childNodes).some((node) => node.nodeType === 3 && node.nodeValue!.trim() !== "");
 // A stock chart's own svg is only called "Bar chart": its marks and the chart around them say more.
@@ -88,8 +88,8 @@ const part = (el: Element): Part => ({ name: nameOf(el), box: (el.matches("tbody
 
 /** The innermost part at a place in the window; null where the block has nothing to name. `hit` is what is drawn there. */
 export function partAt(root: Element, hit: Element, x: number, y: number): Part | null {
-  // Whatever a table cell holds, it is the cell that is meant.
-  const cell = hit.closest("td, th");
+  // Whatever a table cell or a code block holds, it is the cell or the block that is meant.
+  const cell = hit.closest("td, th, pre");
   for (let el: Element | null = cell && root.contains(cell) ? cell : hit; el && el !== root && root.contains(el); el = el.parentElement) {
     if (el.matches(SKIP)) return null;
     const rows = charts.get(el);
@@ -114,7 +114,7 @@ export function partsOf(root: Element): Part[] {
     if (rows) return marksOf(el, rows).forEach(add);
     if (isPart(el)) add(part(el));
     // A mark or a diagram's box is one thing; a row, a list item and a section also hold smaller ones.
-    if (el.matches("[data-tip], .node, td, th, h1, h2, h3, h4, h5, h6, p, button, img")) return;
+    if (el.matches("[data-tip], .node, td, th, pre, h1, h2, h3, h4, h5, h6, p, button, img")) return;
     Array.from(el.children).forEach(walk);
   };
   Array.from(root.children).forEach(walk);

@@ -1,5 +1,6 @@
 // A document cut into the pieces a reader comments on (a paragraph, a heading, a list item, a table, a code block),
 // and the message their notes make. Pure: no React, no DOM.
+import { unmarked } from "../../title";
 
 /** Lines are 1-based and inclusive. `id` stays the same while the words do, wherever the piece moves to. */
 export interface Block {
@@ -68,7 +69,8 @@ export function splitBlocks(document: string): Block[] {
 export function quoteOf(text: string): string {
   const lines = text.split("\n");
   const line = (/^\s*(`{3,}|~{3,})/.test(lines[0] ?? "") ? lines[1] : lines[0]) ?? "";
-  const words = line.replace(ITEM, "").replace(HEADING, "").replace(/^>\s?/, "").replace(/[*_`]/g, "").replace(/\s+/g, " ").trim();
+  const bare = line.replace(ITEM, "").replace(HEADING, "").replace(/^>\s?/, "");
+  const words = lines[0] === line ? unmarked(bare) : bare.trim(); // code is quoted as written
   return words.length > MAX_QUOTE ? `${words.slice(0, MAX_QUOTE - 1).trimEnd()}…` : words;
 }
 

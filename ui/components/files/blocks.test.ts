@@ -48,6 +48,11 @@ test("a piece keeps its name when others move, and twins get their own", () => {
   assert.equal(new Set(before.map((b) => b.id)).size, 3);
 });
 
+test("a quote drops Markdown's marks and keeps names as they are", () => {
+  assert.equal(quoteOf("- _Fill_ **orders_v2** from `old_orders`"), "Fill orders_v2 from old_orders");
+  assert.equal(quoteOf("```sql\nselect * from orders_v2;\n```"), "select * from orders_v2;");
+});
+
 test("the notes go in the document's order with their lines and words", () => {
   const note = (from: number, to: number, text: string, words: string) => ({ id: text, from, to, quote: quoteOf(text), note: words });
   assert.equal(

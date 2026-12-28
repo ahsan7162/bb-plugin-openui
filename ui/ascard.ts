@@ -2,12 +2,15 @@
 import { toast } from "sonner";
 import type { PluginAppBuilder, PluginComposerApi } from "@get-bb/plugin-sdk/app";
 import { locate, swap } from "./outbox";
+import { unmarked } from "./title";
 
 const CARD = /^\s*(`{3,}|~{3,})openui(-lang)?\b/m;
 const MAX_QUOTE = 120;
+/** Two or three sentences: a shorter reply gains nothing as a card. */
+const MIN_REPLY = 240;
 
-/** Whether a reply already shows a card. */
-export const hasCard = (reply: string) => CARD.test(reply);
+/** A reply long enough to be easier as a card, and without one yet. */
+export const worthCard = (reply: string) => reply.length >= MIN_REPLY && !CARD.test(reply);
 
 /** What the user asks: about the words they selected, or about a whole reply, named by its first words. */
 export function askForCard(reply: string, selected?: string): string {
@@ -15,7 +18,7 @@ export function askForCard(reply: string, selected?: string): string {
   const words = reply
     .replace(/^\s*(`{3,}|~{3,})[^\n]*\n[\s\S]*?(^\s*\1[^\n]*$|$(?![\s\S]))/gm, "")
     .split("\n")
-    .map((line) => line.replace(/^[\s#>*+-]+/, "").replace(/[*_`]/g, "").trim())
+    .map((line) => unmarked(line.replace(/^[\s#>*+-]+/, "")))
     .find((line) => /[\p{L}\p{N}]/u.test(line));
   if (!words) return "Show your reply as a card.";
   return `Show your reply that starts "${words.length > MAX_QUOTE ? `${words.slice(0, MAX_QUOTE - 1).trimEnd()}…` : words}" as a card.`;
@@ -34,11 +37,11 @@ type MessageAction = Parameters<PluginAppBuilder["slots"]["messageAction"]>[0];
 export function registerAsCard(app: PluginAppBuilder): void {
   const action = { id: "as-card", title: "Show as a card", icon: "AppWindow" };
   try {
-    // Only on replies, and not on one that has a card. The pinned SDK's types know the older form below alone.
+    // Only on replies a card would help. The pinned SDK's types know the older form below alone.
     app.slots.messageAction({
       ...action,
       experimental_item: ({ message, composer }: Item) =>
-        message.role === "assistant" && composer && !hasCard(message.text) ? { label: action.title, run: () => write(composer, askForCard(message.text)) } : null,
+        message.role === "assistant" && composer && worthCard(message.text) ? { label: action.title, run: () => write(composer, askForCard(message.text)) } : null,
       experimental_selectionItem: ({ message, composer, selection }: Item & { selection: { text: string; markdown: string } }) =>
         composer ? { label: action.title, run: () => write(composer, askForCard(message.text, selection.markdown || selection.text)) } : null,
     } as unknown as MessageAction);
