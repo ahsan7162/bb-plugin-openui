@@ -4,8 +4,9 @@
 import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ThemeProvider, useTheme, type Theme } from "@openuidev/react-ui";
-import { Image as ImageIcon, Maximize2, Minimize2, Pin, PinOff } from "lucide-react";
+import { Image as ImageIcon, Maximize2, MessageSquarePlus, Minimize2, Pin, PinOff } from "lucide-react";
 import { blockImage } from "./capture";
+import { CommentLayer } from "./Comment";
 import { SCOPE_ROOT, ScopeContext, useScopeId } from "./data";
 import { loadFont } from "./fonts";
 import { resolveLook, type LookInput, type ResolvedLook } from "./look";
@@ -62,6 +63,7 @@ export function LookFence({
   streaming = false,
   onSave,
   pin,
+  onComment,
   children,
 }: {
   look: ResolvedLook | null;
@@ -74,6 +76,8 @@ export function LookFence({
   onSave?: (png: Blob) => Promise<unknown>;
   /** Keeps the block above the message box, or lets it go; says what to show when it could not. */
   pin?: { on: boolean; toggle: () => Promise<string> };
+  /** Puts a comment on one part of the block in the user's message; `about` is empty for the whole block. */
+  onComment?: (about: string, note: string) => void;
   children: ReactNode;
 }) {
   const fenceId = useScopeId("f");
@@ -94,6 +98,9 @@ export function LookFence({
     if (el && !host.isConnected) el.appendChild(host); // before the block's own layout effects measure it
   }, [host]);
   const [wide, setWide] = useState(false);
+  const [commenting, setCommenting] = useState(false);
+  const commenter = useRef<HTMLButtonElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const place = slot.current;
@@ -149,6 +156,11 @@ export function LookFence({
           {pin.on ? <PinOff size={15} strokeWidth={1.75} aria-hidden={true} /> : <Pin size={15} strokeWidth={1.75} aria-hidden={true} />}
         </button>
       ) : null}
+      {onComment ? (
+        <button ref={commenter} type="button" aria-label="Comment on a part" aria-pressed={commenting} title="Comment on a part" onClick={() => setCommenting(!commenting)}>
+          <MessageSquarePlus size={15} strokeWidth={1.75} aria-hidden={true} />
+        </button>
+      ) : null}
       <button ref={opener} type="button" aria-label={wide ? "Close wide view" : "Open wide"} title={wide ? "Close wide view (Esc)" : "Open wide"} onClick={() => (wide ? setWide(false) : open())}>
         {wide ? <Minimize2 size={15} strokeWidth={1.75} aria-hidden={true} /> : <Maximize2 size={15} strokeWidth={1.75} aria-hidden={true} />}
       </button>
@@ -195,13 +207,23 @@ export function LookFence({
         <ScopeContext.Provider value={scope}>
           <MotionContext.Provider value={motion}>
             <SightContext.Provider value={sight}>
-              <div data-bbui-css={fenceId} style={SCOPE_ROOT}>
+              <div ref={body} data-bbui-css={fenceId} style={SCOPE_ROOT}>
                 {children}
               </div>
             </SightContext.Provider>
           </MotionContext.Provider>
         </ScopeContext.Provider>
       </ThemeProvider>
+      {commenting && onComment && !streaming ? (
+        <CommentLayer
+          body={body}
+          onComment={onComment}
+          onClose={() => {
+            setCommenting(false);
+            commenter.current?.focus();
+          }}
+        />
+      ) : null}
     </div>
   );
   return (

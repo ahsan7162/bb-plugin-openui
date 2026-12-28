@@ -78,11 +78,13 @@ Answers go to the agent, so don't type a key or password into a block. `ask_open
 
 **What the agent can read.** `bb openui read` tells the agent what you have filled in, picked and answered on the cards on screen, sent or not. It asks the open bb windows when it runs and stores nothing; you see a note each time, and a card with a password field is left out. It can't fill anything in.
 
+**Commenting on a part.** Press the comment button, then click a bar, a table cell, a plan step or any words, and say what should change. The arrow keys step through the parts, Enter picks one and Escape leaves. Each comment goes in your message box with the name of the part, so you can collect several before you send.
+
 **Show as a card.** A reply that is plain text has this button, and text you select in a reply has it too. It puts the request in your message box; you send it.
 
 **The Cards page** in the sidebar lists the cards of every thread opened since the page was added, so you can find an old one.
 
-Every finished block also has these buttons on hover: **Pin**, **Open wide** shows it over the chat at up to 1400px (Escape closes it, inputs keep their values) and **Copy as image** puts a PNG on the clipboard, or saves it when the clipboard refuses. A picture opens in bb's viewer: zoom, drag, and step to the other pictures of the block. Blocks the user watched stream in play a short entrance once (bars grow, lines trace, figures count up); blocks from history and reduced motion show the final state.
+Every finished block also has these buttons on hover: **Pin**, **Comment on a part**, **Open wide** shows it over the chat at up to 1400px (Escape closes it, inputs keep their values) and **Copy as image** puts a PNG on the clipboard, or saves it when the clipboard refuses. A picture opens in bb's viewer: zoom, drag, and step to the other pictures of the block. Blocks the user watched stream in play a short entrance once (bars grow, lines trace, figures count up); blocks from history and reduced motion show the final state.
 
 ### Numbers and charts
 

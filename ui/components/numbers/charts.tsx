@@ -6,7 +6,8 @@ import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Re
 import { defineComponent, isReactiveAssign, reactive, useIsQueryLoading, useStateField, type StateField } from "@openuidev/react-lang";
 import { AreaChartCondensed, BarChartCondensed, LineChartCondensed } from "@openuidev/react-ui";
 import { z } from "zod/v4";
-import { useScopeId } from "../../data";
+import { SCOPE_ROOT, useScopeId } from "../../data";
+import { drawsRows } from "../../parts";
 import { Button, EmptyState, Skeleton, cx, fmt, useDrawIn, useAsk, useStreaming } from "../kit";
 import { FocusedRow } from "../table";
 import { cellText } from "../table/cells";
@@ -96,6 +97,7 @@ const skeletonHeight = (chart: ChartProps) => {
 export function ChartView({ kind, chart, onClick }: { kind: ChartKind; chart: ChartProps; onClick?: (row: Row, index: number) => void }) {
   const draw = useDrawIn();
   const data = useMemo(() => chartData(chart.labels, chart.series), [chart.labels, chart.series]);
+  const rows = useMemo(() => drawsRows(data), [data]);
   const loading = useIsQueryLoading();
   if (chart.labels == null || chart.series == null || data.length === 0) return loading ? <Skeleton height={skeletonHeight(chart)} /> : null;
   if (data.length > MAX_POINTS) return <EmptyState title={`${data.length.toLocaleString("en-US")} points are too many for a chart`} hint={`Summarise them to ${MAX_POINTS.toLocaleString("en-US")} or fewer, by day or by group.`} />;
@@ -103,17 +105,19 @@ export function ChartView({ kind, chart, onClick }: { kind: ChartKind; chart: Ch
   const Impl = IMPL[kind] as unknown as (props: Record<string, unknown>) => ReactElement;
   const missing = missingValues(data);
   const drawn = (
-    <Impl
-      data={data}
-      categoryKey="category"
-      variant={typeof chart.variant === "string" ? chart.variant : undefined}
-      xAxisLabel={chart.xLabel}
-      yAxisLabel={chart.yLabel}
-      height={num(chart.height) ?? undefined}
-      onClick={onClick}
-      {...(kind !== "BarChart" && { crosshair: true })}
-      isAnimationActive={draw.animate && (kind !== "BarChart" || data.length <= MAX_STAGGERED)}
-    />
+    <div ref={rows} data-bbui-chart="" style={SCOPE_ROOT}>
+      <Impl
+        data={data}
+        categoryKey="category"
+        variant={typeof chart.variant === "string" ? chart.variant : undefined}
+        xAxisLabel={chart.xLabel}
+        yAxisLabel={chart.yLabel}
+        height={num(chart.height) ?? undefined}
+        onClick={onClick}
+        {...(kind !== "BarChart" && { crosshair: true })}
+        isAnimationActive={draw.animate && (kind !== "BarChart" || data.length <= MAX_STAGGERED)}
+      />
+    </div>
   );
   if (missing.length === 0) return drawn;
   return (

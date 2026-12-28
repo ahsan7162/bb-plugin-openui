@@ -40,11 +40,13 @@ import { buildLibrary } from "./ui/library";
 import { outboxFor, ownOutbox, shown, type Answer, type Outbox } from "./ui/outbox";
 import { readCards } from "./ui/reading";
 import { CardsPage } from "./ui/CardsPage";
+import { commentText } from "./ui/parts";
 import { setPins, usePins } from "./ui/pins";
 import { ProgramView } from "./ui/ProgramView";
 import { headerOf, readData, type FileData } from "./ui/rows";
 import { THREAD_STORAGE_PREFIX, cardFor } from "./ui/filecard";
 import { useBbTheme } from "./ui/theme";
+import { titleOf } from "./ui/title";
 
 const LANGUAGES = ["openui-lang", "openui"] as const;
 // Module scope: OpenUI parsers memoize by library identity.
@@ -202,6 +204,16 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
     };
   }
 
+  const answer = useCallback(
+    (given: Omit<Answer, "sent">) => {
+      if (outbox.put(given)) return;
+      // No message box for this thread on screen: send it at once.
+      void sdk.threads.send({ threadId, mode: "queue-if-active", input: [{ type: "text", text: given.text, mentions: [] }] });
+    },
+    [outbox, sdk, threadId],
+  );
+  const onComment = (about: string, note: string) =>
+    answer({ block, question: `comment:${about}`, text: commentText(titleOf(root.current), about, note), secret: asksPassword(root.current) });
   const onAction = useCallback(
     (event: ActionEvent, from?: { path: string; root: ElementNode | null }) => {
       if (event.type === BuiltinActionType.ContinueConversation) {
@@ -217,14 +229,12 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
         acting.current = true;
         setTimeout(() => (acting.current = false));
         const form = event.formName !== undefined && !from ? { name: event.formName, label: event.humanFriendlyMessage, context: event.params?.context } : undefined;
-        if (outbox.put({ block, question, text, form, secret })) return;
-        // No message box for this thread on screen: send it at once.
-        void sdk.threads.send({ threadId, mode: "queue-if-active", input: [{ type: "text", text, mentions: [] }] });
+        answer({ block, question, text, form, secret });
       } else if (event.type === BuiltinActionType.OpenUrl && typeof event.params?.url === "string") {
         navigate.openUrl(event.params.url);
       }
     },
-    [sdk, navigate, threadId, outbox, block, forms],
+    [answer, navigate, outbox, block, forms],
   );
   const onStateUpdate = useCallback(
     (state: Record<string, unknown>) => {
@@ -249,7 +259,7 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
   if (failed && !streaming) return broken;
   return (
     <FenceContext.Provider value={fence}>
-      <LookFence look={look} dark={dark} theme={theme} motionKey={motionKey} streaming={streaming} onSave={save} pin={pin}>
+      <LookFence look={look} dark={dark} theme={theme} motionKey={motionKey} streaming={streaming} onSave={save} pin={pin} onComment={pinnable ? onComment : undefined}>
         <div ref={body} style={SCOPE_ROOT}>
         <ProgramView
           key={turn}

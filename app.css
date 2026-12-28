@@ -18,6 +18,7 @@
 @media (hover: none) { .bbui-tools { opacity: 1; } }
 .bbui-tools button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--border); border-radius: 8px; background: color-mix(in oklab, var(--card) 88%, transparent); color: var(--muted-foreground); cursor: pointer; }
 @media (hover: hover) { .bbui-tools button:hover { color: var(--card-foreground); background: var(--card); } }
+.bbui-tools button[aria-pressed="true"] { color: var(--card-foreground); border-color: var(--bbui-ring, var(--ring)); }
 .bbui-tools button:active { transform: translateY(1px); }
 .bbui-tools button:focus-visible { outline: 2px solid var(--bbui-ring, var(--ring)); outline-offset: 1px; }
 .bbui-tools-said { padding: 4px 8px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); font: 500 12px/1.4 var(--font-sans); color: var(--card-foreground); white-space: nowrap; }
@@ -27,6 +28,20 @@
 /* bb's picture viewer, opened from a wide block or a window (viewer.tsx): above both, and clickable while a window locks the page. */
 html[data-bbui-viewer] > body > [role="dialog"][aria-modal="true"] { z-index: 10001; pointer-events: auto; }
 .bbui-wide-backdrop { position: fixed; inset: 0; z-index: 900; background: var(--bbui-scrim); }
+
+/* Commenting on a part (ui/Comment.tsx): a layer over the block, an outline on the part, and a line that stays in view. */
+.bbui-comment-layer { position: absolute; inset: 0; z-index: 2; border-radius: inherit; cursor: crosshair; outline: none; }
+.bbui-comment-layer:focus-visible { box-shadow: inset 0 0 0 2px var(--bbui-ring, var(--ring)); }
+.bbui-comment-layer > [data-over] { position: absolute; box-sizing: border-box; border: 2px solid var(--primary); border-radius: 4px; background: color-mix(in oklab, var(--primary) 12%, transparent); pointer-events: none; }
+.bbui-comment { position: sticky; bottom: 8px; z-index: 3; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 14px 0 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--card-foreground); font: 500 13px/1.4 var(--font-sans); }
+.bbui-comment > :is(p, label) { flex: 1 1 220px; min-width: 0; margin: 0; }
+.bbui-comment > p { align-self: center; color: var(--muted-foreground); }
+.bbui-comment label { display: grid; gap: 6px; overflow-wrap: anywhere; }
+.bbui-comment input { box-sizing: border-box; width: 100%; height: 32px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: inherit; font: 400 14px/1.4 var(--font-sans); }
+.bbui-comment button { min-height: 32px; padding: 4px 12px; border: 1px solid var(--border); border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.bbui-comment button[data-variant="primary"] { border-color: transparent; background: var(--primary); color: var(--primary-foreground); }
+.bbui-comment button:disabled { opacity: .5; cursor: default; }
+.bbui-comment :is(input, button):focus-visible { outline: 2px solid var(--bbui-ring, var(--ring)); outline-offset: 1px; }
 
 /* Pinned cards: a chip in bb's row above the message box, and the cards under it while it is open (app.tsx). */
 .bbui-pins-toggle { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 32ch; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
