@@ -10,7 +10,7 @@ import { z } from "zod/v4";
 import { EXTRA_GROUPS } from "./components";
 import { withCardLooks } from "./components/looks";
 import { CHART_KINDS, ChartView } from "./components/numbers/charts";
-import { ButtonsView, CalloutView, TagBlockView, withFigures } from "./components/stock";
+import { ButtonsView, CalloutView, TagBlockView, withFigures, withFormulas } from "./components/stock";
 import { TableView } from "./components/table";
 import { withZoom } from "./components/viewer";
 import { CARD_LOOKS } from "./look";
@@ -118,11 +118,12 @@ export function buildLibrary(diagramView: DiagramRenderer, groups: ExtraGroup[] 
     current.set(name, rebuilt);
   }
 
-  // TagBlock (status words get their tone), TextContent (KPI figures), Callout (error reads as error), Buttons (which group was clicked), Table (sort, search, save), Image and ImageBlock (open larger) keep their
+  // TagBlock (status words get their tone), TextContent (KPI figures, formulas), MarkDownRenderer (formulas), Callout (error reads as error), Buttons (which group was clicked), Table (sort, search, save), Image and ImageBlock (open larger) keep their
   // stock props and descriptions, so the prompt is unchanged; only the drawing differs (ui/components/stock.tsx, table.tsx, viewer.tsx).
   const draws: Record<string, (stock: never) => unknown> = {
     TagBlock: () => TagBlockView,
     TextContent: withFigures,
+    MarkDownRenderer: withFormulas,
     Callout: () => CalloutView,
     Buttons: () => ButtonsView,
     Table: () => TableView,

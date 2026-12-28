@@ -98,6 +98,7 @@ Every finished block also has these buttons on hover: **Pin**, **Open wide** sho
 | Funnel | Stages of a flow as shrinking bars with the conversion from the step before. |
 | KeyValue | Facts as a list of name and value, e.g. branch, author, checks. |
 | Diagram | Flowcharts, sequences and state machines from Mermaid source, drawn by bb's renderer. |
+| TextContent, MarkDownRenderer | Text in Markdown. A formula between `$$` signs is drawn as math; a single `$` stays money. |
 | Grid | Tiles side by side for comparable items; widths [2, 1] makes unequal columns, e.g. a chart beside its notes. |
 | Sankey | Flows between stages, e.g. budget to teams to projects, or traffic sources to pages. |
 | Quadrant | A 2x2 for prioritising, e.g. impact against effort, with every item listed by quadrant. |

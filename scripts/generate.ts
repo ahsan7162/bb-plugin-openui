@@ -71,6 +71,7 @@ const additionalRules = [
   ...stockRules,
   "@ToAssistant(text) drafts text in the user's message box.",
   'No Mutation(). Write values in, or Query a CSV or JSON file (docs: "Query").',
+  String.raw`Formulas go in text between $$, with doubled backslashes: "$$\\frac{a}{b}$$".`,
   "Check a block with check_openui; examples: openui_examples.",
   ...(index.length > 0
     ? [
@@ -85,6 +86,9 @@ const additionalRules = [
 // Edits to OpenUI's stock text: a wording fix, and two passages that only explain or repeat a rule the list above them
 // already gives ("root = Stack(...)" first is stated three times). They pay for the plugin's index. Each must match.
 const STOCK_EDITS: [string, string][] = [
+  // Every value here is in Stack's and TextContent's signatures already; only the defaults are news.
+  [`direction: "row"|"column" (default "column"). gap: "none"|"xs"|"s"|"m"|"l"|"xl"|"2xl" (default "m"). align: "start"|"center"|"end"|"stretch"|"baseline". justify: "start"|"center"|"end"|"between"|"around"|"evenly".`, "Defaults: column, gap m."],
+  [` Optional size: "small" | "default" | "large" | "small-heavy" | "large-heavy".`, ""],
   ["passed to the assistant as hidden data", "sent along with the message"],
   ["During streaming, the output is re-parsed on every chunk. Undefined references are temporarily unresolved and appear once their definitions stream in. This creates a progressive top-down reveal — structure first, then data fills in.\n\n", ""],
   ["Always write the root = Stack(...) statement first so the UI shell appears immediately, even before child data has streamed in.\n", ""],

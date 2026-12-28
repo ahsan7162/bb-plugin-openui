@@ -86,3 +86,6 @@
 
 /* MetricIndicator (card blocks): the main figure in the display face, figures aligned. */
 .openui-fence .openui-metric-indicator__main-value { font-family: var(--bbui-display); letter-spacing: var(--bbui-tracking-figure); font-variant-numeric: tabular-nums; }
+
+/* A formula wider than the card scrolls inside it. */
+.bbui-formula .katex-display { overflow-x: auto; overflow-y: hidden; }

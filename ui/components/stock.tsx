@@ -1,9 +1,11 @@
 // Renderers for OpenUI's own TagBlock, TextContent and Callout. ui/library.ts swaps them in with the stock props and
 // descriptions untouched, so the prompt doesn't change; only how they draw. Styles in stock.css.
-import { useEffect, type MouseEvent } from "react";
+import { useEffect, type CSSProperties, type MouseEvent } from "react";
+import { Markdown } from "@get-bb/plugin-sdk/app";
 import { useStateField, type ComponentRenderer } from "@openuidev/react-lang";
 import { Buttons as OpenUIButtons, Callout as OpenUICallout, MarkDownRenderer, Tag as OpenUITag, TagBlock as OpenUITagBlock } from "@openuidev/react-ui";
 import { parseFigure } from "./figure";
+import { hasFormula, repairFormula } from "./formula";
 import { Counting, useCardId } from "./kit";
 
 type TagVariant = "neutral" | "info" | "success" | "warning" | "danger";
@@ -33,13 +35,30 @@ export const TagBlockView: ComponentRenderer<TagBlockProps> = ({ props }) => {
   );
 };
 
+type MarkdownVariant = "clear" | "card" | "sunk";
+const BODY = { small: "sm", large: "lg", "small-heavy": "sm-heavy", "large-heavy": "lg-heavy" } as Record<string, string>;
+/**
+ * Text with a formula in it, drawn by bb's own Markdown in OpenUI's type. OpenUI's KaTeX is another version than the one
+ * bb has styles and fonts for, and those load only when bb's Markdown meets a formula.
+ */
+function FormulaText({ text, size, variant }: { text: string; size?: string; variant?: MarkdownVariant }) {
+  const body = BODY[size ?? ""];
+  const style = body ? ({ "--openui-text-body-default": `var(--openui-text-body-${body})`, "--openui-text-body-default-letter-spacing": `var(--openui-text-body-${body}-letter-spacing)` } as CSSProperties) : undefined;
+  return (
+    <div className={variant === "card" ? "openui-markdown-renderer-card" : variant === "sunk" ? "openui-markdown-renderer-card-sunk" : undefined} style={style}>
+      <Markdown content={repairFormula(text)} className="openui-text-content-markdown bbui-formula" />
+    </div>
+  );
+}
+
 type TextProps = { text?: unknown; size?: string };
-/** Wraps OpenUI's TextContent: KPI figures get the display figure and count up once; every other text draws as before. */
+/** Wraps OpenUI's TextContent: KPI figures get the display figure and count up once, text with a formula is bb's to draw; every other text draws as before. */
 export function withFigures(original: ComponentRenderer<TextProps>): ComponentRenderer<TextProps> {
   const Original = original;
   return function TextContentView(args) {
     const text = args.props.text == null ? "" : String(args.props.text);
     const figure = args.props.size === "large-heavy" ? parseFigure(text) : null;
+    if (!figure && hasFormula(text)) return <FormulaText text={text} size={args.props.size} />;
     if (!figure) return <Original {...args} />;
     const { prefix, decimals, grouped, suffix } = figure;
     const format = (n: number) => `${prefix}${n.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals, useGrouping: grouped })}${suffix}`;
@@ -48,6 +67,16 @@ export function withFigures(original: ComponentRenderer<TextProps>): ComponentRe
         <Counting value={figure.value} format={format} />
       </div>
     );
+  };
+}
+
+type MarkdownProps = { textMarkdown?: unknown; variant?: MarkdownVariant };
+/** OpenUI's MarkDownRenderer prints formulas as typed; text that has one is drawn by bb instead. */
+export function withFormulas(original: ComponentRenderer<MarkdownProps>): ComponentRenderer<MarkdownProps> {
+  const Original = original;
+  return function MarkDownRendererView(args) {
+    const text = args.props.textMarkdown == null ? "" : String(args.props.textMarkdown);
+    return hasFormula(text) ? <FormulaText text={text} variant={args.props.variant} /> : <Original {...args} />;
   };
 }
 
