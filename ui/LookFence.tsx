@@ -5,9 +5,10 @@ import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, u
 import { createPortal } from "react-dom";
 import { experimental_copyToClipboard, experimental_saveFile } from "@get-bb/plugin-sdk/app";
 import { ThemeProvider, useTheme, type Theme } from "@openuidev/react-ui";
-import { Copy, Maximize2, MessageSquarePlus, Minimize2, Pin, PinOff } from "lucide-react";
+import { Ellipsis, Maximize2, MessageSquarePlus, Minimize2, Pin, PinOff } from "lucide-react";
 import { asText } from "./astext";
 import { blockImage, blockPage } from "./capture";
+import { AsTables } from "./components/numbers/astable";
 import { CommentLayer } from "./Comment";
 import { SCOPE_ROOT, ScopeContext, useScopeId } from "./data";
 import { loadFont } from "./fonts";
@@ -52,8 +53,8 @@ function PortalLook({ vars }: { vars: Record<string, string> }) {
   return null;
 }
 
-/** The ways to take a block elsewhere, behind one button. */
-function CopyMenu({ items }: { items: [string, () => void][] }) {
+/** What else a block can do, behind one button: mostly, ways to take it elsewhere. `items` is asked for as it opens. */
+function MoreMenu({ items }: { items: () => [string, () => void][] }) {
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   const first = useRef<HTMLButtonElement>(null);
@@ -74,12 +75,12 @@ function CopyMenu({ items }: { items: [string, () => void][] }) {
         close();
       }}
     >
-      <button ref={opener} type="button" aria-label="Copy or save" aria-expanded={open} title="Copy or save" onClick={() => setOpen(!open)}>
-        <Copy size={15} strokeWidth={1.75} aria-hidden={true} />
+      <button ref={opener} type="button" aria-label="More" aria-expanded={open} title="Copy, save and more" onClick={() => setOpen(!open)}>
+        <Ellipsis size={15} strokeWidth={1.75} aria-hidden={true} />
       </button>
       {open ? (
         <div className="bbui-tools-menu">
-          {items.map(([label, run], i) => (
+          {items().map(([label, run], i) => (
             <button key={label} ref={i === 0 ? first : undefined} type="button" onClick={() => (close(), run())}>
               {label}
             </button>
@@ -171,6 +172,7 @@ export function LookFence({
     setWide(true);
   };
 
+  const [tables, setTables] = useState(false);
   const [said, setSaid] = useState("");
   const say = (text: string) => {
     setSaid(text);
@@ -224,7 +226,14 @@ export function LookFence({
       <button ref={opener} type="button" aria-label={wide ? "Close wide view" : "Open wide"} title={wide ? "Close wide view (Esc)" : "Open wide"} onClick={() => (wide ? setWide(false) : open())}>
         {wide ? <Minimize2 size={15} strokeWidth={1.75} aria-hidden={true} /> : <Maximize2 size={15} strokeWidth={1.75} aria-hidden={true} />}
       </button>
-      <CopyMenu items={[["Copy as text", copyText], ["Copy as image", copyImage], ["Save as web page", savePage]]} />
+      <MoreMenu
+        items={() => [
+          ["Copy as text", copyText],
+          ["Copy as image", copyImage],
+          ["Save as web page", savePage],
+          ...(body.current?.querySelector("[data-bbui-numbers]") ? [[tables ? "Show charts" : "Show charts as tables", () => setTables(!tables)] as [string, () => void]] : []),
+        ]}
+      />
     </div>
   ) : null;
 
@@ -266,9 +275,11 @@ export function LookFence({
         <ScopeContext.Provider value={scope}>
           <MotionContext.Provider value={motion}>
             <SightContext.Provider value={sight}>
-              <div ref={body} data-bbui-css={fenceId} style={SCOPE_ROOT}>
-                {children}
-              </div>
+              <AsTables.Provider value={tables}>
+                <div ref={body} data-bbui-css={fenceId} style={SCOPE_ROOT}>
+                  {children}
+                </div>
+              </AsTables.Provider>
             </SightContext.Provider>
           </MotionContext.Provider>
         </ScopeContext.Provider>
