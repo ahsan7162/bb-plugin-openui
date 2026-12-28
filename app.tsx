@@ -227,6 +227,20 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
     },
   } : undefined;
 
+  const saveRecipe = async () => {
+    try {
+      const result = await rpc.call("recipe_save", { threadId, program: code });
+      if (!result.ok) {
+        toast.error(result.error);
+        return "Not saved";
+      }
+      toast.success(`Saved as the recipe ${result.name}`, { description: "Find it on the Cards page, to have it made again with new values." });
+      return "Saved";
+    } catch {
+      return "That did not reach bb. Try again.";
+    }
+  };
+
   if (forms) {
     // shortcut: a form inside a Use counts only once submitted with its own button; read nested programs too if agents ask that way.
     forms.current = () => {
@@ -321,7 +335,7 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
   if (failed && !streaming) return fix ? <>{broken}{fix}{receipts}</> : broken;
   return (
     <FenceContext.Provider value={fence}>
-      <LookFence look={look} dark={dark} theme={theme} motionKey={motionKey} streaming={streaming} onSave={save} titled={() => titleOf(root.current)} pin={pin} onComment={pinnable ? onComment : undefined}>
+      <LookFence look={look} dark={dark} theme={theme} motionKey={motionKey} streaming={streaming} onSave={save} titled={() => titleOf(root.current)} pin={pin} onComment={pinnable ? onComment : undefined} onRecipe={pinnable ? saveRecipe : undefined}>
         <div ref={body} style={SCOPE_ROOT}>
         <ProgramView
           key={turn}

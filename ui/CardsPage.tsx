@@ -7,6 +7,7 @@ import type { rpcContract } from "../server";
 import { Button, EmptyState, ErrorState, Skeleton } from "./components/kit";
 import { lines } from "./components/table/cells";
 import { Gallery } from "./Gallery";
+import { Recipes } from "./Recipes";
 
 /** A card, or an answer: `text` is what was said, `title` the card it was said on. */
 type Entry = { threadId: string; title: string | null; at: number; pinned?: boolean; text?: string };
@@ -28,11 +29,11 @@ export function CardsPage({ draw }: { draw: (program: string, name: string) => R
   const rpc = useRpc<typeof rpcContract>();
   const navigate = useBbNavigate();
   const { threads } = useSidebarThreads();
-  const [view, setView] = useState<keyof typeof VIEWS | "gallery">("cards");
+  const [view, setView] = useState<keyof typeof VIEWS | "recipes" | "gallery">("cards");
   const [lists, setLists] = useState<{ [V in keyof typeof VIEWS]?: Entry[] | "failed" }>({});
   const [query, setQuery] = useState("");
   const read = useCallback(() => {
-    if (view === "gallery") return;
+    if (view === "gallery" || view === "recipes") return;
     const load = view === "cards" ? rpc.call("cards_list", {}) : rpc.call("answers_list", {});
     const keep = (next: Entry[] | null) => setLists((old) => ({ ...old, [view]: next ?? (Array.isArray(old[view]) ? old[view] : "failed") }));
     void (load as Promise<Entry[]>).then(keep, () => keep(null));
@@ -42,11 +43,12 @@ export function CardsPage({ draw }: { draw: (program: string, name: string) => R
 
   const views = (
     <div className="bbui-cards-views" role="group" aria-label="What to list">
-      {(["cards", "answers", "gallery"] as const).map((name) => (
-        <button key={name} type="button" aria-pressed={view === name} onClick={() => (setView(name), setQuery(""))}>{name === "gallery" ? "Gallery" : VIEWS[name].label}</button>
+      {(["cards", "answers", "recipes", "gallery"] as const).map((name) => (
+        <button key={name} type="button" aria-pressed={view === name} onClick={() => (setView(name), setQuery(""))}>{name === "gallery" ? "Gallery" : name === "recipes" ? "Recipes" : VIEWS[name].label}</button>
       ))}
     </div>
   );
+  if (view === "recipes") return <div className="bbui bbui-cards">{views}<Recipes /></div>;
   if (view === "gallery") {
     return (
       <div className="bbui bbui-cards" data-wide="">

@@ -24,5 +24,6 @@ export function titleOf(root: unknown): string {
   return best.length > MAX_TITLE ? `${best.slice(0, MAX_TITLE - 1)}…` : best;
 }
 
-/** A file name from a title: "Q3 sales: EMEA/APAC" is "q3-sales-emea-apac.html". */
-export const fileNameOf = (title: string, ending: string) => `${title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "card"}.${ending}`;
+/** Letters, digits and "-" only, so it can name a file or go in a command: "Q3 sales: EMEA/APAC" is "q3-sales-emea-apac". */
+export const slugOf = (title: string) => title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").slice(0, 60).replace(/^-+|-+$/g, "") || "card";
+export const fileNameOf = (title: string, ending: string) => `${slugOf(title)}.${ending}`;

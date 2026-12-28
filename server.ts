@@ -26,6 +26,7 @@ import { MAX_MEDIA_BYTES, MAX_TEXT_BYTES, NOT_FOUND, mediaUrls, readThreadFile }
 import { gallery } from "./server/gallery";
 import { createPins } from "./server/pins";
 import { createReads } from "./server/reads";
+import { createRecipes } from "./server/recipes";
 import { SETTINGS, promptFor, stepsBackFor } from "./server/settings";
 import { createWeb, webMethods } from "./server/web";
 import { projectMethods, readChanges, readCommits, readContext, readEnvironments, readPatch, readPullRequest } from "./server/project";
@@ -96,6 +97,13 @@ export const rpcContract = defineRpcContract({
     input: z.object({}),
     output: z.array(z.object({ threadId: z.string(), title: z.string().nullable(), text: z.string(), at: z.number() })),
   },
+  // Cards kept to be made again (server/recipes.ts).
+  recipe_save: {
+    input: z.object({ threadId: z.string().min(1).max(64), program: z.string().min(1).max(MAX_SPEC_CHARS) }),
+    output: z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), name: z.string() }), z.object({ ok: z.literal(false), error: z.string() })]),
+  },
+  recipes_list: { input: z.object({}), output: z.array(z.object({ name: z.string(), title: z.string(), at: z.number() })) },
+  recipe_remove: { input: z.object({ name: z.string().min(1).max(80) }), output: z.object({ ok: z.literal(true) }) },
   // The Gallery (server/gallery.ts), and its box for trying a program.
   gallery_list: {
     input: z.object({}),
@@ -216,6 +224,7 @@ export default (bb: BbPluginApi) => {
   const defines = createDefines(bb.storage.kv);
   const pins = createPins(bb.storage.kv, (threadId) => bb.realtime.publish("pins", { threadId }));
   const cards = createCards(bb.storage);
+  const recipes = createRecipes(bb.storage.kv);
   const reads = createReads((request) => bb.realtime.publish("read_cards", request));
   bb.events.on("thread.deleted", ({ thread }) => {
     cards.forget(thread.id);
@@ -342,6 +351,7 @@ export default (bb: BbPluginApi) => {
   bb.cli.register(createCli({
     pins,
     reads,
+    recipes,
     problemsOf,
     titleFor,
     docs: componentDocs,
@@ -460,6 +470,12 @@ export default (bb: BbPluginApi) => {
       return { ok: true as const };
     },
     answers_list: () => cards.answers(),
+    recipe_save: async ({ threadId, program }) => recipes.save({ title: await titleFor(program, threadId), program }),
+    recipes_list: async () => (await recipes.list()).map(({ name, title, at }) => ({ name, title, at })),
+    recipe_remove: async ({ name }) => {
+      await recipes.remove(name);
+      return { ok: true as const };
+    },
     gallery_list: () => {
       const uses = cards.uses();
       return gallery((program) => parse(program).root).map((item) => ({ ...item, uses: uses.get(item.name) ?? 0 }));

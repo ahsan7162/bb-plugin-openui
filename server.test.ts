@@ -292,3 +292,17 @@ test("a named plugin that is on takes the place of the prompt and the tools", as
   assert.equal(await tools(), 4);
   await harness.dispose();
 });
+
+test("a card saved as a recipe is read back by name from the command line", async () => {
+  const { bb, harness } = createFakePluginHost();
+  await plugin(bb);
+  const run = (...argv: string[]) => harness.runCli(argv, { threadId: "t" });
+  assert.match((await run("recipe")).stdout ?? "", /No recipes yet/);
+  const program = 'root = Stack([h])\nh = CardHeader("Weekly review", "Week 51")';
+  assert.deepEqual(await harness.callRpc("recipe_save", { threadId: "t", program }), { ok: true, name: "weekly-review" });
+  assert.match((await run("recipe")).stdout ?? "", /^weekly-review {2}Weekly review/);
+  assert.match((await run("recipe", "weekly-review")).stdout ?? "", /Week 51/);
+  const wrong = await run("recipe", "nope");
+  assert.ok(wrong.exitCode === 1 && /weekly-review/.test(wrong.stderr ?? ""));
+  await harness.dispose();
+});

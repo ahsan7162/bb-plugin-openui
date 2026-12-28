@@ -108,6 +108,7 @@ export function LookFence({
   titled,
   pin,
   onComment,
+  onRecipe,
   children,
 }: {
   look: ResolvedLook | null;
@@ -124,6 +125,8 @@ export function LookFence({
   pin?: { on: boolean; toggle: () => Promise<string> };
   /** Puts a comment on one part of the block in the user's message; `about` is empty for the whole block. */
   onComment?: (about: string, note: string) => void;
+  /** Keeps the block's program to be made again; says what to show. */
+  onRecipe?: () => Promise<string>;
   children: ReactNode;
 }) {
   const fenceId = useScopeId("f");
@@ -235,6 +238,7 @@ export function LookFence({
           ["Copy as text", copyText],
           ["Copy as image", copyImage],
           ["Save as web page", savePage],
+          ...(onRecipe ? [["Save as recipe", () => void onRecipe().then(say)] as [string, () => void]] : []),
           ...(body.current?.querySelector("[data-bbui-numbers]") ? [[tables ? "Show charts" : "Show charts as tables", () => setTables(!tables)] as [string, () => void]] : []),
           ...Array.from(body.current?.querySelectorAll<HTMLIFrameElement>("iframe.bbui-web-frame-app") ?? []).map((app): [string, () => void] => [`Save the app “${app.title.length > 30 ? `${app.title.slice(0, 29)}…` : app.title}”`, () => saveApp(app)]),
         ]}

@@ -88,6 +88,8 @@ Answers go to the agent, so don't type a key or password into a block. `ask_open
 
 **The Gallery** on the Cards page shows every component with a working example, finds one by word ("map", "approve"), and has a box to change an example or try a program of your own. Its buttons and forms send nothing. A number beside a name says on how many of your cards it was; that count is kept in the plugin's own database, and deleting a thread deletes its part.
 
+**Recipes.** A card you want again next week: **Save as recipe** in its More menu keeps its layout. **Recipes** on the Cards page then starts a thread that asks for it with new values, or copies that request for a thread you have open. The agent reads the layout with `bb openui recipe <name>`, and is told to replace everything in it. A card kept in a file, or with a drawing saved in its thread, can't be saved this way.
+
 **The Cards page** in the sidebar lists the cards of every thread opened since the page was added, so you can find an old one. **Your answers** there lists what you sent from cards and when: picks, forms and approvals, but not password forms or comments; **Save as CSV** downloads what is listed. It is kept in the plugin's own data on your machine and goes when the thread is deleted.
 
 A part of a block that can't be drawn is left out. The block then says so under it, as it does when the reply was cut off, and **Ask to fix** puts a request for the agent in your message, with what went wrong.

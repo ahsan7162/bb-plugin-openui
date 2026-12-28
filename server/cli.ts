@@ -5,12 +5,14 @@ import type { PluginCliContext, PluginCliRegistration, PluginCliResult } from "@
 import { THREAD_STORAGE_PREFIX } from "./files";
 import type { createPins } from "./pins";
 import type { createReads } from "./reads";
+import { recipeText, type createRecipes } from "./recipes";
 
 const COMMANDS = [
   { name: "pin", summary: "Keep a card from a file above the thread's message box", usage: "bb openui pin <file>" },
   { name: "unpin", summary: "Let a pinned card from a file go", usage: "bb openui unpin <file>" },
   { name: "read", summary: "What the user has filled in, picked and answered so far in this thread's cards on screen, sent or not", usage: "bb openui read" },
   { name: "check", summary: "Check a card in a file: its grammar, its charts and the files it names", usage: "bb openui check <file>" },
+  { name: "recipe", summary: "A card the user saved to have made again; without a name, the list of them", usage: "bb openui recipe [<name>]" },
   { name: "components", summary: "Signatures, notes and an example of components, by name or by words such as \"word cloud\"", usage: "bb openui components <name or words> [...]" },
 ];
 
@@ -23,6 +25,7 @@ const done = (stdout: string): PluginCliResult => ({ exitCode: 0, stdout: `${std
 export function createCli(deps: {
   pins: ReturnType<typeof createPins>;
   reads: ReturnType<typeof createReads>;
+  recipes: Pick<ReturnType<typeof createRecipes>, "list" | "get">;
   /** What is wrong with a block; "" when it draws. */
   problemsOf: (spec: string, threadId: string) => Promise<string>;
   titleFor: (spec: string, threadId: string) => Promise<string>;
@@ -42,6 +45,12 @@ export function createCli(deps: {
         if (args.length === 0) return fail(`Usage: ${known.usage}`);
         const { text, ok } = deps.docs(args);
         return ok ? done(text) : fail(text);
+      }
+      if (command === "recipe") {
+        const all = (await deps.recipes.list()).map(({ name, title }) => `${name}  ${title}`).join("\n") || "No recipes yet. The user saves one from a card's More menu.";
+        if (args.length === 0) return done(all);
+        const recipe = args.length === 1 ? await deps.recipes.get(args[0]!) : undefined;
+        return recipe ? done(recipeText(recipe)) : fail(`No recipe has that name. The recipes:\n${all}`);
       }
       if (!threadId) return fail("Run this from a bb thread.");
       if (command === "read") {

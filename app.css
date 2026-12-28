@@ -71,6 +71,8 @@ html[data-bbui-viewer] > body > [role="dialog"][aria-modal="true"] { z-index: 10
 .bbui-cards > section q { quotes: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
 .bbui-cards > section small { display: block; margin-top: 2px; color: var(--muted-foreground); font-size: 12px; }
 .bbui-cards-save { justify-self: start; }
+.bbui-cards > section li.bbui-cards-recipe { flex-wrap: wrap; }
+.bbui-cards > section li.bbui-cards-recipe > span { flex: 1 1 220px; white-space: normal; overflow-wrap: anywhere; }
 .bbui-cards-views { display: flex; gap: 6px; }
 .bbui-cards-views button { min-height: 30px; padding: 4px 12px; border: 1px solid var(--border); border-radius: 8px; background: none; color: var(--muted-foreground); font: 500 13px/1.4 var(--font-sans); cursor: pointer; }
 .bbui-cards-views button[aria-pressed="true"] { background: var(--muted); color: var(--foreground); }
