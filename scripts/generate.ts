@@ -71,7 +71,7 @@ const additionalRules = [
   ...stockRules,
   "@ToAssistant(text) drafts text in the user's message box.",
   'No Mutation(). Write values in, or Query a CSV or JSON file (docs: "Query").',
-  String.raw`Formulas go in text between $$, with doubled backslashes: "$$\\frac{a}{b}$$".`,
+  String.raw`Formulas go in TextContent or MarkDownRenderer between $$, with doubled backslashes: "$$\\frac{a}{b}$$".`,
   "Check a block with check_openui; examples: openui_examples.",
   ...(index.length > 0
     ? [

@@ -77,6 +77,29 @@ function labelAsText(box: SVGForeignObjectElement): SVGElement {
   return group;
 }
 
+/** A line's arrowheads as shapes of their own: some apps leave markers out, and a flow without arrows says little. */
+function arrowheads(line: SVGGeometryElement, drawn: (marker: Element) => Element): SVGElement[] {
+  const style = getComputedStyle(line);
+  const length = line.getTotalLength();
+  return (["marker-start", "marker-end"] as const).flatMap((side) => {
+    const id = /#([^"')]+)/.exec(style.getPropertyValue(side))?.[1];
+    const marker = id ? line.ownerSVGElement?.querySelector(`marker[id="${CSS.escape(id)}"]`) : null;
+    if (!(marker instanceof SVGMarkerElement) || !(length > 0)) return [];
+    const start = side === "marker-start";
+    const tip = line.getPointAtLength(start ? 0 : length);
+    const beside = line.getPointAtLength(start ? Math.min(1, length) : Math.max(0, length - 1));
+    const [a, b] = start ? [tip, beside] : [beside, tip];
+    const orient = marker.getAttribute("orient") ?? "0";
+    const angle = orient.startsWith("auto") ? (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI + (start && orient === "auto-start-reverse" ? 180 : 0) : parseFloat(orient) || 0;
+    const view = marker.viewBox.baseVal;
+    const fit = view && view.width > 0 && view.height > 0 ? Math.min(marker.markerWidth.baseVal.value / view.width, marker.markerHeight.baseVal.value / view.height) : 1;
+    const scale = fit * (marker.getAttribute("markerUnits") === "userSpaceOnUse" ? 1 : parseFloat(style.strokeWidth) || 1);
+    const head = make("g", { transform: `translate(${round(tip.x)} ${round(tip.y)}) rotate(${round(angle)}) scale(${round(scale)}) translate(${round(-marker.refX.baseVal.value)} ${round(-marker.refY.baseVal.value)})` });
+    head.append(...Array.from(drawn(marker).children, (c) => c.cloneNode(true)));
+    return [head];
+  });
+}
+
 /** The diagram as a file, on `background`; whole, even while part of it is faded. */
 export function diagramFile(svg: SVGSVGElement, background: string): string {
   // Focus, pick and play marks come off for the copy, all at once, and go back after it.
@@ -116,6 +139,21 @@ export function diagramFile(svg: SVGSVGElement, background: string): string {
       if (colours.stroke === "none") for (const key of Object.keys(kept)) if (key.startsWith("stroke")) delete kept[key];
       for (const [key, value] of Object.entries({ ...kept, ...colours })) if (!plain(key, value)) out.setAttribute(key, value);
     });
+    // Once every part is coloured: arrowheads out of their markers, and links as plain groups, which some apps leave out whole.
+    from.forEach((el, i) => {
+      if (!(el instanceof SVGGeometryElement) || el.closest("defs, marker")) return;
+      const line = to[i]!;
+      line.after(...arrowheads(el, (marker) => to[from.indexOf(marker)]!));
+      line.removeAttribute("marker-start");
+      line.removeAttribute("marker-end");
+    });
+    for (const marker of Array.from(copy.querySelectorAll("marker"))) marker.remove();
+    for (const link of Array.from(copy.querySelectorAll("a"))) {
+      const move = link.getAttribute("transform");
+      const group = make("g", move ? { transform: move } : {});
+      group.append(...Array.from(link.childNodes));
+      link.replaceWith(group);
+    }
     const view = svg.viewBox.baseVal;
     for (const { name } of Array.from(copy.attributes)) if (name !== "viewBox" && name !== "id") copy.removeAttribute(name);
     copy.setAttribute("width", round(view.width));

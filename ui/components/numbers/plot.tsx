@@ -20,7 +20,7 @@ type Drawing = { text: string; at: (x: number) => number; curve: Curve; error: n
 export const Plot = defineComponent({
   name: "Plot",
   description: 'Curves from formulas in x: ["sin(x)", "a x^2 + 1"]. x runs from -10 to 10 unless from and to say otherwise. vars: {a: $a} lets a Slider or Stepper bend the curve.',
-  props: z.object({ formulas: z.array(z.string()), from: z.number().optional(), to: z.number().optional(), vars: z.record(z.string(), z.number()).optional(), label: z.string().optional() }),
+  props: z.object({ formulas: z.array(z.string()), from: z.number().optional(), to: z.number().optional(), vars: z.record(z.string(), z.union([z.number(), z.array(z.number())])).optional(), label: z.string().optional() }),
   component: ({ props }) => {
     const clip = `bbui-plot-${useId().replace(/[^\w-]/g, "")}`;
     const [ref, width] = useWidth();
@@ -30,8 +30,8 @@ export const Plot = defineComponent({
     const [from, to] = [Math.min(...ends), Math.max(...ends)];
     const given = JSON.stringify([props.formulas, props.vars]);
     const drawings = useMemo(() => {
-      // A $var its input hasn't filled yet is a known name without a value: no curve for now, not an error.
-      const vars = Object.fromEntries(Object.entries(props.vars ?? {}).map(([k, v]) => [k, isNum(v) ? v : NaN]));
+      // A $var its input hasn't filled yet is a known name without a value: no curve for now, not an error. A Slider's is a list of one.
+      const vars = Object.fromEntries(Object.entries(props.vars ?? {}).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]).map(([k, v]) => [k, isNum(v) ? v : NaN]));
       return list<unknown>(props.formulas).filter((f): f is string => typeof f === "string" && f.trim() !== "").slice(0, MAX_FORMULAS).map((text): Drawing => {
         try {
           const formula = parseFormula(text, Object.keys(vars));

@@ -14,6 +14,14 @@ test("a kept \\n is a new line, not a command", () => {
   assert.equal(repairFormula(String.raw`So $$a \\nx$$`), String.raw`So $$a \\nx$$`);
 });
 
+test("a formula with its backslashes doubled, as asked, comes through as it is", () => {
+  for (const f of ["\\nu = \\frac{c}{\\lambda}", "\\nabla f", "\\nexists x", "a \\nolimits b", "a \\nonumber", "a \\notag", "a \\nearrow b", "a \\nsubseteq b", "a \\ncong b", "a \\nless b", "a \\ne b", "a \\ni b", "a \\nRightarrow b"]) {
+    const text = `So $$${f}$$ here`;
+    assert.equal(repairFormula(text), text);
+  }
+  assert.equal(repairFormula("$$\nu = at\n$$"), "$$\nu = at\n$$");
+});
+
 test("line breaks and tabs that belong stay", () => {
   assert.equal(repairFormula("A\tB\n$$\ne^x\n$$"), "A\tB\n$$\ne^x\n$$");
 });

@@ -101,7 +101,15 @@ export function parseFormula(source: string, names: string[] = []): Formula {
       args.push(sum());
       while (peek() === ",") at++, args.push(sum());
       take(")");
-    } else args.push(power());
+    } else {
+      // Without brackets it takes all that is multiplied on: sin 2x is sin(2x), and sin 2x cos x stops at cos.
+      let all = power();
+      while (peek() !== undefined && (/^[\d.]/.test(peek()!) || isName(peek()!))) {
+        const [a, b] = [all, power()];
+        all = (v) => a(v) * b(v);
+      }
+      args.push(all);
+    }
     const result: Formula = (v) => f(...args.map((a) => a(v)));
     return raise ? (v) => result(v) ** raise(v) : result;
   };

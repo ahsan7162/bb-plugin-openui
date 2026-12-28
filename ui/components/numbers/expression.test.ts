@@ -19,6 +19,9 @@ test("a formula is read the way it is written on paper", () => {
   near(at("sin(pi/2) + e^0", 0), 2);
   near(at("sin^2(x) + cos^2(x)", 0.7), 1);
   near(at("2 sin x", 1), 2 * Math.sin(1));
+  near(at("sin 2x", 1), Math.sin(2));
+  near(at("sin 2x cos x", 1), Math.sin(2) * Math.cos(1));
+  near(at("sin x + 1", 1), Math.sin(1) + 1);
   assert.equal(at("max(x, 3) + sqrt(16)", 1), 7);
 });
 
