@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cellText, delimited, grouped, shownRows, type Column } from "./cells";
+import { cellText, delimited, grouped, lines, shownRows, type Column } from "./cells";
 
 const tag = (text: string) => ({ type: "element", typeName: "Tag", props: { text, icon: { type: "element", typeName: "Icon", props: { name: "x" } } } });
 const col = (label: string, ...cells: unknown[]): Column => ({ label, cells, sortable: true });
@@ -39,4 +39,8 @@ test("saves as CSV: quoted, and nothing a spreadsheet would run", () => {
   const columns = [col("Name, full", 'A "B"', "=HYPERLINK(1)", "-5", "+3%"), col("n", 1.5, null, "x\ny", "@sum")];
   assert.equal(delimited(columns, [0, 1, 2, 3], ","), '"Name, full",n\r\n"A ""B""",1.5\r\n\'=HYPERLINK(1),\r\n-5,"x\ny"\r\n+3%,\'@sum');
   assert.equal(delimited([...columns, { label: "Go", cells: [], sortable: false }], [2], "\t"), 'Name, full\tn\r\n-5\t"x\ny"');
+});
+
+test("lines of an answers file keep commas, breaks and formulas harmless", () => {
+  assert.equal(lines([["Card", "Answer"], ["Q3", 'Yes, "now"\nplease'], ["=HYPERLINK(1)", "-5"]]), 'Card,Answer\r\nQ3,"Yes, ""now""\nplease"\r\n\'=HYPERLINK(1),-5');
 });

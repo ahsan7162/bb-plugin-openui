@@ -1,9 +1,11 @@
 // The Cards page: every card seen in this bb, what the user answered on them and when, by thread, and the Gallery.
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { experimental_useSidebarThreads as useSidebarThreads, useBbNavigate, useRealtime, useRpc } from "@get-bb/plugin-sdk/app";
-import { Pin } from "lucide-react";
+import { experimental_saveFile, experimental_useSidebarThreads as useSidebarThreads, useBbNavigate, useRealtime, useRpc } from "@get-bb/plugin-sdk/app";
+import { toast } from "sonner";
+import { Download, Pin } from "lucide-react";
 import type { rpcContract } from "../server";
-import { EmptyState, ErrorState, Skeleton } from "./components/kit";
+import { Button, EmptyState, ErrorState, Skeleton } from "./components/kit";
+import { lines } from "./components/table/cells";
 import { Gallery } from "./Gallery";
 
 /** A card, or an answer: `text` is what was said, `title` the card it was said on. */
@@ -64,6 +66,12 @@ export function CardsPage({ draw }: { draw: (program: string, name: string) => R
     if (words && !`${entry.title ?? ""} ${entry.text ?? ""} ${nameOf(entry.threadId)}`.toLowerCase().includes(words)) continue;
     byThread.set(entry.threadId, [...(byThread.get(entry.threadId) ?? []), entry]);
   }
+  // What is listed now, so a search narrows the file too. The mark in front tells Excel it is UTF-8.
+  const save = () => {
+    const rows = [...byThread].flatMap(([threadId, own]) => own.map((entry) => [new Date(entry.at).toISOString(), nameOf(threadId), entry.title ?? "", entry.text ?? ""]));
+    const blob = new Blob(["\uFEFF", lines([["Sent", "Thread", "Card", "Answer"], ...rows])], { type: "text/csv" });
+    void experimental_saveFile({ fileName: "answers.csv", blob }).then((outcome) => void (outcome !== "started" && toast.error("The file could not be saved")));
+  };
   return (
     <div className="bbui bbui-cards">
       {views}
@@ -89,6 +97,12 @@ export function CardsPage({ draw }: { draw: (program: string, name: string) => R
           </section>
         ))
       )}
+      {view === "answers" && byThread.size > 0 ? (
+        <Button className="bbui-cards-save" onClick={save}>
+          <Download size={14} strokeWidth={1.75} aria-hidden={true} />
+          Save as CSV
+        </Button>
+      ) : null}
       <p className="bbui-label">{foot}</p>
     </div>
   );

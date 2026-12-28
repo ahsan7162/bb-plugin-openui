@@ -70,9 +70,14 @@ const harmless = (text: string) => (/^[=+\-@\t\r]/.test(text) && !parseFigure(te
 /** Rows as a CSV file, or with a tab between cells to paste into a spreadsheet. Columns of buttons are left out. */
 export function delimited(all: readonly Column[], rows: readonly number[], delimiter: "," | "\t"): string {
   const columns = all.filter((c) => c.sortable);
+  return lines([columns.map((c) => c.label), ...rows.map((row) => columns.map((c) => c.cells[row]))], delimiter);
+}
+
+/** Lines of cells as a spreadsheet reads them. */
+export function lines(all: readonly (readonly unknown[])[], delimiter: "," | "\t" = ","): string {
   const cell = (value: unknown) => {
     const text = harmless(cellText(value));
     return /["\r\n]/.test(text) || text.includes(delimiter) ? `"${text.replace(/"/g, '""')}"` : text;
   };
-  return [columns.map((c) => cell(c.label)), ...rows.map((row) => columns.map((c) => cell(c.cells[row])))].map((line) => line.join(delimiter)).join("\r\n");
+  return all.map((line) => line.map(cell).join(delimiter)).join("\r\n");
 }

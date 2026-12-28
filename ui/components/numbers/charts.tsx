@@ -580,7 +580,7 @@ function PickView({ kind, chart, rows, story, selected, id }: { kind: Pickable; 
 export const Focus = defineComponent({
   name: "Focus",
   description:
-    'A story on a bar, line or area chart, e.g. {highlight: "Wed", notes: [{at: "Fri", text: "Deploy"}]}. PieChart, Table: highlight, ask, details.',
+    'A story on a bar, line or area chart: {highlight: "Wed", notes: [{at: "Fri", text: "Deploy"}]}. PieChart, Table: highlight, ask, details.',
   props: z.object({ chart: z.any(), emphasis: emphasis.optional(), selected: reactive(z.string().nullable().optional()), steps: z.array(storyStep).optional() }),
   component: ({ props, renderNode, statementId }) => {
     const node = props.chart as Node | undefined;
