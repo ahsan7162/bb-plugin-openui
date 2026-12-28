@@ -24,7 +24,7 @@ import {
 } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
 import { BuiltinActionType, type ActionEvent, type ElementNode } from "@openuidev/react-lang";
-import { ChevronDown, CircleCheck, PencilLine, Pin } from "lucide-react";
+import { ChevronDown, CircleCheck, PencilLine, Pin, TriangleAlert } from "lucide-react";
 import { answerLines, asksPassword, collectForms, hasPasswordInput, missingAnswers, qa, questionOf, toModelMessage } from "./ui/answers";
 import { copiedNote } from "./ui/actions";
 import { fileTarget } from "./ui/components/files/paths";
@@ -50,6 +50,7 @@ import { headerOf, readData, type FileData } from "./ui/rows";
 import { THREAD_STORAGE_PREFIX, cardFor } from "./ui/filecard";
 import { useBbTheme } from "./ui/theme";
 import { titleOf } from "./ui/title";
+import { faultOf, type Fault } from "./ui/fix";
 
 // Not "openui" too: other plugins draw that one, and when two claim a language bb lets neither draw it.
 const LANGUAGES = ["openui-lang"] as const;
@@ -92,6 +93,17 @@ function Receipts({ answers, waiting, onUndo }: { answers: readonly Answer[]; wa
           )}
         </div>
       ))}
+    </div>
+  );
+}
+
+/** Under a finished block that isn't whole: what is missing, and a button that puts the request in the user's message. */
+function FixNote({ fault, asked, onAsk }: { fault: Fault; asked: boolean; onAsk: () => void }) {
+  return (
+    <div className="bbui-fix" role="note" data-bbui-toolbar="">
+      <TriangleAlert size={14} strokeWidth={1.75} aria-hidden={true} />
+      <span>{fault.said}</span>
+      {asked ? null : <button type="button" onClick={onAsk}>Ask to fix</button>}
     </div>
   );
 }
@@ -163,6 +175,7 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
   const [failed, setFailed] = useState(false);
   const [password, setPassword] = useState(false);
   const [cut, setCut] = useState(false);
+  const [fault, setFault] = useState<Fault | null>(null);
   const root = useRef<ElementNode | null>(null);
   // The program's $variables, which a form's event leaves out: its bound fields are answered from here.
   const declared = useRef<Record<string, unknown>>({});
@@ -290,7 +303,12 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
     [threadId, messageId, setLook, source, onAction, answers, stateKey, copy, cut && !streaming],
   );
 
-  if (failed && !streaming) return broken;
+  // Only a reply can be asked for again: a pin or a file has its own way to say what is wrong.
+  const fix = pinnable && !streaming && fault ? (
+    <FixNote fault={fault} asked={answers.some((a) => a.question === "fix")} onAsk={() => answer({ block, question: "fix", text: fault.ask, secret: false })} />
+  ) : null;
+  const receipts = <Receipts answers={answers} waiting={forms ? "Your answer" : "In your message"} onUndo={(question) => outbox.undo(block, question)} />;
+  if (failed && !streaming) return fix ? <>{broken}{fix}{receipts}</> : broken;
   return (
     <FenceContext.Provider value={fence}>
       <LookFence look={look} dark={dark} theme={theme} motionKey={motionKey} streaming={streaming} onSave={save} titled={() => titleOf(root.current)} pin={pin} onComment={pinnable ? onComment : undefined}>
@@ -310,11 +328,14 @@ function Program({ code, streaming, threadId, messageId, block, outbox, motionKe
             setPassword(hasPasswordInput(root.current));
             setCut(result !== null && (result.meta.incomplete || result.meta.unresolved.length > 0));
             setFailed(result === null || result.root === null);
+            const next = faultOf(result, titleOf(root.current));
+            setFault((last) => (last?.ask === next?.ask ? last : next));
           }}
         />
         </div>
         {password ? <PasswordNote /> : null}
-        <Receipts answers={answers} waiting={forms ? "Your answer" : "In your message"} onUndo={(question) => outbox.undo(block, question)} />
+        {fix}
+        {receipts}
       </LookFence>
     </FenceContext.Provider>
   );

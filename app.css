@@ -76,6 +76,12 @@ html[data-bbui-viewer] > body > [role="dialog"][aria-modal="true"] { z-index: 10
 .bbui-cards time { flex: none; color: var(--muted-foreground); font-size: 12px; }
 
 /* The block's answers: waiting in the message box, or sent (app.tsx Receipts). Always there, so screen readers hear one arrive. */
+/* Under a block that isn't whole (app.tsx FixNote). */
+.bbui-fix { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; font: 500 13px/1.4 var(--font-sans); color: var(--muted-foreground); }
+.bbui-fix svg { flex: none; color: var(--bbui-warning); }
+.bbui-fix button { min-height: 28px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; background: none; color: var(--card-foreground); font: inherit; cursor: pointer; }
+.bbui-fix button:focus-visible { outline: 2px solid var(--bbui-ring, var(--ring)); outline-offset: 1px; }
+@media (hover: hover) { .bbui-fix button:hover { background: var(--muted); } }
 .bbui-receipts { display: grid; gap: 6px; margin: 0; padding: 0; font: 500 13px/1.4 var(--font-sans); color: var(--muted-foreground); }
 .bbui-receipts:not(:empty) { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
 .bbui-receipts > div { display: flex; align-items: center; gap: 8px; min-width: 0; }

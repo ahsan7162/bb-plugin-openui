@@ -205,5 +205,5 @@ test("each answer is told once, when its message is sent", () => {
 
 test("the log leaves out passwords and comments", () => {
   const a = (question: string, secret?: boolean) => ({ block: "b", question, text: question, sent: false, secret }) as Answer;
-  assert.deepEqual(logged([a("pick"), a("key", true), a('comment:the row "EMEA"')]).map((x) => x.text), ["pick"]);
+  assert.deepEqual(logged([a("pick"), a("fix"), a("key", true), a('comment:the row "EMEA"')]).map((x) => x.text), ["pick"]);
 });

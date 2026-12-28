@@ -197,8 +197,8 @@ export function onSent(next: NonNullable<typeof listener>): () => void {
   listener = next;
   return () => void (listener = undefined);
 }
-/** What the list of answers keeps: not a password form's, and not comments on a card, which decide nothing. */
-export const logged = (sent: readonly Answer[]) => sent.filter((a) => !a.secret && !a.question.startsWith("comment:"));
+/** What the list of answers keeps: not a password form's, and not a comment on a card or a request to fix one, which decide nothing. */
+export const logged = (sent: readonly Answer[]) => sent.filter((a) => !a.secret && !a.question.startsWith("comment:") && a.question !== "fix");
 export function outboxFor(threadId: string): Outbox {
   let outbox = outboxes.get(threadId);
   if (!outbox) outboxes.set(threadId, (outbox = createOutbox(`answers:${threadId}`, (sent) => listener?.(threadId, sent))));

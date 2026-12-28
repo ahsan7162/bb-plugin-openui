@@ -12,6 +12,7 @@ import { cssProblems } from "./ui/css";
 import { hasPasswordInput } from "./ui/answers";
 import { ASK_FORM, ASK_TIMEOUT_MS, answerText, label, outcome } from "./ui/ask";
 import { DEFINE_NAME, MAX_DEFINE_CHARS, MAX_USE_DEPTH, callArgs, definedNames } from "./ui/define";
+import { brief } from "./ui/fix";
 import { FILE_TOOL, columnProblems, queriesOf, readData } from "./ui/rows";
 import { MAX_TITLE, titleOf } from "./ui/title";
 import { ALERT_EVERY_MS, alertKey, alertsIn, checkAlerts, hasWorkedOutAlert, type Alert } from "./server/alerts";
@@ -139,7 +140,7 @@ export function checkProgram(spec: string): string {
   const problems: string[] = [];
   if (result.root === null) problems.push(`No root: define \`root = ${ROOT}(...)\`.`);
   for (const e of result.meta.errors) {
-    problems.push(`${e.code} in ${e.statementId ?? e.component}${e.path}: ${e.message}`);
+    problems.push(`${e.code} in ${e.statementId ?? e.component}${e.path}: ${brief(e.message)}`);
   }
   if (result.meta.unresolved.length > 0) problems.push(`Undefined names: ${result.meta.unresolved.join(", ")}`);
   if (result.meta.orphaned.length > 0) problems.push(`Not reachable from root (won't render): ${result.meta.orphaned.join(", ")}`);
