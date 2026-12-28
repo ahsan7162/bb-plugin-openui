@@ -10,6 +10,8 @@ const COMMANDS = [
   { name: "pin", summary: "Keep a card from a file above the thread's message box", usage: "bb openui pin <file>" },
   { name: "unpin", summary: "Let a pinned card from a file go", usage: "bb openui unpin <file>" },
   { name: "read", summary: "What the user has filled in, picked and answered so far in this thread's cards on screen, sent or not", usage: "bb openui read" },
+  { name: "check", summary: "Check a card in a file: its grammar, its charts and the files it names", usage: "bb openui check <file>" },
+  { name: "components", summary: "Signatures, notes and an example of components, by name", usage: "bb openui components <name> [<name>...]" },
 ];
 
 /** The file as a LiveFile names it: the shell has already expanded $BB_THREAD_STORAGE, and a relative path is the shell's. */
@@ -24,15 +26,23 @@ export function createCli(deps: {
   /** What is wrong with a block; "" when it draws. */
   problemsOf: (spec: string, threadId: string) => Promise<string>;
   titleFor: (spec: string, threadId: string) => Promise<string>;
+  /** What is wrong with the card in a file, the files it only names included; "" when it draws. */
+  checkFile: (file: string, threadId: string) => Promise<string>;
+  docs: (names: string[]) => { text: string; ok: boolean };
 }): PluginCliRegistration {
   return {
     name: "openui",
-    summary: "Pin cards, and read what the user has filled in",
+    summary: "Pin and check cards, and read what the user has filled in",
     commands: COMMANDS,
     async run([command, ...args]: string[], { threadId, cwd }: PluginCliContext) {
       const usage = COMMANDS.map((c) => `  ${c.usage}\n      ${c.summary}`).join("\n");
       const known = COMMANDS.find((c) => c.name === command);
       if (!known) return fail(`Usage:\n${usage}`);
+      if (command === "components") {
+        if (args.length === 0) return fail(`Usage: ${known.usage}`);
+        const { text, ok } = deps.docs(args);
+        return ok ? done(text) : fail(text);
+      }
       if (!threadId) return fail("Run this from a bb thread.");
       if (command === "read") {
         if (args.length > 0) return fail(`Usage: ${known.usage}`);
@@ -43,6 +53,10 @@ export function createCli(deps: {
       const [name, ...more] = args;
       if (!name || more.length > 0) return fail(`Usage: ${known.usage}`);
       const file = cardFile(name, cwd);
+      if (command === "check") {
+        const problems = await deps.checkFile(file, threadId);
+        return problems ? fail(problems) : done("OK: the card parses and renders.");
+      }
       const block = `file:${file}`;
       if (command === "unpin") {
         if (!(await deps.pins.list(threadId)).some((pin) => pin.block === block)) return fail(`${file} is not pinned.`);

@@ -149,6 +149,12 @@ test("a block's check reads the files it shows as cards", async () => {
   assert.ok(harness.realtimeSignals.some((signal) => signal.channel === "pins"));
   assert.equal((await run("unpin", "/work/ok.openui")).exitCode, 0);
   assert.equal((await run("unpin", "ok.openui")).exitCode, 1);
+  // Checked from the command line, with everything check_openui looks at.
+  assert.match((await run("check", "ok.openui")).stdout, /^OK/);
+  assert.match((await run("check", "log.openui")).stderr, /build.log: file not found/);
+  assert.match((await run("check", "none.openui")).stderr, /file not found/);
+  assert.match((await run("components", "Gauge", "Funnel")).stdout, /## Gauge[\s\S]*## Funnel/);
+  assert.equal((await run("components", "Nope")).exitCode, 1);
   await harness.dispose();
 });
 

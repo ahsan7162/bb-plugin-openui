@@ -327,7 +327,17 @@ export default (bb: BbPluginApi) => {
     },
   });
 
-  bb.cli.register(createCli({ pins, reads, problemsOf, titleFor }));
+  bb.cli.register(createCli({
+    pins,
+    reads,
+    problemsOf,
+    titleFor,
+    docs: componentDocs,
+    checkFile: async (path, threadId) => {
+      const file = await readThreadFile(bb, threadId, path, MAX_SPEC_CHARS * 4);
+      return file.ok === true ? check(file.content, threadId) : file.ok === false ? `${path}: ${file.error}` : "";
+    },
+  }));
 
   bb.agents.registerTool({
     name: "openui_components",

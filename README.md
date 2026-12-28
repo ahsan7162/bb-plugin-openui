@@ -78,6 +78,8 @@ Answers go to the agent, so don't type a key or password into a block. `ask_open
 
 **What a button can do.** Ask the agent something, open a link, copy text (`@Copy`), open a file in bb at a line (`@OpenFile`), or open New thread with a prompt that you check and send (`@NewThread`). After a copy you see the start of what was copied.
 
+**From the command line.** `bb openui check <file>` says what is wrong with a card kept in a file: its grammar, empty or uneven charts, and files that aren't there. `bb openui components <name>` prints how a component is written.
+
 **What the agent can read.** `bb openui read` tells the agent what you have filled in, picked and answered on the cards on screen, sent or not. It asks the open bb windows when it runs and stores nothing; you see a note each time, and a card with a password field is left out. It can't fill anything in.
 
 **Commenting on a part.** Press the comment button, then click a bar, a table cell, a plan step or any words, and say what should change. The arrow keys step through the parts, Enter picks one and Escape leaves. Each comment goes in your message box with the name of the part, so you can collect several before you send.
