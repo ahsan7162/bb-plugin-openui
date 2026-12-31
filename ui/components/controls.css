@@ -50,7 +50,7 @@
 :is(.openui-fence, .bbui-portal) :is(.openui-select-trigger, .openui-date-picker-renderer-floating-input-container) { cursor: pointer; }
 :is(.openui-fence, .bbui-portal) .openui-select-trigger[data-placeholder], :is(.openui-fence, .bbui-portal) .openui-date-picker-renderer-floating-input-container-has-no-selected-date { color: var(--bbui-muted); }
 @media (hover: hover) {
-  :is(.openui-fence, .bbui-portal) :is(.openui-input, .openui-textarea, .openui-select-trigger, .openui-date-picker-renderer-floating-input-container):hover:not(:disabled, :focus, [data-state="open"], .openui-input-error, .openui-textarea-error) { border-color: color-mix(in oklch, var(--bbui-field), var(--bbui-ink) 30%); background: transparent; }
+  :is(.openui-fence, .bbui-portal) :is(.openui-input, .openui-textarea, .openui-select-trigger, .openui-date-picker-renderer-floating-input-container):hover:not(:disabled, :focus, [data-state="open"], .openui-date-picker-renderer-floating-input-container-open, .openui-input-error, .openui-textarea-error) { border-color: color-mix(in oklch, var(--bbui-field), var(--bbui-ink) 30%); background: transparent; }
 }
 :is(.openui-fence, .bbui-portal) :is(.openui-input:focus, .openui-textarea:focus, .openui-select-trigger:where(:not(.openui-calendar-select-trigger)):is(:focus-visible, [data-state="open"]), .openui-date-picker-renderer-floating-input-container-open) { border-color: var(--bbui-ring); background: transparent; box-shadow: none; outline-color: var(--bbui-glow); }
 :is(.openui-fence, .bbui-portal) :is(.openui-input-error, .openui-textarea-error):is(*, :focus) { border-color: var(--bbui-danger); box-shadow: none; outline-color: color-mix(in oklab, var(--bbui-danger) 24%, transparent); }
@@ -121,7 +121,8 @@
 .openui-fence .openui-switch-item-root:is([data-state="unchecked"], [data-state="checked"]):hover { border: 0; }
 .openui-fence .openui-switch-item-root[data-state="checked"] { border: 0; background-color: var(--bbui-action); }
 .openui-fence .openui-switch-item-thumb { top: 2px; left: 2px; width: 14px; height: 14px; background: var(--bbui-knob); box-shadow: var(--bbui-lift); transform: none; transition: translate 300ms var(--bbui-settle), scale var(--bbui-short) var(--bbui-ease-out), background-color var(--bbui-micro) var(--bbui-ease-out); }
-.openui-fence .openui-switch-item-thumb[data-state="checked"] { translate: 14px; transform: none; background: var(--bbui-action-ink); }
+/* No `transform` after `translate` in one rule: bb's builder then drops the `translate`. */
+.openui-fence .openui-switch-item-thumb[data-state="checked"] { translate: 14px; background: var(--bbui-action-ink); }
 .openui-fence .openui-switch-item-container:active > .openui-switch-item-root:not([data-disabled]) > .openui-switch-item-thumb { scale: 1.16 0.92; }
 
 /* ---- Chips and option cards */
