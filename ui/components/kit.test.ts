@@ -23,3 +23,20 @@ test("no rule sets transform after translate, scale or rotate: bb's builder woul
   const bad = files.flatMap((f) => readFileSync(f, "utf8").replace(/\/\*[^]*?\*\//g, "").match(/[^{}]*\{[^{}]*[\s;{](?:translate|scale|rotate)\s*:[^{}]*[\s;]transform\s*:[^{}]*\}/g) ?? []);
   assert.deepEqual(bad, []);
 });
+
+test("Segmented can start with none picked, and arrow keys go round", async () => {
+  const { Segmented, roving } = await import("./kit");
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const draw = (value: string | null) => renderToStaticMarkup(createElement(Segmented<string>, { label: "Size", value, onChange: () => {}, options: [{ id: "a", label: "A" }, { id: "b", label: "B" }] }));
+  assert.equal(draw("b").match(/aria-checked="true"/g)?.length, 1);
+  assert.doesNotMatch(draw(null), /aria-checked="true"/);
+  for (const html of [draw(null), draw("b")]) assert.equal(html.match(/tabindex="0"/gi)?.length, 1, "one stop for Tab");
+
+  const went: number[] = [];
+  const press = (key: string, at: number) => roving({ key, preventDefault() {} } as never, null, at, 3, (i) => went.push(i));
+  press("ArrowRight", 2);
+  press("ArrowUp", 0);
+  press("Enter", 1);
+  assert.deepEqual(went, [0, 2]);
+});
