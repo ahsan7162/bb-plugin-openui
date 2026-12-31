@@ -1,12 +1,13 @@
 // Inputs and learning: small controls a program can read through a $binding (Stepper, Rating,
 // ListEditor, Rank, Swatches), one-click follow-ups, a Timer, and step-at-a-time learning blocks
 // (Quiz, Flashcards, Walkthrough). Styles: inputs.css. Pure logic: inputs/logic.ts.
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { defineComponent, reactive, useStateField } from "@openuidev/react-lang";
 import { Markdown } from "@get-bb/plugin-sdk/app";
 import { z } from "zod/v4";
-import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, Copy, CornerDownRight, Minus, Pause, Pipette, Play, Plus, RotateCcw, Star, X } from "lucide-react";
-import { Button, Ring, cx, fmt, useAsk, useCardId, useKept, useStreaming } from "./kit";
+import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, Copy, CornerDownRight, GripVertical, Minus, Pause, Pipette, Play, Plus, RotateCcw, Star, X } from "lucide-react";
+import { Button, Ring, cx, fmt, useAsk, useCardId, useKept, useReorder, useStreaming } from "./kit";
+import { reducedMotion } from "../motion";
 import type { ExtraGroup } from "./types";
 import { clock, codeFence, halfStep, moveItem, nextStreak, orderOf, quizScore, removeAt, replaceAt, starFill, stepTo, whatIfDelta } from "./inputs/logic";
 import { burst } from "./expressive/confetti";
@@ -52,6 +53,13 @@ const Stepper = defineComponent({
       if (draft !== null && !invalid) set(Number(draft));
       setDraft(null);
     };
+    const box = useRef<HTMLInputElement>(null);
+    const go = (dir: -1 | 1) => {
+      set((draft !== null && !invalid ? Number(draft) : value) + dir * step);
+      setDraft(null);
+      // The new number comes in from the side it moved to.
+      if (!reducedMotion() && (dir < 0 ? value > min : value < max)) box.current?.animate([{ translate: `0 ${dir * 7}px`, opacity: 0 }, {}], { duration: 200, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
+    };
     const label = props.label ?? props.name;
     return (
       <div className="bbui bbui-inputs-stack">
@@ -60,13 +68,14 @@ const Stepper = defineComponent({
             {props.label}
           </label>
         ) : null}
-        <div className="bbui-inputs-stepper" role="group" aria-label={label}>
-          <Button className="bbui-inputs-icon" aria-label={`Decrease ${label}`} disabled={streaming || value <= min} onClick={() => set(value - step)}>
+        <div className="bbui-stepper" role="group" aria-label={label}>
+          <Button variant="tool" aria-label={`Decrease ${label}`} disabled={streaming || value <= min} onClick={() => go(-1)}>
             <Minus {...ICON} />
           </Button>
           <input
+            ref={box}
             id={id}
-            className="bbui-inputs-field bbui-inputs-number"
+            className="bbui-inputs-number"
             type="number"
             inputMode="decimal"
             min={Number.isFinite(min) ? min : undefined}
@@ -78,9 +87,14 @@ const Stepper = defineComponent({
             disabled={streaming}
             onChange={(e) => setDraft(e.target.value)}
             onBlur={commit}
-            onKeyDown={(e) => e.key === "Enter" && commit()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") commit();
+              if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+              e.preventDefault(); // the browser's own step would wait for the field to be left
+              go(e.key === "ArrowUp" ? 1 : -1);
+            }}
           />
-          <Button className="bbui-inputs-icon" aria-label={`Increase ${label}`} disabled={streaming || value >= max} onClick={() => set(value + step)}>
+          <Button variant="tool" aria-label={`Increase ${label}`} disabled={streaming || value >= max} onClick={() => go(1)}>
             <Plus {...ICON} />
           </Button>
         </div>
@@ -105,25 +119,27 @@ const Rating = defineComponent({
     const field = useStateField(props.name, props.value);
     const group = useId();
     const count = Math.min(10, Math.max(1, Math.round(num(props.max) ?? 5)));
+    const [over, setOver] = useState<number | null>(null);
     const value = num(field.value) ?? 0;
-    const shown = halfStep(value, count);
+    const said = over ?? value;
+    const shown = halfStep(said, count);
     return (
       <fieldset className="bbui bbui-inputs-rating" disabled={streaming}>
         <legend className="bbui-label">{props.label ?? "Rating"}</legend>
-        <div className="bbui-inputs-stars">
+        <div className="bbui-inputs-stars" data-over={over !== null || undefined} onPointerLeave={() => setOver(null)}>
           {Array.from({ length: count }, (_, i) => i + 1).map((n) => (
             <span key={n} className="bbui-inputs-star" data-fill={starFill(shown, n)}>
               <Star {...ICON} className="bbui-inputs-star-off" />
               <Star {...ICON} className="bbui-inputs-star-on" />
               {/* Two radios per star, its left and right half: arrow keys step by 0.5 and the half clicked is the value. */}
               {[n - 0.5, n].map((v) => (
-                <label key={v} className="bbui-inputs-half">
+                <label key={v} className="bbui-inputs-half" onPointerEnter={(e) => !streaming && e.pointerType === "mouse" && setOver(v)}>
                   <input
                     className="bbui-inputs-sr"
                     type="radio"
                     name={group}
                     value={v}
-                    checked={shown === v}
+                    checked={halfStep(value, count) === v}
                     onChange={() => field.setValue(v)}
                     aria-label={`${v} of ${count}`}
                   />
@@ -132,7 +148,7 @@ const Rating = defineComponent({
             </span>
           ))}
           <span className="bbui-label" aria-hidden="true">
-            {value > 0 ? `${Math.round(value * 10) / 10} of ${count}` : "Not rated"}
+            {said > 0 ? `${Math.round(said * 10) / 10} of ${count}` : "Not rated"}
           </span>
         </div>
       </fieldset>
@@ -141,6 +157,24 @@ const Rating = defineComponent({
 });
 
 // ---------------------------------------------------------------- ListEditor
+
+/** What a row is held by to drag it; the keyboard has the buttons. */
+const Grip = ({ off, ...grip }: { off: boolean; onPointerDown: (e: PointerEvent<HTMLElement>) => void }) => (
+  <span className="bbui-grip" aria-hidden="true" data-off={off || undefined} {...(off ? null : grip)}>
+    <GripVertical {...ICON} size={14} />
+  </span>
+);
+
+const MoveButtons = ({ name, at, count, disabled, move }: { name: string; at: number; count: number; disabled: boolean; move: (i: number, dir: -1 | 1) => void }) =>
+  ([-1, 1] as const).map((dir) => {
+    // aria-disabled, not disabled: a disabled button would drop the focus when its row reaches an end.
+    const end = at + dir < 0 || at + dir >= count;
+    return (
+      <Button key={dir} variant="tool" aria-label={`Move ${name} ${dir < 0 ? "up" : "down"}`} disabled={disabled} aria-disabled={end || undefined} onClick={() => !end && move(at, dir)}>
+        {dir < 0 ? <ArrowUp {...ICON} /> : <ArrowDown {...ICON} />}
+      </Button>
+    );
+  });
 
 const ListEditor = defineComponent({
   name: "ListEditor",
@@ -158,6 +192,17 @@ const ListEditor = defineComponent({
     const labelId = useId();
     const list = strings(field.value);
     const label = props.label ?? props.name;
+    const adding = useRef<HTMLInputElement>(null);
+    // A name for each row, as its text can change and repeat: it moves with the row, and so do the focus and the glide.
+    const names = useRef<{ next: number; rows: number[] }>({ next: 0, rows: [] });
+    while (names.current.rows.length < list.length) names.current.rows.push(names.current.next++);
+    names.current.rows.length = list.length;
+    const { rows } = names.current;
+    const move = (i: number, dir: -1 | 1) => {
+      names.current.rows = moveItem(rows, i, dir);
+      field.setValue(moveItem(list, i, dir));
+    };
+    const { list: box, grip } = useReorder(rows.join(), move);
     const add = () => {
       const text = draft.trim();
       if (!text) return;
@@ -170,28 +215,28 @@ const ListEditor = defineComponent({
           {label}
         </span>
         {list.length > 0 ? (
-          <ol className="bbui-inputs-rows">
+          <ol ref={box} className="bbui-inputs-rows">
             {list.map((item, i) => (
-              <li key={i} className="bbui-inputs-row">
+              <li key={rows[i]} data-glide={rows[i]} className="bbui-inputs-row bbui-inputs-item">
+                <Grip {...grip} off={streaming || list.length < 2} />
                 <input
-                  className="bbui-inputs-field"
+                  className="bbui-field"
                   value={item}
                   aria-label={`Item ${i + 1}`}
                   disabled={streaming}
                   onChange={(e) => field.setValue(replaceAt(list, i, e.target.value))}
                 />
-                <Button className="bbui-inputs-icon" aria-label={`Move item ${i + 1} up`} disabled={streaming || i === 0} onClick={() => field.setValue(moveItem(list, i, -1))}>
-                  <ArrowUp {...ICON} />
-                </Button>
+                <MoveButtons name={`item ${i + 1}`} at={i} count={list.length} disabled={streaming} move={move} />
                 <Button
-                  className="bbui-inputs-icon"
-                  aria-label={`Move item ${i + 1} down`}
-                  disabled={streaming || i === list.length - 1}
-                  onClick={() => field.setValue(moveItem(list, i, 1))}
+                  variant="tool"
+                  aria-label={`Remove item ${i + 1}`}
+                  disabled={streaming}
+                  onClick={() => {
+                    names.current.rows = removeAt(rows, i);
+                    field.setValue(removeAt(list, i));
+                    adding.current?.focus(); // this button goes with its row
+                  }}
                 >
-                  <ArrowDown {...ICON} />
-                </Button>
-                <Button className="bbui-inputs-icon" aria-label={`Remove item ${i + 1}`} disabled={streaming} onClick={() => field.setValue(removeAt(list, i))}>
                   <X {...ICON} />
                 </Button>
               </li>
@@ -202,7 +247,8 @@ const ListEditor = defineComponent({
         )}
         <div className="bbui-inputs-row">
           <input
-            className="bbui-inputs-field"
+            ref={adding}
+            className="bbui-field"
             value={draft}
             placeholder={props.placeholder ?? "Add an item"}
             aria-label={`New item for ${label}`}
@@ -242,26 +288,20 @@ const Rank = defineComponent({
       field.setValue(next);
       setMoved(`${order[i]} is now ${next.indexOf(order[i]!) + 1} of ${order.length}`);
     };
+    const { list, grip } = useReorder(order.join("\n"), move);
     return (
       <div className="bbui bbui-inputs-stack" role="group" aria-labelledby={labelId}>
         <span className="bbui-label" id={labelId}>
           {props.label ?? "Best first"}
         </span>
         {/* Keyed by item: the focus moves with the row, so one key pressed twice moves it two places. */}
-        <ol className="bbui-inputs-rows">
+        <ol ref={list} className="bbui-inputs-rows">
           {order.map((item, i) => (
-            <li key={item} className="bbui-inputs-row bbui-inputs-rank">
+            <li key={item} data-glide={item} className="bbui-inputs-row bbui-inputs-item bbui-inputs-rank">
+              <Grip {...grip} off={streaming || order.length < 2} />
               <span className="bbui-inputs-rank-n" aria-hidden="true">{i + 1}</span>
               <span className="bbui-inputs-rank-item">{item}</span>
-              {([-1, 1] as const).map((dir) => {
-                // aria-disabled, not disabled: a disabled button would drop the focus when its row reaches an end.
-                const end = i + dir < 0 || i + dir >= order.length;
-                return (
-                  <Button key={dir} className="bbui-inputs-icon" aria-label={`Move ${item} ${dir < 0 ? "up" : "down"}`} disabled={streaming} aria-disabled={end || undefined} onClick={() => !end && move(i, dir)}>
-                    {dir < 0 ? <ArrowUp {...ICON} /> : <ArrowDown {...ICON} />}
-                  </Button>
-                );
-              })}
+              <MoveButtons name={item} at={i} count={order.length} disabled={streaming} move={move} />
             </li>
           ))}
         </ol>
@@ -290,7 +330,7 @@ function OwnColor({ value, label, disabled, onPick }: { value: string; label: st
         <input type="color" aria-label={`${label}: pick your own`} value={/^#[0-9a-f]{6}$/i.test(value) ? value : "#000000"} disabled={disabled} onChange={(e) => onPick(e.target.value)} />
       </label>
       <input
-        className="bbui-inputs-field bbui-mono"
+        className="bbui-field bbui-mono"
         value={draft ?? value}
         placeholder="Your own, e.g. #2563EB"
         aria-label={`${label}: type a colour`}
@@ -406,7 +446,7 @@ const FollowUps = defineComponent({
                 disabled={streaming || answer === prompt}
                 onClick={() => ask(prompt)}
               >
-                <CornerDownRight {...ICON} />
+                {answer === prompt ? <Check {...ICON} /> : <CornerDownRight {...ICON} />}
                 <span>{prompt}</span>
               </Button>
             </li>
@@ -509,6 +549,7 @@ const Quiz = defineComponent({
     const answers = questions.map((q) => q.answer);
     const score = quizScore(picks, answers);
     const done = questions.length > 0 && at >= questions.length;
+    const judged = useRef(false); // now, not before a reload: only then the marks move
     const finished = useRef(false); // by the user, now: a finished quiz read again after a reload stays quiet
     // A short burst once per perfect finish, unless celebrate is false (burst skips it under reduced motion); Try again re-arms it.
     const perfect = props.celebrate !== false && done && score === questions.length;
@@ -566,7 +607,7 @@ const Quiz = defineComponent({
         <span className="bbui-label">
           Question {at + 1} of {questions.length}
         </span>
-        <fieldset className="bbui-inputs-options" disabled={streaming || checked}>
+        <fieldset className="bbui-inputs-options" disabled={streaming || checked} data-judged={(checked && judged.current) || undefined}>
           <legend className="bbui-head">{question.q}</legend>
           {question.options.map((option, i) => {
             const isAnswer = checked && i === question.answer;
@@ -574,6 +615,7 @@ const Quiz = defineComponent({
             return (
               <label key={i} className={cx("bbui-inputs-option", pick === i && "is-picked", isAnswer && "is-right", isWrongPick && "is-wrong")}>
                 <input
+                  className="bbui-check"
                   type="radio"
                   name={group}
                   checked={pick === i}
@@ -620,7 +662,7 @@ const Quiz = defineComponent({
               <ChevronRight {...ICON} />
             </Button>
           ) : (
-            <Button variant="primary" disabled={streaming || pick === null} onClick={() => setChecked(true)}>
+            <Button variant="primary" disabled={streaming || pick === null} onClick={() => ((judged.current = true), setChecked(true))}>
               Check answer
             </Button>
           )}

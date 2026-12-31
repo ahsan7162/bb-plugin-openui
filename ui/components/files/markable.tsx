@@ -105,7 +105,7 @@ export function Markable({ path, card, children }: { path: string; card: string;
                 <li key={i}>
                   <span className="bbui-files-marknum" aria-hidden="true">{i + 1}</span>
                   <input
-                    className="bbui-files-note"
+                    className="bbui-field bbui-files-note"
                     data-note={i}
                     value={m.note}
                     maxLength={300}

@@ -1,7 +1,7 @@
 // Simulation: amounts that change over time, to play, pause and step through. Part of the Numbers and charts group.
 // Imported only through ../numbers.tsx, which this file imports back: use those inside the component, never at module
 // level. Styles in ../numbers.css.
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { defineComponent } from "@openuidev/react-lang";
 import { Pause, Play, StepForward } from "lucide-react";
 import { z } from "zod/v4";
@@ -116,7 +116,7 @@ export const Simulation = defineComponent({
             <StepForward {...ICON} />
             {now >= last ? "From the start" : "Step"}
           </Button>
-          <input type="range" min={0} max={last} value={now} aria-label={`${label || "Simulation"}: ${unit}`} aria-valuetext={`${unit} ${now}: ${said(now)}`} onChange={(e) => move(Number(e.target.value))} />
+          <input className="bbui-range" type="range" min={0} max={last} value={now} style={{ "--at": last ? now / last : 0 } as CSSProperties} aria-label={`${label || "Simulation"}: ${unit}`} aria-valuetext={`${unit} ${now}: ${said(now)}`} onChange={(e) => move(Number(e.target.value))} />
           <span className="bbui-label">
             {unit} {now} of {last}
           </span>

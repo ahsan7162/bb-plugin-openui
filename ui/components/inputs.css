@@ -20,45 +20,21 @@
 /* Icon-only control: the kit button squared to 32px; its ::before keeps the 44px hit area. */
 .bbui-btn.bbui-inputs-icon { width: 32px; padding: 0; justify-content: center; flex: none; }
 
-/* Text and number fields. */
-.bbui-inputs-field {
-  flex: 1 1 8rem;
-  min-width: 0;
-  height: 32px;
-  padding: 0 var(--bbui-s2);
-  border: 1px solid var(--bbui-field);
-  border-radius: var(--bbui-r-control);
-  background: transparent;
-  color: var(--bbui-ink);
-  font: var(--bbui-text);
-  outline: 2px solid transparent;
-  outline-offset: 1px;
-  transition: border-color var(--bbui-micro) var(--bbui-ease-out);
-}
-.bbui-inputs-field::placeholder { color: var(--bbui-muted); }
-@media (hover: hover) {
-  .bbui-inputs-field:hover:not(:disabled) { border-color: color-mix(in oklch, var(--bbui-field), var(--bbui-ink) 30%); }
-}
-.bbui-inputs-field:focus-visible { outline-color: var(--bbui-ring); transition: none; }
-.bbui-inputs-field:disabled { opacity: 0.55; cursor: not-allowed; }
-.bbui-inputs-field[aria-invalid="true"] { border-color: var(--bbui-danger); }
+/* A field in a row takes what is left of it. */
+.bbui-inputs-row > .bbui-field { flex: 1 1 10rem; }
 
 /* Stepper */
-.bbui-inputs-stepper { display: flex; align-items: center; gap: var(--bbui-s1); }
-.bbui-inputs-number {
-  flex: 0 0 4.5rem;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-  appearance: textfield;
-  -moz-appearance: textfield;
-}
+.bbui-inputs-number { width: 3.5rem; appearance: textfield; -moz-appearance: textfield; }
 .bbui-inputs-number::-webkit-inner-spin-button,
 .bbui-inputs-number::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.bbui-stepper > .bbui-inputs-number[aria-invalid="true"] { color: var(--bbui-danger-text); }
+.bbui-stepper > .bbui-inputs-number:disabled { opacity: 0.55; cursor: not-allowed; }
 
-/* Rating: two native radios per star (its halves), visually hidden; a filled star clipped to the value sits on an outline. */
+/* Rating: two native radios per star (its halves), visually hidden; a filled star clipped to the value sits on an outline.
+   Pointed at, the stars show what a click would give (data-over). */
 .bbui-inputs-rating { border: 0; margin: 0; padding: 0; display: grid; gap: var(--bbui-s1); }
 .bbui-inputs-rating legend { padding: 0; margin-bottom: var(--bbui-s1); }
-.bbui-inputs-stars { display: flex; align-items: center; gap: 0; }
+.bbui-inputs-stars { display: flex; align-items: center; gap: 0; width: fit-content; margin-left: -8px; }
 .bbui-inputs-stars > .bbui-label { margin-left: var(--bbui-s2); }
 .bbui-inputs-star {
   position: relative;
@@ -73,28 +49,34 @@
 }
 .bbui-inputs-star > svg { grid-area: 1 / 1; }
 .bbui-inputs-star-off { fill: transparent; }
-.bbui-inputs-star-on { color: var(--bbui-accent); fill: var(--bbui-accent); clip-path: inset(0 100% 0 0); transition: clip-path var(--bbui-micro) var(--bbui-ease-out); }
+.bbui-inputs-star[data-fill="full"] { color: var(--bbui-action); }
+.bbui-inputs-star-on { color: var(--bbui-action); fill: var(--bbui-action); clip-path: inset(0 100% 0 0); scale: 0.5; transition: clip-path var(--bbui-micro) var(--bbui-ease-out), scale 300ms var(--bbui-spring), opacity var(--bbui-micro) var(--bbui-ease-out); }
+.bbui-inputs-star:is([data-fill="half"], [data-fill="full"]) .bbui-inputs-star-on { scale: 1; }
+.bbui-inputs-stars[data-over] .bbui-inputs-star-on { opacity: 0.7; }
 .bbui-inputs-star[data-fill="half"] .bbui-inputs-star-on { clip-path: inset(0 50% 0 0); }
 .bbui-inputs-star[data-fill="full"] .bbui-inputs-star-on { clip-path: inset(0 0 0 0); }
 /* Each half is a label over its side of the star, 44px tall. */
 .bbui-inputs-half { position: absolute; top: -6px; bottom: -6px; left: 0; width: 50%; cursor: pointer; }
 .bbui-inputs-half + .bbui-inputs-half { left: 50%; }
 @media (hover: hover) {
-  .bbui-inputs-rating:not(:disabled) .bbui-inputs-star:hover { color: var(--bbui-ink); }
+  .bbui-inputs-rating:not(:disabled) .bbui-inputs-star:hover { color: var(--bbui-ink); scale: 1.14; }
 }
 .bbui-inputs-star:has(input:focus-visible) { outline-color: var(--bbui-ring); }
-.bbui-inputs-star:active { scale: 0.88; }
+.bbui-inputs-rating:not(:disabled) .bbui-inputs-star:active { scale: 0.88; }
 .bbui-inputs-rating:disabled .bbui-inputs-star { opacity: 0.55; cursor: not-allowed; }
 .bbui-inputs-rating:disabled .bbui-inputs-half { cursor: not-allowed; }
 
-/* ListEditor */
-.bbui-inputs-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--bbui-s1); }
-.bbui-inputs-row .bbui-inputs-field { flex-basis: 10rem; }
-.bbui-inputs-rows .bbui-inputs-row { flex-wrap: nowrap; gap: var(--bbui-s1); }
-
-/* Rank */
-.bbui-inputs-rank { padding: var(--bbui-s1) var(--bbui-s1) var(--bbui-s1) var(--bbui-s2); border: 1px solid var(--bbui-rule); border-radius: var(--bbui-r-control); }
+/* ListEditor and Rank: rows held by a grip, their tools quiet until the row is pointed at or in use. */
+.bbui-inputs-rows { position: relative; list-style: none; margin: 0; padding: 0; display: grid; gap: var(--bbui-s1); }
+.bbui-inputs-item { flex-wrap: nowrap; gap: 2px; border-radius: var(--bbui-r-control); }
+.bbui-inputs-item > .bbui-field { margin-right: var(--bbui-s1); }
+.bbui-inputs-item > .bbui-grip[data-off] { opacity: 0.35; cursor: default; }
+.bbui-inputs-item > :is(.bbui-btn, .bbui-grip) { transition: opacity var(--bbui-micro) var(--bbui-ease-out), background-color var(--bbui-micro) var(--bbui-ease-out), color var(--bbui-micro) var(--bbui-ease-out), scale var(--bbui-short) var(--bbui-spring); }
+@media (hover: hover) { .bbui-inputs-item:not(:hover, :focus-within, [data-held]) > :is(.bbui-btn, .bbui-grip) { opacity: 0.45; } }
+.bbui-inputs-rank { min-height: 38px; padding-right: var(--bbui-s1); border: 1px solid var(--bbui-rule); transition: border-color var(--bbui-micro) var(--bbui-ease-out), background-color var(--bbui-micro) var(--bbui-ease-out); }
+@media (hover: hover) { .bbui-inputs-rank:hover { border-color: color-mix(in oklch, var(--bbui-rule), var(--bbui-ink) 20%); } }
 .bbui-inputs-rank-n { flex: none; min-width: 1.5em; color: var(--bbui-muted); font: var(--bbui-small); font-variant-numeric: tabular-nums; }
+.bbui-inputs-rank:first-child > .bbui-inputs-rank-n { color: var(--bbui-ink); font-weight: 600; }
 .bbui-inputs-rank-item { flex: 1; overflow-wrap: anywhere; }
 
 /* Swatches */
@@ -107,16 +89,22 @@
   gap: var(--bbui-s2);
 }
 .bbui-inputs-palette > li { min-width: 0; }
-.bbui-btn.bbui-inputs-swatch { width: 100%; min-height: 44px; padding: var(--bbui-s1) var(--bbui-s2); text-align: left; font: var(--bbui-small); }
-.bbui-btn.bbui-inputs-swatch.is-picked { border-color: var(--bbui-accent); background: var(--bbui-accent-soft); }
+.bbui-btn.bbui-inputs-swatch { width: 100%; height: 100%; min-height: 44px; padding: var(--bbui-s1) var(--bbui-s2); text-align: left; font: var(--bbui-small); }
+.bbui-btn.bbui-inputs-swatch.is-picked { border-color: var(--bbui-action); background: var(--bbui-action-soft); }
 .bbui-inputs-chip {
   flex: none;
   width: 28px;
   height: 28px;
   border-radius: var(--bbui-r-control);
   box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--bbui-ink) 14%, transparent);
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  transition: scale 300ms var(--bbui-spring), outline-color var(--bbui-micro) var(--bbui-ease-out), outline-offset 300ms var(--bbui-spring);
 }
-.bbui-inputs-own { position: relative; display: grid; place-items: center; width: 32px; height: 32px; color: var(--bbui-muted); outline: 2px solid transparent; outline-offset: 2px; }
+/* The picked colour stands in a ring of its own. */
+.bbui-inputs-swatch.is-picked > .bbui-inputs-chip { scale: 0.86; outline-color: var(--bbui-action); outline-offset: 3px; }
+@media (hover: hover) { :is(.bbui-inputs-swatch:hover:not(:disabled, .is-picked) > .bbui-inputs-chip, .bbui-inputs-own:hover) { scale: 1.1; } }
+.bbui-inputs-own { position: relative; display: grid; place-items: center; width: 32px; height: 32px; color: var(--bbui-muted); outline-offset: 2px; }
 .bbui-inputs-own > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .bbui-inputs-own:focus-within { outline-color: var(--bbui-ring); }
 .bbui-inputs-swatch-text { display: grid; flex: 1; min-width: 0; }
@@ -130,7 +118,7 @@
 .bbui-inputs-ok { color: var(--bbui-success-text); }
 
 /* FollowUps: a quiet list, muted until hovered or focused. */
-.bbui-inputs-followups ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.bbui-inputs-followups ul { list-style: none; margin: 0 calc(-1 * var(--bbui-s2)); padding: 0; display: grid; gap: 0; }
 .bbui-btn.bbui-inputs-followup {
   width: 100%;
   border-color: transparent;
@@ -144,7 +132,8 @@
 @media (hover: hover) {
   .bbui-btn.bbui-inputs-followup:hover:not(:disabled) { color: var(--bbui-ink); }
 }
-.bbui-btn.bbui-inputs-followup.is-sent { color: var(--bbui-ink); background: var(--bbui-accent-soft); opacity: 1; }
+.bbui-btn.bbui-inputs-followup.is-sent { color: var(--bbui-ink); background: var(--bbui-action-soft); opacity: 1; }
+.bbui-inputs-followup.is-sent > svg { color: var(--bbui-action); }
 
 /* Timer and the shared progress bar (scaleX from the left, never width). */
 .bbui-inputs-timer-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--bbui-s2); }
@@ -173,17 +162,21 @@
   border: 1px solid var(--bbui-rule);
   border-radius: var(--bbui-r-control);
   cursor: pointer;
-  transition: background-color var(--bbui-micro) var(--bbui-ease-out), border-color var(--bbui-micro) var(--bbui-ease-out);
+  transition: background-color var(--bbui-micro) var(--bbui-ease-out), border-color var(--bbui-micro) var(--bbui-ease-out), scale var(--bbui-short) var(--bbui-spring);
 }
+.bbui-inputs-options:not(:disabled) .bbui-inputs-option:active { scale: 0.985; }
 .bbui-inputs-option > span:first-of-type { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.bbui-inputs-option input { margin: 0; accent-color: var(--bbui-accent); }
-.bbui-inputs-option input:focus-visible { outline: 2px solid var(--bbui-ring); outline-offset: 2px; }
 @media (hover: hover) {
   .bbui-inputs-options:not(:disabled) .bbui-inputs-option:hover { background: var(--bbui-well); }
 }
-.bbui-inputs-option.is-picked { border-color: var(--bbui-accent); background: var(--bbui-accent-soft); }
-.bbui-inputs-option.is-right { border-color: var(--bbui-success); }
-.bbui-inputs-option.is-wrong { border-color: var(--bbui-danger); }
+.bbui-inputs-option.is-picked { border-color: var(--bbui-action); background: var(--bbui-action-soft); }
+/* Judged, a row and its mark take the colour of the verdict: a green or blue theme must not make a wrong answer look right. */
+.bbui-inputs-option.is-right { --bbui-action: var(--bbui-success); border-color: var(--bbui-success); background: color-mix(in oklch, var(--bbui-success) 12%, transparent); }
+.bbui-inputs-option.is-wrong { --bbui-action: var(--bbui-danger); border-color: var(--bbui-danger); background: color-mix(in oklch, var(--bbui-danger) 12%, transparent); }
+.bbui-inputs-option:is(.is-right, .is-wrong) > .bbui-check { opacity: 1; }
+.bbui-inputs-options[data-judged] .is-right > .bbui-inputs-mark > svg { animation: bbui-pop 340ms var(--bbui-spring); }
+.bbui-inputs-options[data-judged] .is-wrong { animation: bbui-inputs-no 340ms var(--bbui-ease-out); }
+@keyframes bbui-inputs-no { 25% { translate: -5px; } 55% { translate: 4px; } 80% { translate: -2px; } }
 .bbui-inputs-options:disabled .bbui-inputs-option { cursor: not-allowed; }
 .bbui-inputs-options:disabled .bbui-inputs-option:not(.is-right):not(.is-wrong) { opacity: 0.55; color: var(--bbui-muted); background: transparent; cursor: not-allowed; }
 .bbui-inputs-mark { display: inline-flex; align-items: center; gap: var(--bbui-s1); font: var(--bbui-small); color: var(--bbui-muted); flex: none; }
@@ -216,6 +209,11 @@
 .bbui-inputs-card:disabled { opacity: 0.55; cursor: not-allowed; scale: none; }
 .bbui-inputs-flip { display: grid; transform-style: preserve-3d; transition: transform var(--bbui-long) var(--bbui-ease-in-out); }
 .bbui-inputs-card[data-flipped="true"] .bbui-inputs-flip { transform: rotateY(180deg); }
+/* Pointed at, it lifts an edge: there is something on the back. */
+@media (hover: hover) {
+  .bbui-inputs-card:hover:not(:disabled) .bbui-inputs-flip { transform: rotateY(-7deg); }
+  .bbui-inputs-card[data-flipped="true"]:hover:not(:disabled) .bbui-inputs-flip { transform: rotateY(173deg); }
+}
 .bbui-inputs-face {
   grid-area: 1 / 1;
   display: grid;

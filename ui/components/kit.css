@@ -17,7 +17,8 @@
   --bbui-field: var(--input);
   --bbui-ring: var(--ring);
   --bbui-scrim: rgb(0 0 0 / 0.55);
-  /* Data accent: marks, the current value, the selected item. The one primary action uses --bbui-action. */
+  /* Data accent: marks, the current value, the part of the data that is picked. The primary action and what a control is
+     set to use --bbui-action. */
   --bbui-accent: var(--color-timeline-accent, var(--primary));
   --bbui-accent-soft: color-mix(in oklch, var(--bbui-accent) 16%, transparent);
   --bbui-action: var(--primary);
@@ -166,7 +167,7 @@
     rotate: -8deg;
     &:is([class*="lucide-chevron"], [class*="lucide-arrow"], .lucide-minus, .lucide-plus, .lucide-check, .lucide-pause) { rotate: none; }
     &:is(.lucide-chevron-left, .lucide-arrow-left) { translate: -2px; }
-    &:is(.lucide-chevron-right, .lucide-arrow-right, .lucide-play) { translate: 2px; rotate: none; }
+    &:is(.lucide-chevron-right, .lucide-arrow-right, .lucide-corner-down-right, .lucide-play) { translate: 2px; rotate: none; }
     &:is(.lucide-chevron-up, .lucide-arrow-up) { translate: 0 -2px; }
     &:is(.lucide-chevron-down, .lucide-arrow-down) { translate: 0 2px; }
     &.lucide-x { rotate: 90deg; }
@@ -184,10 +185,107 @@
 @keyframes bbui-open { from { scale: 0.95; opacity: 0; } }
 /* Nothing moves: this computer's setting, or the plugin's (app.tsx Overlay). A block says it for itself (data-still);
    this is for what stands outside one. */
-html[data-bbui-still] :is(.bbui-btn, .bbui-btn > svg, .bbui-tip, .bbui-wide-backdrop, .bbui-pins-toggle svg) { animation: none; transition: none; }
+html[data-bbui-still] :is(.bbui-btn, .bbui-btn > svg, .bbui-field, .bbui-seg *, .bbui-tip, .bbui-wide-backdrop, .bbui-pins-toggle svg) { animation: none; transition: none; }
 .bbui-btn[data-state="loading"] { cursor: progress; }
 .bbui-btn[data-state="error"] { border-color: var(--bbui-danger); }
 .bbui-btn[data-state="success"] { border-color: var(--bbui-success); }
+
+/* A field: an input, a textarea, a select. The same as OpenUI's (controls.css). */
+.bbui-field {
+  box-sizing: border-box;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--bbui-field);
+  border-radius: var(--bbui-r-control);
+  background: transparent;
+  color: var(--bbui-ink);
+  font: var(--bbui-text);
+  outline: 3px solid transparent;
+  transition: border-color var(--bbui-micro) var(--bbui-ease-out), outline-color var(--bbui-short) var(--bbui-ease-out);
+}
+textarea.bbui-field { height: auto; padding-block: 6px; field-sizing: content; resize: vertical; }
+select.bbui-field { cursor: pointer; }
+select.bbui-field > option { background: var(--bbui-surface); }
+.bbui-field::placeholder { color: var(--bbui-muted); }
+@media (hover: hover) { .bbui-field:hover:not(:disabled, :focus) { border-color: color-mix(in oklch, var(--bbui-field), var(--bbui-ink) 30%); } }
+.bbui-field:focus { border-color: var(--bbui-ring); outline-color: var(--bbui-glow); }
+.bbui-field[aria-invalid="true"] { border-color: var(--bbui-danger); }
+.bbui-field[aria-invalid="true"]:focus { outline-color: color-mix(in oklab, var(--bbui-danger) 24%, transparent); }
+.bbui-field:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* A count between its minus and plus, one box. */
+.bbui-stepper { display: inline-flex; align-items: center; justify-self: start; box-sizing: border-box; height: 32px; padding: 1px; border: 1px solid var(--bbui-field); border-radius: var(--bbui-r-control); outline: 3px solid transparent; transition: border-color var(--bbui-micro) var(--bbui-ease-out), outline-color var(--bbui-short) var(--bbui-ease-out); }
+.bbui-stepper > .bbui-btn { border-radius: calc(var(--bbui-r-control) - 2px); }
+.bbui-stepper > :not(.bbui-btn) { min-width: 0; margin: 0; padding: 0; border: 0; background: none; color: var(--bbui-ink); font: var(--bbui-head); font-variant-numeric: tabular-nums; text-align: center; outline: none; }
+@media (hover: hover) { .bbui-stepper:hover:not(:focus-within) { border-color: color-mix(in oklch, var(--bbui-field), var(--bbui-ink) 30%); } }
+.bbui-stepper:focus-within { border-color: var(--bbui-ring); outline-color: var(--bbui-glow); }
+
+/* A tick or a radio: a native one, drawn. Its mark is always there, at no size until it is set, so that it can grow. */
+.bbui-check {
+  appearance: none;
+  flex: none;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid color-mix(in oklch, var(--bbui-rule), var(--bbui-ink) 32%);
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: background-color var(--bbui-short) var(--bbui-ease-out), border-color var(--bbui-micro) var(--bbui-ease-out), scale 300ms var(--bbui-spring);
+}
+.bbui-check[type="radio"] { border-radius: 50%; }
+.bbui-check::before { content: ""; width: 12px; height: 12px; background: var(--bbui-action-ink); mask: var(--bbui-tick) center / contain no-repeat; scale: 0; transition: scale 300ms var(--bbui-spring); }
+.bbui-check[type="radio"]::before { width: 6px; height: 6px; border-radius: 50%; mask: none; }
+.bbui-check:checked { border-color: var(--bbui-action); background: var(--bbui-action); }
+.bbui-check:checked::before { scale: 1; }
+.bbui-check:focus-visible { outline-color: var(--bbui-ring); }
+.bbui-check:active:not(:disabled), label:active > .bbui-check:not(:disabled) { scale: 0.84; }
+.bbui-check:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* A slider: --at, 0 to 1, fills the line up to its handle; without it the line stays plain. */
+.bbui-range { --thumb: 18px; appearance: none; width: 100%; height: 32px; margin: 0; background: transparent; cursor: pointer; outline: none; }
+.bbui-range::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: linear-gradient(to right, var(--bbui-action) calc(var(--thumb) / 2 + var(--at, -1) * (100% - var(--thumb))), color-mix(in oklch, var(--bbui-surface), var(--bbui-ink) 14%) 0); }
+.bbui-range::-moz-range-track { height: 6px; border-radius: 999px; background: linear-gradient(to right, var(--bbui-action) calc(var(--thumb) / 2 + var(--at, -1) * (100% - var(--thumb))), color-mix(in oklch, var(--bbui-surface), var(--bbui-ink) 14%) 0); }
+.bbui-range::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: var(--thumb); height: var(--thumb); margin-top: calc((6px - var(--thumb)) / 2); border: 0; border-radius: 50%; outline: 3px solid transparent; background: radial-gradient(circle, var(--bbui-action) 3px, var(--bbui-knob) 3.5px); box-shadow: 0 0 0 1px var(--bbui-rule), var(--bbui-lift); cursor: grab; transition: scale var(--bbui-short) var(--bbui-spring), outline-color var(--bbui-short) var(--bbui-ease-out); }
+.bbui-range::-moz-range-thumb { box-sizing: border-box; width: var(--thumb); height: var(--thumb); border: 0; border-radius: 50%; outline: 3px solid transparent; background: radial-gradient(circle, var(--bbui-action) 3px, var(--bbui-knob) 3.5px); box-shadow: 0 0 0 1px var(--bbui-rule), var(--bbui-lift); cursor: grab; transition: scale var(--bbui-short) var(--bbui-spring), outline-color var(--bbui-short) var(--bbui-ease-out); }
+@media (hover: hover) {
+  .bbui-range:enabled:hover::-webkit-slider-thumb { scale: 1.12; }
+  .bbui-range:enabled:hover::-moz-range-thumb { scale: 1.12; }
+}
+.bbui-range:enabled:active::-webkit-slider-thumb { scale: 1.2; outline-color: var(--bbui-glow); cursor: grabbing; }
+.bbui-range:enabled:active::-moz-range-thumb { scale: 1.2; outline-color: var(--bbui-glow); cursor: grabbing; }
+.bbui-range:focus-visible::-webkit-slider-thumb { outline-color: var(--bbui-ring); }
+.bbui-range:focus-visible::-moz-range-thumb { outline-color: var(--bbui-ring); }
+.bbui-range:disabled { opacity: 0.55; cursor: not-allowed; }
+/* No rule for * reaches a handle. */
+html[data-bbui-still] .bbui-range::-webkit-slider-thumb { transition: none; }
+html[data-bbui-still] .bbui-range::-moz-range-thumb { transition: none; }
+
+/* One of a few (kit.tsx Segmented): one tray, and the mark behind the chosen one slides to the next. As OpenUI's tabs. */
+.bbui-seg { position: relative; display: inline-flex; justify-self: start; gap: 2px; box-sizing: border-box; max-width: 100%; padding: 3px; overflow-x: auto; scrollbar-width: none; border-radius: calc(var(--bbui-r-control) + 3px); background: var(--bbui-well); }
+.bbui-seg > span { position: absolute; inset: 3px auto 3px 0; border-radius: var(--bbui-r-control); background: var(--bbui-raised); box-shadow: 0 0 0 1px var(--bbui-rule), 0 1px 2px color-mix(in oklab, black 14%, transparent); transition: transform 300ms var(--bbui-settle), width 300ms var(--bbui-settle); }
+.bbui-seg > button { position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 var(--bbui-s3); border: 0; border-radius: var(--bbui-r-control); background: none; color: var(--bbui-muted); font: 500 13px/1.4 var(--bbui-font); white-space: nowrap; cursor: pointer; outline: 2px solid transparent; outline-offset: -2px; transition: color var(--bbui-micro) var(--bbui-ease-out), scale var(--bbui-short) var(--bbui-spring); }
+.bbui-seg > button[aria-checked="true"] { color: var(--bbui-ink); }
+.bbui-seg > button:focus-visible { outline-color: var(--bbui-ring); outline-offset: -2px; }
+.bbui-seg > button:active:not(:disabled) { scale: 0.96; }
+.bbui-seg > button:disabled { opacity: 0.55; cursor: not-allowed; }
+.bbui-seg svg { width: 14px; height: 14px; color: var(--tone, currentColor); transition: scale 300ms var(--bbui-spring), rotate 300ms var(--bbui-spring); }
+.bbui-seg small { padding: 0 6px; border-radius: 999px; background: color-mix(in oklab, var(--bbui-ink) 6%, transparent); font-size: 12px; font-variant-numeric: tabular-nums; }
+@media (hover: hover) {
+  .bbui-seg > button:hover:not(:disabled) { color: var(--bbui-ink); }
+  .bbui-seg > button:hover:not(:disabled) svg { scale: 1.12; rotate: -8deg; }
+}
+
+/* A row in a list the user puts in order (kit.tsx useReorder). */
+.bbui-grip { flex: none; display: grid; place-items: center; align-self: stretch; width: 20px; color: var(--bbui-muted); cursor: grab; touch-action: none; user-select: none; }
+[data-held] { position: relative; z-index: 1; background: var(--bbui-raised); box-shadow: var(--bbui-lift); }
+[data-held], [data-held] .bbui-grip { cursor: grabbing; }
 
 /* Loading, empty and error: every region that loads data draws all three. */
 .bbui-skeleton {

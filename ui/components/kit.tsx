@@ -1,11 +1,11 @@
 // Shared pieces every component group uses: the loading, empty and error
 // states, the button, number formatting and sending a message to the agent.
 // Styles and tokens are in kit.css (see DESIGN.md); CSS is loaded by styles.css, never imported here.
-import { useContext, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { BuiltinActionType, useIsStreaming, useStateField, useTriggerAction } from "@openuidev/react-lang";
-import { ShieldAlert } from "lucide-react";
+import { ShieldAlert, type LucideIcon } from "lucide-react";
 import { FenceContext, ScopeContext, type Loaded } from "../data";
-import { useMotion } from "../motion";
+import { reducedMotion, useMotion } from "../motion";
 
 export function cx(...names: (string | false | null | undefined)[]): string {
   return names.filter(Boolean).join(" ");
@@ -110,6 +110,117 @@ export function Button({
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "tool"; state?: "loading" | "error" | "success" }) {
   return <button type={type} className={cx("bbui-btn", className)} data-variant={variant} data-state={state} {...rest} />;
+}
+
+/** One of a few, in a tray whose mark slides to the one picked. `value` null picks none. */
+export function Segmented<T extends string>({ label, value, onChange, options, disabled }: {
+  label: string;
+  value: T | null;
+  onChange: (value: T) => void;
+  options: readonly { id: T; label: string; icon?: LucideIcon; tone?: string; count?: number }[];
+  disabled?: boolean;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const [mark, setMark] = useState<{ left: number; width: number } | null>(null);
+  // Measured again when a part changes size: a count that loads moves the parts after it.
+  useLayoutEffect(() => {
+    const measure = () => {
+      const on = box.current?.querySelector<HTMLElement>("[aria-checked=true]");
+      setMark((old) => (!on ? null : old?.left === on.offsetLeft && old.width === on.offsetWidth ? old : { left: on.offsetLeft, width: on.offsetWidth }));
+    };
+    measure();
+    const sizes = new ResizeObserver(measure);
+    box.current?.querySelectorAll("button").forEach((button) => sizes.observe(button));
+    return () => sizes.disconnect();
+  }, [value, options.length]);
+  const at = Math.max(0, options.findIndex((option) => option.id === value));
+  return (
+    <div ref={box} className="bbui-seg" role="radiogroup" aria-label={label} onKeyDown={(e) => roving(e, box.current, at, options.length, (i) => onChange(options[i]!.id))}>
+      {mark ? <span aria-hidden={true} style={{ width: mark.width, transform: `translateX(${mark.left}px)` }} /> : null}
+      {options.map(({ id, label: name, icon: Icon, tone, count }, i) => (
+        <button key={id} type="button" role="radio" aria-checked={id === value} tabIndex={i === at ? 0 : -1} disabled={disabled} style={{ "--tone": tone } as CSSProperties} onClick={() => onChange(id)}>
+          {Icon ? <Icon aria-hidden={true} /> : null}
+          {name}
+          {count === undefined ? null : <small>{count}</small>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Arrow keys move the choice, as in any set of radio buttons. */
+export function roving(event: KeyboardEvent, group: HTMLElement | null, at: number, length: number, pick: (i: number) => void): void {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+  if (!step) return;
+  event.preventDefault();
+  const next = (at + step + length) % length;
+  pick(next);
+  group?.querySelectorAll<HTMLElement>("[role=radio]")[next]?.focus();
+}
+
+const SETTLE = "cubic-bezier(0.3, 1.25, 0.5, 1)"; // --bbui-settle
+
+/** Items marked data-glide slide to their new place when `list` changes, instead of jumping there. Their box must be positioned. */
+export function useGlide<T extends HTMLElement>(list: unknown) {
+  const ref = useRef<T>(null);
+  const places = useRef(new Map<string, { x: number; y: number }>());
+  useLayoutEffect(() => {
+    const before = places.current;
+    places.current = new Map();
+    for (const el of Array.from(ref.current?.querySelectorAll<HTMLElement>("[data-glide]") ?? [])) {
+      const now = { x: el.offsetLeft, y: el.offsetTop };
+      const old = before.get(el.dataset.glide!);
+      places.current.set(el.dataset.glide!, now);
+      if (!old || el.dataset.held !== undefined || reducedMotion()) continue;
+      const [dx, dy] = [old.x - now.x, old.y - now.y];
+      // Further than a screen it would only be a blur.
+      if ((dx || dy) && Math.abs(dy) <= 900) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 340, easing: SETTLE });
+    }
+  }, [list]);
+  return ref;
+}
+
+/**
+ * Rows the user puts in order: `list` goes on their box, `grip` on the handle in each. A row held by it follows the
+ * pointer, and `move` is told each place it passes. Buttons must do the same for the keyboard.
+ */
+export function useReorder(order: string, move: (i: number, dir: -1 | 1) => void) {
+  const list = useGlide<HTMLOListElement>(order);
+  const held = useRef<{ row: HTMLElement; from: number; to: number; listening: AbortController } | null>(null);
+  const latest = useRef(move);
+  latest.current = move;
+  const follow = () => {
+    if (!held.current) return;
+    const { row, from, to } = held.current;
+    const off = to - from - row.offsetTop;
+    row.style.translate = `0 ${off}px`;
+    const beside = (off < 0 ? row.previousElementSibling : row.nextElementSibling) as HTMLElement | null;
+    if (beside && Math.abs(off) > Math.abs(beside.offsetTop - row.offsetTop) / 2) latest.current(Array.from(row.parentElement!.children).indexOf(row), off < 0 ? -1 : 1);
+  };
+  const drop = () => {
+    if (!held.current) return;
+    const { row, listening } = held.current;
+    held.current = null;
+    listening.abort();
+    if (!reducedMotion()) row.animate([{ translate: row.style.translate }, { translate: "0 0" }], { duration: 300, easing: SETTLE });
+    row.style.translate = "";
+    delete row.dataset.held;
+  };
+  useLayoutEffect(follow, [order]); // it has a new place: measure from there
+  useEffect(() => drop, []);
+  const grip = {
+    onPointerDown: (e: PointerEvent<HTMLElement>) => {
+      const row = e.currentTarget.closest("li");
+      if (!row || e.button !== 0 || held.current) return;
+      row.dataset.held = "";
+      const listening = new AbortController();
+      held.current = { row, from: e.clientY - row.offsetTop, to: e.clientY, listening };
+      // On the window: a row that is moved in the page loses the pointer it had captured.
+      window.addEventListener("pointermove", (now) => (held.current && (held.current.to = now.clientY), follow()), { signal: listening.signal });
+      for (const end of ["pointerup", "pointercancel"]) window.addEventListener(end, drop, { signal: listening.signal });
+    },
+  };
+  return { list, grip };
 }
 
 /** A card's name within its block, the same after a reload: its statement, or for one written inline what it shows. */

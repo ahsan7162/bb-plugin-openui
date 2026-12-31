@@ -103,10 +103,8 @@ button.bbui-structure-row:active { scale: 0.99; }
 .bbui-structure-md > :last-child { margin-bottom: 0; }
 
 /* ---- Compare */
-.bbui-structure-compare { display: grid; gap: var(--bbui-s3); }
+.bbui-structure-compare { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--bbui-s3); }
 .bbui-structure-tools { display: flex; flex-wrap: wrap; gap: var(--bbui-s2) var(--bbui-s4); }
-.bbui-structure-seg { display: flex; flex-wrap: wrap; gap: var(--bbui-s1); }
-.bbui-structure-seg > .bbui-btn[aria-pressed="true"] { background: var(--bbui-accent-soft); border-color: var(--bbui-accent); }
 .bbui-structure-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--bbui-s3); }
 .bbui-structure-grid > * { min-width: 0; }
 .bbui-structure-shot { margin: 0; display: grid; gap: var(--bbui-s1); }

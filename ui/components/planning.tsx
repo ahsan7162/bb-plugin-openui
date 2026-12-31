@@ -990,7 +990,7 @@ function ChoiceView({ card, options, question, other, side }: { card: string; op
           }}
         >
           <input
-            className="bbui-inputs-field bbui-planning-choice-other"
+            className="bbui-field bbui-planning-choice-other"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             placeholder={other || "Something else…"}

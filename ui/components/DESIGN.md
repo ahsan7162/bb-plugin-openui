@@ -31,6 +31,10 @@ Every block lives in a thread that can hold dozens of them, and every session pa
 - `Button({variant: "primary" | "tool", state})`: the 8-state control. Class `.bbui-btn` if you need the raw element. `tool` is an icon on its own (28px, no box until it is pointed at); tools side by side sit in a `.bbui-tray`. `data-size="small"` for one inside a row.
 - `tip("words")` (`../Tips.tsx`): spread on a control that shows only an icon; its name comes up under it after a short rest, and at once from one tool to the next. The control still needs its `aria-label`.
 - A field being typed in: border `--bbui-ring` and a 3px outline in `--bbui-glow`. A popup: `--bbui-float`, radius 12px, `bbui-open` with its `transform-origin` at what opened it.
+- Native controls take a class, never their own CSS: `.bbui-field` (input, textarea, select), `.bbui-check` (checkbox and radio), `.bbui-range` (a slider; `--at`, 0 to 1, fills its line), `.bbui-stepper` (a count between two `tool` buttons).
+- `Segmented({label, value, options, onChange})`: one of a few, with a mark that slides to the one picked (`value: null` picks none). In a narrow box its parent needs `min-width: 0` or a `minmax(0, 1fr)` column, or it pushes the block wider.
+- `useGlide(list)`: items with `data-glide` slide to their new place when `list` changes. `useReorder(order, move)`: rows dragged by a `.bbui-grip`; keep the up and down buttons beside it for the keyboard.
+- Colour: what a control is set to is `--bbui-action`. Data, and the part of the data that is picked (a pin, a row, a bar), is `--bbui-accent`.
 - `useAsk()(text)`: sends `text` as the user's next message. Use for choices, approvals and follow-ups.
 - `useStreaming()`: true while the reply streams. Draw charts and enable interactions only when false.
 - `useDrawIn()`: `{hold, animate}`. `hold` while a watched block streams (show a `Skeleton` of the final height), `animate` when the block may draw in; CSS entrances need nothing more, the fence holds and releases them.

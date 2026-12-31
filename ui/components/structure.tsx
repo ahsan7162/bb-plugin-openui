@@ -5,7 +5,7 @@ import { defineComponent } from "@openuidev/react-lang";
 import { Markdown, experimental_Diff as BbDiff, experimental_copyToClipboard, useBbNavigate } from "@get-bb/plugin-sdk/app";
 import { ArrowUpRight, Building2, ChevronRight, Link2, MapPin, Package, User } from "lucide-react";
 import { z } from "zod/v4";
-import { Button, ErrorState, LoadedView, Skeleton, clamp, cx, fmt, useStreaming } from "./kit";
+import { Button, ErrorState, LoadedView, Segmented, Skeleton, clamp, cx, fmt, useStreaming } from "./kit";
 import { useThreadFile, type Loaded } from "../data";
 import { saysAs } from "../astext";
 import { SVG_PATH, VIEW_BOX } from "../css";
@@ -301,24 +301,6 @@ function WebLink({ url, className, children }: { url: URL; className?: string; c
   );
 }
 
-function Segmented<T extends string>({ label, value, options, onChange, disabled }: {
-  label: string;
-  value: T;
-  options: { value: T; label: string }[];
-  onChange: (value: T) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <div className="bbui-structure-seg" role="group" aria-label={label}>
-      {options.map((o) => (
-        <button key={o.value} type="button" className="bbui-btn" aria-pressed={o.value === value} disabled={disabled} onClick={() => onChange(o.value)}>
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 // ---------------------------------------------------------------- Compare
 
 const CompareImage = defineComponent({
@@ -527,10 +509,10 @@ const Compare = defineComponent({
               disabled={streaming}
               onChange={setMode}
               options={[
-                { value: "side", label: "Side by side" },
-                { value: "wipe", label: "Wipe" },
-                { value: "blink", label: "Blink" },
-                { value: "diff", label: "Difference" },
+                { id: "side", label: "Side by side" },
+                { id: "wipe", label: "Wipe" },
+                { id: "blink", label: "Blink" },
+                { id: "diff", label: "Difference" },
               ]}
             />
             {count > 2 && mode !== "side" ? (
@@ -539,7 +521,7 @@ const Compare = defineComponent({
                 value={String(candidate)}
                 disabled={streaming}
                 onChange={(v) => setPick(Number(v))}
-                options={items.slice(1, count).map((_, i) => ({ value: String(i + 1), label: labels[i + 1]! }))}
+                options={items.slice(1, count).map((_, i) => ({ id: String(i + 1), label: labels[i + 1]! }))}
               />
             ) : null}
           </div>

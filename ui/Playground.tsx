@@ -5,7 +5,7 @@ import { experimental_copyToClipboard, useBbNavigate, useRpc } from "@get-bb/plu
 import { ArrowLeft, Bookmark, ChartPie, ChevronLeft, ChevronRight, CodeXml, Coffee, Copy, Dices, Eye, LayoutGrid, ListTodo, Maximize2, MessageSquare, Palette, PencilLine, Play, RotateCcw, Search, Shapes, Shuffle, Smartphone, SquarePen, Trash2, WandSparkles, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import type { rpcContract } from "../server";
-import { EmptyState, ErrorState, Skeleton } from "./components/kit";
+import { EmptyState, ErrorState, Segmented, Skeleton, roving, useGlide } from "./components/kit";
 import { tip } from "./Tips";
 import { PRESET_NAMES } from "./look";
 import { reducedMotion } from "./motion";
@@ -408,7 +408,7 @@ function Control({ knob, onChange }: { knob: Knob; onChange: (value: string | nu
   return (
     <label className="bbui-play-knob">
       <span>{knob.name}{knob.kind === "number" ? <output>{knob.value}</output> : null}</span>
-      {knob.kind === "number" ? <Slide knob={knob} onChange={onChange} /> : <input type="text" value={knob.value} onChange={(e) => onChange(e.target.value)} />}
+      {knob.kind === "number" ? <Slide knob={knob} onChange={onChange} /> : <input className="bbui-field" type="text" value={knob.value} onChange={(e) => onChange(e.target.value)} />}
     </label>
   );
 }
@@ -416,7 +416,7 @@ function Control({ knob, onChange }: { knob: Knob; onChange: (value: string | nu
 /** Its end stays where it was at first: one that followed the value would run away from the pointer. */
 function Slide({ knob, onChange }: { knob: Extract<Knob, { kind: "number" }>; onChange: (value: number) => void }) {
   const [{ max, step }] = useState(knob);
-  return <input type="range" min={0} max={Math.max(max, knob.value)} step={step} value={knob.value} style={{ "--at": `${(100 * knob.value) / Math.max(max, knob.value, step)}%` } as CSSProperties} onChange={(e) => onChange(Number(e.target.value))} />;
+  return <input className="bbui-range" type="range" min={0} max={Math.max(max, knob.value)} step={step} value={knob.value} style={{ "--at": knob.value / Math.max(max, knob.value, step) } as CSSProperties} onChange={(e) => onChange(Number(e.target.value))} />;
 }
 
 function Chips({ label, options, value, onChange }: { label: string; options: readonly string[]; value: string | null; onChange: (value: string) => void }) {
@@ -431,69 +431,9 @@ function Chips({ label, options, value, onChange }: { label: string; options: re
   );
 }
 
-/** Tabs whose thumb slides to the one picked. */
-function Segmented<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (value: T) => void; options: readonly { id: T; label: string; icon: LucideIcon; tone?: string; count?: number }[] }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [thumb, setThumb] = useState<{ left: number; width: number } | null>(null);
-  // Measured again when a tab changes size: a count that loads moves the tabs after it.
-  useLayoutEffect(() => {
-    const measure = () => {
-      const on = box.current?.querySelector<HTMLElement>("[aria-checked=true]");
-      if (on) setThumb((old) => (old?.left === on.offsetLeft && old.width === on.offsetWidth ? old : { left: on.offsetLeft, width: on.offsetWidth }));
-    };
-    measure();
-    const sizes = new ResizeObserver(measure);
-    box.current?.querySelectorAll("button").forEach((button) => sizes.observe(button));
-    return () => sizes.disconnect();
-  }, [value, options.length]);
-  const at = options.findIndex((option) => option.id === value);
-  return (
-    <div ref={box} className="bbui-play-tabs" role="radiogroup" aria-label={label} onKeyDown={(e) => roving(e, box.current, at, options.length, (i) => onChange(options[i]!.id))}>
-      {thumb ? <span aria-hidden={true} style={{ width: thumb.width, transform: `translateX(${thumb.left}px)` }} /> : null}
-      {options.map(({ id, label: name, icon: Icon, tone: colour, count }) => (
-        <button key={id} type="button" role="radio" aria-checked={id === value} tabIndex={id === value ? 0 : -1} style={{ "--tone": colour } as CSSProperties} onClick={() => onChange(id)}>
-          <Icon aria-hidden={true} />
-          {name}
-          {count === undefined ? null : <small>{count}</small>}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** Arrow keys move the choice, as in any set of radio buttons. */
-function roving(event: KeyboardEvent, group: HTMLElement | null, at: number, length: number, pick: (i: number) => void): void {
-  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-  if (!step) return;
-  event.preventDefault();
-  const next = (at + step + length) % length;
-  pick(next);
-  group?.querySelectorAll<HTMLElement>("[role=radio]")[next]?.focus();
-}
-
 /** Light under the pointer. */
 function followPointer(event: PointerEvent<HTMLElement>): void {
   const box = event.currentTarget.getBoundingClientRect();
   event.currentTarget.style.setProperty("--x", `${event.clientX - box.left}px`);
   event.currentTarget.style.setProperty("--y", `${event.clientY - box.top}px`);
-}
-
-/** Items marked data-glide slide to their new place when `list` changes, instead of jumping there. */
-function useGlide<T extends HTMLElement>(list: unknown) {
-  const ref = useRef<T>(null);
-  const places = useRef(new Map<string, { x: number; y: number }>());
-  useLayoutEffect(() => {
-    const before = places.current;
-    places.current = new Map();
-    for (const el of Array.from(ref.current?.querySelectorAll<HTMLElement>("[data-glide]") ?? [])) {
-      const now = { x: el.offsetLeft, y: el.offsetTop };
-      const old = before.get(el.dataset.glide!);
-      places.current.set(el.dataset.glide!, now);
-      if (!old || reducedMotion()) continue;
-      const [dx, dy] = [old.x - now.x, old.y - now.y];
-      // Further than a screen it would only be a blur.
-      if ((dx || dy) && Math.abs(dy) <= 900) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 340, easing: "cubic-bezier(0.3, 1.25, 0.5, 1)" });
-    }
-  }, [list]);
-  return ref;
 }

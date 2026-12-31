@@ -9,7 +9,7 @@ import { ArrowRight, Check, CircleAlert, CircleCheck, CircleX, Copy, Eye, EyeOff
 import { z } from "zod/v4";
 import { FenceContext, useCut } from "../data";
 import { useMounted, useThreadEnv } from "./files/ref";
-import { Button, EmptyState, ErrorState, Skeleton, cx, fmt, useAsk, useCardId, useKept, useStreaming } from "./kit";
+import { Button, EmptyState, ErrorState, Segmented, Skeleton, cx, fmt, useAsk, useCardId, useKept, useStreaming } from "./kit";
 import { reducedMotion } from "../motion";
 import { tip } from "../Tips";
 import type { ExtraGroup } from "./types";
@@ -86,19 +86,6 @@ function CopyButton({ text, label, disabled }: { text: string; label: string; di
         {state === "success" ? "Copied" : state === "error" ? "Could not copy" : ""}
       </span>
     </>
-  );
-}
-
-/** Two or more pressed-state buttons acting as one choice. */
-function Choice<T extends string>({ label, value, options, onChange, disabled }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void; disabled?: boolean }) {
-  return (
-    <div className="bbui-devtools-chips" role="group" aria-label={label}>
-      {options.map(([v, text]) => (
-        <button key={v} type="button" className="bbui-devtools-chip" aria-pressed={value === v} disabled={disabled} onClick={() => onChange(v)}>
-          {text}
-        </button>
-      ))}
-    </div>
   );
 }
 
@@ -344,7 +331,7 @@ const Regex = defineComponent({
           </label>
           <input
             id={`${ids}p`}
-            className="bbui-devtools-field bbui-devtools-code"
+            className="bbui-field bbui-devtools-code"
             value={pattern}
             spellCheck={false}
             autoComplete="off"
@@ -464,12 +451,12 @@ const CronView = defineComponent({
                 <p className="bbui-head bbui-devtools-reading">{describeCron(parsed.cron)}</p>
                 <div className="bbui-devtools-spread bbui-devtools-wrap">
                   <span className="bbui-label">Next runs, {zoneName}</span>
-                  <Choice
+                  <Segmented
                     label="Time zone"
                     value={utc ? "utc" : "local"}
                     options={[
-                      ["local", "Local"],
-                      ["utc", "UTC"],
+                      { id: "local", label: "Local" },
+                      { id: "utc", label: "UTC" },
                     ]}
                     onChange={setZone}
                   />
@@ -740,12 +727,12 @@ const Shortcuts = defineComponent({
       <section className="bbui bbui-devtools" aria-label={label || "Keyboard shortcuts"}>
         <div className="bbui-devtools-spread bbui-devtools-wrap">
           {label ? <h3 className="bbui-head bbui-devtools-title">{label}</h3> : <span />}
-          <Choice
+          <Segmented
             label="Keys for"
             value={mac ? "mac" : "pc"}
             options={[
-              ["mac", "Mac"],
-              ["pc", "Windows and Linux"],
+              { id: "mac", label: "Mac" },
+              { id: "pc", label: "Windows and Linux" },
             ]}
             onChange={setChoice}
             disabled={streaming}
@@ -755,7 +742,7 @@ const Shortcuts = defineComponent({
           <input
             id={filterId}
             type="search"
-            className="bbui-devtools-field"
+            className="bbui-field"
             placeholder="Filter by action or key"
             aria-label="Filter shortcuts"
             value={query}

@@ -70,7 +70,7 @@ export function ReviewView({ card, name, blocks, plain }: { card: string; name: 
               {open === block.id ? (
                 <div className="bbui-files-reviewnote">
                   <textarea
-                    className="bbui-files-note"
+                    className="bbui-field bbui-files-note"
                     rows={2}
                     maxLength={2000}
                     value={note?.note ?? ""}

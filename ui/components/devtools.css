@@ -25,30 +25,9 @@
   white-space: nowrap;
 }
 
-/* Text fields: the inputs group's field, in this group's prefix. */
-.bbui-devtools-field {
-  min-width: 0;
-  height: 32px;
-  padding: 0 var(--bbui-s2);
-  border: 1px solid var(--bbui-field);
-  border-radius: var(--bbui-r-control);
-  background: transparent;
-  color: var(--bbui-ink);
-  font: var(--bbui-text);
-  outline: 2px solid transparent;
-  outline-offset: 1px;
-  transition: border-color var(--bbui-micro) var(--bbui-ease-out);
-}
-.bbui-devtools-field.bbui-devtools-code { font-family: var(--bbui-mono); font-size: 12px; }
-.bbui-devtools-field::placeholder { color: var(--bbui-muted); }
-@media (hover: hover) {
-  .bbui-devtools-field:hover:not(:disabled) { border-color: color-mix(in oklch, var(--bbui-field), var(--bbui-ink) 30%); }
-}
-.bbui-devtools-field:focus-visible { outline-color: var(--bbui-ring); transition: none; }
-.bbui-devtools-field:disabled { opacity: 0.55; cursor: not-allowed; }
-.bbui-devtools-field[aria-invalid="true"] { border-color: var(--bbui-danger); }
+.bbui-field.bbui-devtools-code { font-family: var(--bbui-mono); font-size: 12px; }
 
-/* Chips: flags, time zone and platform toggles. Pressed is the selected state. */
+/* Chips: a pattern's flags. Pressed is on. */
 .bbui-devtools-chips { display: flex; flex-wrap: wrap; gap: var(--bbui-s1); }
 .bbui-devtools-chip {
   appearance: none;
@@ -74,7 +53,7 @@
 }
 .bbui-devtools-chip:focus-visible { outline-color: var(--bbui-ring); transition: none; }
 .bbui-devtools-chip:active:not(:disabled) { scale: 0.96; }
-.bbui-devtools-chip[aria-pressed="true"] { border-color: var(--bbui-accent); background: var(--bbui-accent-soft); color: var(--bbui-ink); }
+.bbui-devtools-chip[aria-pressed="true"] { border-color: var(--bbui-action); background: var(--bbui-action-soft); color: var(--bbui-ink); }
 .bbui-devtools-chip:disabled { opacity: 0.55; cursor: not-allowed; }
 
 /* Icon-only kit button. */
@@ -89,7 +68,10 @@
   max-height: 220px;
   overflow-y: auto;
   border-radius: var(--bbui-r-control);
+  outline: 3px solid transparent; /* here, not on the field: it would be cut off by this box */
+  transition: outline-color var(--bbui-short) var(--bbui-ease-out);
 }
+.bbui-devtools-overlay:focus-within { outline-color: var(--bbui-glow); }
 .bbui-devtools-overlay > * { grid-area: 1 / 1; }
 .bbui-devtools-backdrop, .bbui-devtools-sampletext {
   box-sizing: border-box;
@@ -117,15 +99,14 @@
   background: transparent;
   color: transparent;
   caret-color: var(--bbui-ink);
-  outline: 2px solid transparent;
-  outline-offset: 1px;
+  outline: none;
   transition: border-color var(--bbui-micro) var(--bbui-ease-out);
 }
 .bbui-devtools-sampletext::selection { color: transparent; background: color-mix(in oklch, var(--bbui-ring) 35%, transparent); }
 @media (hover: hover) {
-  .bbui-devtools-sampletext:hover:not(:disabled) { border-color: color-mix(in oklch, var(--bbui-field), var(--bbui-ink) 30%); }
+  .bbui-devtools-sampletext:hover:not(:disabled, :focus) { border-color: color-mix(in oklch, var(--bbui-field), var(--bbui-ink) 30%); }
 }
-.bbui-devtools-sampletext:focus-visible { outline-color: var(--bbui-ring); transition: none; }
+.bbui-devtools-sampletext:focus { border-color: var(--bbui-ring); }
 .bbui-devtools-overlay:has(.bbui-devtools-sampletext:disabled) { opacity: 0.55; cursor: not-allowed; }
 .bbui-devtools-sampletext:disabled { cursor: not-allowed; }
 .bbui-devtools-mark { padding: 0; color: inherit; background: var(--bbui-accent-soft); box-shadow: inset 0 -1px 0 var(--bbui-accent); }

@@ -33,23 +33,9 @@
 }
 .bbui-everyday-bar-small { flex: 0 0 4rem; }
 
-/* Native checkboxes: the accent fills the tick; the row's label is the hit area. */
-.bbui-everyday-box {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  margin: calc((1lh - 16px) / 2) 0 0; /* centred on the first line of the label beside it */
-  font: inherit;
-  accent-color: var(--bbui-accent);
-  cursor: pointer;
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-  transition: scale var(--bbui-short) var(--bbui-spring);
-}
-.bbui-everyday-box:focus-visible { outline-color: var(--bbui-ring); transition: none; }
-.bbui-everyday-box:active { scale: 0.88; }
-.bbui-everyday-box:disabled { opacity: 0.55; cursor: not-allowed; scale: none; }
-.bbui-everyday-box:disabled + label { cursor: not-allowed; }
+/* Centred on the first line of the label beside it. */
+.bbui-everyday-check > .bbui-check { margin-top: calc((1lh - 16px) / 2); font: inherit; }
+.bbui-check:disabled + label { cursor: not-allowed; }
 
 /* A tickable row: checklist items, ingredients, recipe steps. Done stays in place, struck and muted. */
 .bbui-everyday-check {
@@ -62,15 +48,15 @@
   border-radius: var(--bbui-r-control);
   transition: background-color var(--bbui-micro) var(--bbui-ease-out);
 }
-.bbui-everyday-check-text { min-width: 0; overflow-wrap: anywhere; cursor: pointer; }
+/* The line through what is done is always there, unseen until then, so that it can fade in. */
+.bbui-everyday-check-text { min-width: 0; overflow-wrap: anywhere; cursor: pointer; text-decoration: line-through transparent; transition: color var(--bbui-short) var(--bbui-ease-out), text-decoration-color var(--bbui-short) var(--bbui-ease-out); }
 .bbui-everyday-note { grid-column: 2; overflow-wrap: anywhere; }
 .bbui-everyday-check.is-done .bbui-everyday-check-text {
   color: var(--bbui-muted);
-  text-decoration: line-through;
   text-decoration-color: var(--bbui-muted);
 }
 @media (hover: hover) {
-  .bbui-everyday-check:has(.bbui-everyday-box:enabled):hover { background: var(--bbui-well); }
+  .bbui-everyday-check:has(.bbui-check:enabled):hover { background: var(--bbui-well); }
 }
 
 /* Checklist: a ring that fills with the ticks and turns success at 100%, where a check pops in (420ms). */
@@ -82,8 +68,8 @@
 .bbui-everyday-group-head h4 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
 /* TimeZones: rows of text + a 24 h strip; the scrubber shares the strip column, inset by half its
-   thumb, so the thumb's centre sits on the marker in every row. Stacks under 30rem. */
-.bbui-everyday-zones { container-type: inline-size; --bbui-everyday-thumb: 16px; }
+   thumb (kit.css .bbui-range), so the thumb's centre sits on the marker in every row. Stacks under 30rem. */
+.bbui-everyday-zones { container-type: inline-size; --bbui-everyday-thumb: 18px; }
 .bbui-everyday-zone-list { display: grid; gap: var(--bbui-s3); }
 .bbui-everyday-zone { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--bbui-s1); align-items: center; min-width: 0; }
 @container (min-width: 30rem) {
@@ -108,52 +94,9 @@
 .bbui-everyday-run { grid-row: 1; background: var(--bbui-accent-soft); }
 /* Follows the scrubber directly, so no transition. */
 .bbui-everyday-marker { position: absolute; top: 0; bottom: 0; left: calc(var(--at) * (100% - 2px)); width: 2px; background: var(--bbui-ink); }
-.bbui-everyday-range {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 100%;
-  height: 32px;
-  margin: 0;
-  background: transparent;
-  cursor: pointer;
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-  border-radius: var(--bbui-r-control);
-}
-.bbui-everyday-range::-webkit-slider-runnable-track { height: 4px; border-radius: var(--bbui-r-control); background: var(--bbui-rule); }
-.bbui-everyday-range::-moz-range-track { height: 4px; border-radius: var(--bbui-r-control); background: var(--bbui-rule); }
-.bbui-everyday-range::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  box-sizing: border-box;
-  width: var(--bbui-everyday-thumb);
-  height: var(--bbui-everyday-thumb);
-  margin-top: calc((4px - var(--bbui-everyday-thumb)) / 2);
-  border: 2px solid var(--bbui-surface);
-  border-radius: 50%;
-  background: var(--bbui-accent);
-  transition: background-color var(--bbui-micro) var(--bbui-ease-out);
-}
-.bbui-everyday-range::-moz-range-thumb {
-  box-sizing: border-box;
-  width: var(--bbui-everyday-thumb);
-  height: var(--bbui-everyday-thumb);
-  border: 2px solid var(--bbui-surface);
-  border-radius: 50%;
-  background: var(--bbui-accent);
-  transition: background-color var(--bbui-micro) var(--bbui-ease-out);
-}
-.bbui-everyday-range:focus-visible { outline-color: var(--bbui-ring); }
-@media (hover: hover) {
-  .bbui-everyday-range:enabled:hover::-webkit-slider-thumb { background: color-mix(in oklch, var(--bbui-accent) 82%, var(--bbui-ink)); }
-  .bbui-everyday-range:enabled:hover::-moz-range-thumb { background: color-mix(in oklch, var(--bbui-accent) 82%, var(--bbui-ink)); }
-}
-.bbui-everyday-range:active { cursor: grabbing; }
-.bbui-everyday-range:disabled { opacity: 0.55; cursor: not-allowed; }
-
 /* TierList: each tier badge is tinted with its own fixed series hue (cat(tierHue(row)), an order neighbouring tiers tell apart); the letter
    stays ink, and the tint is light enough for AA on both surfaces. */
-.bbui-everyday-tier-rows { display: grid; gap: 0; }
+.bbui-everyday-tier-rows { position: relative; display: grid; gap: 0; }
 .bbui-everyday-tier { display: grid; grid-template-columns: 3rem minmax(0, 1fr); gap: var(--bbui-s3); align-items: stretch; padding-block: var(--bbui-s1); }
 .bbui-everyday-tier + .bbui-everyday-tier { border-top: 1px solid var(--bbui-rule); }
 .bbui-everyday-tier-name {
@@ -168,7 +111,7 @@
 }
 .bbui-everyday-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bbui-s1) var(--bbui-s2); min-width: 0; }
 .bbui-btn.bbui-everyday-chip { max-width: 100%; padding: 0 var(--bbui-s3); font: var(--bbui-text); text-align: left; overflow-wrap: anywhere; }
-.bbui-btn.bbui-everyday-chip[aria-pressed="true"] { border-color: var(--bbui-accent); background: var(--bbui-accent-soft); }
+.bbui-btn.bbui-everyday-chip[aria-pressed="true"] { border-color: var(--bbui-action); background: var(--bbui-action-soft); }
 .bbui-everyday-mover {
   display: flex;
   flex-wrap: wrap;
@@ -179,34 +122,14 @@
   background: var(--bbui-well);
 }
 .bbui-everyday-mover-text { display: grid; flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
-.bbui-everyday-select {
-  height: 32px;
-  padding: 0 var(--bbui-s2);
-  border: 1px solid var(--bbui-field);
-  border-radius: var(--bbui-r-control);
-  background: var(--bbui-surface);
-  color: var(--bbui-ink);
-  font: var(--bbui-text);
-  cursor: pointer;
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-  transition: border-color var(--bbui-micro) var(--bbui-ease-out), scale var(--bbui-short) var(--bbui-spring);
-}
-@media (hover: hover) {
-  .bbui-everyday-select:enabled:hover { border-color: color-mix(in oklch, var(--bbui-field), var(--bbui-ink) 30%); }
-}
-.bbui-everyday-select:focus-visible { outline-color: var(--bbui-ring); transition: none; }
-.bbui-everyday-select:active { scale: 0.98; }
-.bbui-everyday-select:disabled { opacity: 0.55; cursor: not-allowed; scale: none; }
 
 /* Redline: inline changes in running text. Accepted: the old text struck, the new underlined in accent.
    Rejected: the old text restored in ink, the suggestion struck, on a well. Text stays ink or muted. */
 .bbui-everyday-draft { display: grid; gap: var(--bbui-s2); min-width: 0; }
 .bbui-everyday-draft-line { display: flex; align-items: baseline; gap: var(--bbui-s2); margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .bbui-everyday-draft-line > .bbui-label { flex: none; min-width: 52px; }
-.bbui-everyday-draft :is(input, textarea) { box-sizing: border-box; width: 100%; min-width: 0; padding: var(--bbui-s2); border: 1px solid var(--bbui-rule); border-radius: var(--bbui-r-control); background: var(--bbui-surface); color: var(--bbui-ink); font: var(--bbui-text); outline: 2px solid transparent; outline-offset: 1px; }
-.bbui-everyday-draft :is(input, textarea):focus-visible { outline-color: var(--bbui-ring); }
-.bbui-everyday-draft textarea { field-sizing: content; max-height: 60vh; line-height: 1.6; resize: vertical; }
+.bbui-everyday-draft > .bbui-field, .bbui-everyday-draft-line > .bbui-field { width: 100%; }
+.bbui-everyday-draft textarea { max-height: 60vh; line-height: 1.6; }
 .bbui-everyday-prose { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
 .bbui-everyday-change {
   padding: 1px 2px;
@@ -235,7 +158,6 @@
 /* FeatureMatrix: horizontal rules only; the feature column stays put when the table scrolls sideways. */
 .bbui-everyday-matrix-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--bbui-s2); }
 .bbui-everyday-toggle { display: inline-flex; align-items: center; gap: var(--bbui-s2); min-height: 32px; font: var(--bbui-small); }
-.bbui-everyday-toggle .bbui-everyday-box { margin: 0; }
 .bbui-everyday-toggle label { cursor: pointer; }
 .bbui-everyday-scroll { overflow-x: auto; overscroll-behavior-x: contain; min-width: 0; border-radius: var(--bbui-r-control); outline: 2px solid transparent; outline-offset: 2px; }
 .bbui-everyday-scroll:focus-visible { outline-color: var(--bbui-ring); }
@@ -259,17 +181,7 @@
 .bbui-everyday-time { display: inline-flex; align-items: center; gap: var(--bbui-s1); }
 .bbui-everyday-serves { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bbui-s1); }
 .bbui-everyday-serves > .bbui-label { margin-left: var(--bbui-s1); }
-.bbui-everyday-count {
-  display: inline-grid;
-  place-items: center;
-  min-width: 3rem;
-  height: 32px;
-  padding: 0 var(--bbui-s2);
-  border: 1px solid var(--bbui-field);
-  border-radius: var(--bbui-r-control);
-  font: var(--bbui-head);
-  font-variant-numeric: tabular-nums;
-}
+.bbui-stepper > .bbui-everyday-count { min-width: 3rem; padding: 0 var(--bbui-s1); }
 .bbui-everyday-amount { font-weight: 560; }
 .bbui-everyday-steps { counter-reset: bbui-everyday-step; display: grid; gap: var(--bbui-s1); }
 .bbui-everyday-steps > li { counter-increment: bbui-everyday-step; grid-template-columns: 1.25rem 16px minmax(0, 1fr); }
@@ -277,7 +189,6 @@
 /* The step's checkbox gets a 44px hit area from its wrapping label. */
 .bbui-everyday-hit { display: grid; place-items: center; width: 16px; height: 22px; position: relative; cursor: pointer; }
 .bbui-everyday-hit::before { content: ""; position: absolute; inset: -11px -14px; }
-.bbui-everyday-hit .bbui-everyday-box { margin: 0; }
 .bbui-everyday-md { cursor: auto; }
 .bbui-everyday-md p, .bbui-everyday-md ul, .bbui-everyday-md ol { margin: 0; }
 .bbui-everyday-md > * + * { margin-top: var(--bbui-s1); }
@@ -359,7 +270,6 @@
 .bbui-everyday-rank-value { text-align: right; }
 
 @media (prefers-reduced-motion: reduce) {
-  .bbui-everyday-bar > span, .bbui-everyday-box, .bbui-everyday-check, .bbui-everyday-select, .bbui-everyday-change,
-  .bbui-everyday-range::-webkit-slider-thumb, .bbui-everyday-range::-moz-range-thumb, .bbui-everyday-link { transition: none; }
+  .bbui-everyday-bar > span, .bbui-everyday-check, .bbui-everyday-change, .bbui-everyday-link { transition: none; }
   .bbui-everyday-step-fill.bbui-enter, .bbui-everyday-step-rank.bbui-enter { animation: none; }
 }

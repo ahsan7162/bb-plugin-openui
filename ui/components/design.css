@@ -169,7 +169,7 @@
 }
 
 /* ---- Easing: graph in a well, readouts and run lanes beside it; stacked when narrow. */
-.bbui-design-easing { container-type: inline-size; }
+.bbui-design-easing { container-type: inline-size; grid-template-columns: minmax(0, 1fr); }
 .bbui-design-easing-body { display: grid; grid-template-columns: minmax(0, 240px) minmax(0, 1fr); gap: var(--bbui-s4); align-items: start; }
 @container (max-width: 520px) {
   .bbui-design-easing-body { grid-template-columns: minmax(0, 1fr); }
@@ -216,32 +216,7 @@
 .bbui-design-lanes[data-run] .bbui-design-mover { transform: translateX(100%); transition: transform var(--bbui-design-ms) var(--bbui-design-curve); }
 .bbui-design-lanes[data-run] [data-linear] .bbui-design-mover { transition-timing-function: linear; }
 
-/* Preset chips: pressed is the selected curve. */
 .bbui-design-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bbui-s1); }
-.bbui-design-chip {
-  appearance: none;
-  position: relative;
-  min-height: 32px;
-  padding: 0 var(--bbui-s3);
-  border: 1px solid var(--bbui-rule);
-  border-radius: var(--bbui-r-control);
-  background: transparent;
-  color: var(--bbui-muted);
-  font: var(--bbui-small);
-  cursor: pointer;
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-  transition: background-color var(--bbui-micro) var(--bbui-ease-out), border-color var(--bbui-micro) var(--bbui-ease-out),
-    color var(--bbui-micro) var(--bbui-ease-out), scale var(--bbui-short) var(--bbui-spring);
-}
-.bbui-design-chip::before { content: ""; position: absolute; inset: -6px -2px; } /* 44px tall hit area */
-@media (hover: hover) {
-  .bbui-design-chip:hover:not(:disabled) { background: var(--bbui-well); color: var(--bbui-ink); }
-}
-.bbui-design-chip:focus-visible { outline-color: var(--bbui-ring); transition: none; }
-.bbui-design-chip:active:not(:disabled) { scale: 0.96; }
-.bbui-design-chip[aria-pressed="true"] { border-color: var(--bbui-accent); background: var(--bbui-accent-soft); color: var(--bbui-ink); }
-.bbui-design-chip:disabled { opacity: 0.55; cursor: not-allowed; }
 .bbui-btn.bbui-design-reset { margin-left: auto; }
 
 /* ---- TypeSpecimen: fonts between hairlines, then the scale, then the pairing in a well. */
@@ -291,5 +266,5 @@
 .bbui-design-note > :last-child { margin-bottom: 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  .bbui-design-lanes[data-run] .bbui-design-mover, .bbui-design-chip, .bbui-design-handle { transition: none; }
+  .bbui-design-lanes[data-run] .bbui-design-mover, .bbui-design-handle { transition: none; }
 }

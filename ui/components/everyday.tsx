@@ -7,7 +7,7 @@ import { defineComponent } from "@openuidev/react-lang";
 import { Markdown } from "@get-bb/plugin-sdk/app";
 import { z } from "zod/v4";
 import { ArrowDown, ArrowUp, Check, CircleCheck, Clock, Contrast, Copy, Flag, Minus, Plus, RotateCcw, TriangleAlert, Trophy, X } from "lucide-react";
-import { Button, Counting, EmptyState, Ring, Skeleton, cat, cx, fmt, useAsk, useCardId, useDrawIn, useKept, useStreaming } from "./kit";
+import { Button, Counting, EmptyState, Ring, Skeleton, cat, cx, fmt, useAsk, useCardId, useDrawIn, useGlide, useKept, useStreaming } from "./kit";
 import { ImageSearchView } from "./web";
 import { tip } from "../Tips";
 import type { ExtraGroup } from "./types";
@@ -141,7 +141,7 @@ const TimeZones = defineComponent({
           </label>
           <input
             id={id}
-            className="bbui-everyday-range"
+            className="bbui-range"
             type="range"
             min={0}
             max={STEPS}
@@ -232,7 +232,7 @@ const Checklist = defineComponent({
                   <li key={m.i} className={cx("bbui-everyday-check", done[m.i] && "is-done")}>
                     <input
                       id={`${id}-${m.i}`}
-                      className="bbui-everyday-box"
+                      className="bbui-check"
                       type="checkbox"
                       checked={done[m.i]}
                       disabled={streaming}
@@ -286,6 +286,7 @@ const TierList = defineComponent({
     const [said, setSaid] = useState("");
     const chips = useRef(new Map<number, HTMLButtonElement>());
     const refocus = useRef<number | null>(null);
+    const rows = useGlide<HTMLUListElement>(moved);
     const menuId = useId();
     useEffect(() => {
       if (refocus.current === null) return;
@@ -318,7 +319,7 @@ const TierList = defineComponent({
       <section className="bbui bbui-everyday-tiers" aria-label={props.label || "Tier list"}>
         {props.label ? <h3 className="bbui-head bbui-everyday-title">{props.label}</h3> : null}
         <p className="bbui-label bbui-everyday-hint">Select an item, then move it with the arrow keys, the buttons or the tier menu.</p>
-        <ul className="bbui-everyday-tier-rows">
+        <ul ref={rows} className="bbui-everyday-tier-rows">
           {tiers.map((tier, r) => {
             const members = items.map((it, i) => ({ ...it, i })).filter((it) => placed[it.i] === tier);
             return (
@@ -331,6 +332,7 @@ const TierList = defineComponent({
                   {members.map((m) => (
                     <button
                       key={m.i}
+                      data-glide={m.i}
                       type="button"
                       ref={(el) => {
                         if (el) chips.current.set(m.i, el);
@@ -375,7 +377,7 @@ const TierList = defineComponent({
             <label className="bbui-everyday-sr" htmlFor={menuId}>
               Tier for {items[pick]!.label}
             </label>
-            <select id={menuId} className="bbui-everyday-select" value={placed[pick]} disabled={streaming} onChange={(e) => move(pick, e.target.value)}>
+            <select id={menuId} className="bbui-field" value={placed[pick]} disabled={streaming} onChange={(e) => move(pick, e.target.value)}>
               {tiers.map((t) => (
                 <option key={t} value={t}>
                   Tier {t}
@@ -470,10 +472,10 @@ const Draft = defineComponent({
         {subject !== undefined ? (
           <label className="bbui-everyday-draft-line">
             <span className="bbui-label">Subject</span>
-            <input value={subject} readOnly={streaming} onChange={(e) => change({ subject: e.target.value })} />
+            <input className="bbui-field" value={subject} readOnly={streaming} onChange={(e) => change({ subject: e.target.value })} />
           </label>
         ) : null}
-        <textarea aria-label="Message" value={text} readOnly={streaming} rows={3} onChange={(e) => change({ text: e.target.value })} />
+        <textarea className="bbui-field" aria-label="Message" value={text} readOnly={streaming} rows={3} onChange={(e) => change({ text: e.target.value })} />
         <div className="bbui-everyday-actions">
           <CopyButton copied={copied} disabled={streaming || !text.trim()} onClick={() => copy(text)} />
           <SendButton card={card} text={draftText(text, subject)} label="Use this version" sentLabel="Version sent" disabled={!text.trim()} />
@@ -658,7 +660,7 @@ const FeatureMatrix = defineComponent({
         <div className="bbui-everyday-matrix-head">
           {props.label ? <h3 className="bbui-head bbui-everyday-title">{props.label}</h3> : <span />}
           <span className="bbui-everyday-toggle">
-            <input id={id} className="bbui-everyday-box" type="checkbox" checked={only} disabled={streaming} onChange={(e) => setOnly(e.target.checked)} />
+            <input id={id} className="bbui-check" type="checkbox" checked={only} disabled={streaming} onChange={(e) => setOnly(e.target.checked)} />
             <label htmlFor={id}>Only differences</label>
           </span>
         </div>
@@ -766,16 +768,18 @@ const Recipe = defineComponent({
           ) : null}
         </header>
         {props.photo?.trim() ? <ImageSearchView query={props.photo} alt={title} aspect="wide" quiet /> : null}
-        <div className="bbui-everyday-serves" role="group" aria-label="Servings">
-          <Button className="bbui-everyday-icon" aria-label="Fewer servings" disabled={streaming || now <= 1} onClick={() => setServes(now - 1)}>
-            <Minus {...ICON} />
-          </Button>
-          <output className="bbui-everyday-count" aria-live="polite" aria-label={`${plural(now, "serving")}`}>
-            {now}
-          </output>
-          <Button className="bbui-everyday-icon" aria-label="More servings" disabled={streaming || now >= MAX_SERVINGS} onClick={() => setServes(now + 1)}>
-            <Plus {...ICON} />
-          </Button>
+        <div className="bbui-everyday-serves">
+          <span className="bbui-stepper" role="group" aria-label="Servings">
+            <Button variant="tool" aria-label="Fewer servings" disabled={streaming || now <= 1} onClick={() => setServes(now - 1)}>
+              <Minus {...ICON} />
+            </Button>
+            <output className="bbui-everyday-count" aria-live="polite" aria-label={`${plural(now, "serving")}`}>
+              {now}
+            </output>
+            <Button variant="tool" aria-label="More servings" disabled={streaming || now >= MAX_SERVINGS} onClick={() => setServes(now + 1)}>
+              <Plus {...ICON} />
+            </Button>
+          </span>
           <span className="bbui-label">{now === base ? (now === 1 ? "serving" : "servings") : `servings, scaled from ${base}`}</span>
         </div>
         {ingredients.length ? (
@@ -791,7 +795,7 @@ const Recipe = defineComponent({
                   <li key={i} className={cx("bbui-everyday-check", got[i] && "is-done")}>
                     <input
                       id={`${id}-i${i}`}
-                      className="bbui-everyday-box"
+                      className="bbui-check"
                       type="checkbox"
                       checked={!!got[i]}
                       disabled={streaming}
@@ -819,7 +823,7 @@ const Recipe = defineComponent({
                 <li key={i} className={cx("bbui-everyday-check", did[i] && "is-done")}>
                   <label className="bbui-everyday-hit">
                     <input
-                      className="bbui-everyday-box"
+                      className="bbui-check"
                       type="checkbox"
                       checked={!!did[i]}
                       disabled={streaming}

@@ -7,7 +7,7 @@ import { defineComponent } from "@openuidev/react-lang";
 import { Markdown, experimental_copyToClipboard } from "@get-bb/plugin-sdk/app";
 import { Check, ChevronLeft, ChevronRight, Copy, Pause, Play, RotateCcw } from "lucide-react";
 import { z } from "zod/v4";
-import { Button, EmptyState, ErrorState, LoadedView, Skeleton, clamp, cx, fmt, useStreaming } from "./kit";
+import { Button, EmptyState, ErrorState, LoadedView, Segmented, Skeleton, clamp, cx, fmt, useStreaming } from "./kit";
 import { reducedMotion } from "../motion";
 import { useThreadFile, type Loaded } from "../data";
 import type { ExtraGroup } from "./types";
@@ -374,12 +374,8 @@ function EasingView({ value, duration, label }: { value: string; duration: numbe
   return (
     <section className="bbui bbui-design-easing" aria-label={label || "Easing curve"}>
       {label ? <h3 className="bbui-head bbui-design-title">{label}</h3> : null}
-      <div className="bbui-design-chips" role="group" aria-label="Presets">
-        {Object.keys(PRESETS).map((name) => (
-          <button key={name} type="button" className="bbui-design-chip" aria-pressed={preset === name} disabled={streaming} onClick={() => setCurve([...PRESETS[name]!] as Bezier)}>
-            {name}
-          </button>
-        ))}
+      <div className="bbui-design-chips">
+        <Segmented label="Presets" value={preset ?? null} disabled={streaming} onChange={(name) => setCurve([...PRESETS[name]!] as Bezier)} options={Object.keys(PRESETS).map((name) => ({ id: name, label: name }))} />
         {curve !== null && formatBezier(curve) !== formatBezier(start0) ? (
           <Button className="bbui-design-reset" disabled={streaming} onClick={() => setCurve(null)}>
             <RotateCcw {...ICON} />

@@ -119,7 +119,7 @@ export function CommentLayer({ body, onComment, onClose }: { body: RefObject<HTM
           <>
             <label>
               <span>About {picked.name || "the whole card"}</span>
-              <input ref={field} value={note} maxLength={1000} placeholder="What should change, or why" onChange={(e) => setNote(e.target.value)} />
+              <input ref={field} className="bbui-field" value={note} maxLength={1000} placeholder="What should change, or why" onChange={(e) => setNote(e.target.value)} />
             </label>
             <div>
               {MARKS.map((mark) => <Button key={mark} data-size="small" onClick={() => add(marked(mark, note))}>{mark}</Button>)}
