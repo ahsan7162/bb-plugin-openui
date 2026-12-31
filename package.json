@@ -51,7 +51,7 @@
     "typescript": "^5.7.0",
     "vaul": "^1.1.2"
   },
-  "description": "BB plugin: agents add OpenUI (openui.com) generative UI to their replies, rendered inline in chat.",
+  "description": "Turns agent replies into dashboards, reports, plans and forms you can read at a glance and click, right in the bb chat.",
   "scripts": {
     "generate": "npx --yes tsx scripts/generate.ts",
     "vendor": "npx --yes tsx scripts/vendor.ts",
@@ -64,14 +64,14 @@
     "bb-plugin",
     "openui",
     "generative-ui",
-    "inline-ui",
     "charts",
+    "tables",
     "dashboards",
     "forms",
+    "approvals",
     "diagrams",
     "test-reports",
-    "kanban",
-    "interactive"
+    "kanban"
   ],
   "bbMarketplace": {
     "category": "thread-content",

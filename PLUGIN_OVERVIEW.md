@@ -15,7 +15,7 @@ Agents put OpenUI Lang blocks in their replies wherever a picture beats a paragr
 - **Looks**: seven presets, or your own accent, colours and font in the settings.
 - **A Playground**, off until you turn it on: every card drawn live, to try and change.
 
-Every finished block can be opened wide, copied as text or an image, or saved as a web page. The full list is in the [README](https://github.com/ahsan7162/bb-plugin-openui#readme).
+Every finished block can be opened wide, copied as text or an image, or saved as a web page. Every component is in the [component list](https://github.com/ahsan7162/bb-plugin-openui/blob/main/docs/components.md).
 
 ## Requirements and costs
 

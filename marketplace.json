@@ -10,7 +10,7 @@
       "displayName": "OpenUI Live Replies",
       "description": "Turns agent replies into dashboards, reports, plans and forms you can read at a glance and click, right in the chat.",
       "icon": "AppWindow",
-      "tags": ["openui", "generative-ui", "chat", "interface"],
+      "tags": ["openui", "generative-ui", "charts", "diagrams", "forms"],
       "author": { "name": "Muhammad Ahsan", "github": "ahsan7162" },
       "source": { "git": { "url": "https://github.com/ahsan7162/bb-plugin-openui.git", "ref": "main" } }
     }
