@@ -1,4 +1,5 @@
-// Writes vendor/react-ui.js: OpenUI's React library as installed, with two parts taken out of what loads at start.
+// Writes vendor/react-ui.js: OpenUI's React library as installed, with two parts taken out of what loads at start,
+// and its date field and window mended for the keyboard.
 // bb fetches every file of a plugin when it opens, and OpenUI asks for one file per icon (about 3,800) and carries the
 // colouring of 300 languages. Here all icons are one file and the colouring another, each read when first shown.
 // Run it after an upgrade of @openuidev/react-ui: npm run vendor. scripts/vendor.test.ts fails when it was forgotten.
@@ -32,6 +33,33 @@ export function vendored(): string {
 	}
 };
 `);
+  // The date field was a div, which no key reaches. Now it is a button; its calendar takes the focus, and Escape, or Tab
+  // past either end, closes that and gives the focus back.
+  const field = '{\n\t\tclassName: clsx("openui-date-picker-renderer-floating-input-container", {';
+  source = swap(source, `jsxs("div", ${field}`, "\n", `jsxs("button", ${field.replace("{", '{\n\t\ttype: "button",\n\t\t"aria-haspopup": "dialog",\n\t\t"aria-expanded": isOpen,')}`);
+  source = swap(source, 'className: clsx("openui-date-picker-renderer-floating-content", portalThemeClassName),', "\n", 'role: "dialog",\n\t\t"aria-label": "Choose a date",\n\t\tclassName: clsx("openui-date-picker-renderer-floating-content", portalThemeClassName),');
+  source = swap(source, 'return /* @__PURE__ */ jsxs("div", {\n\t\tref: containerRef,\n\t\tclassName: clsx("openui-date-picker-renderer-floating-container", className),', "\n", `useEffect(() => {
+		// It is put in its place a moment later: the page must not scroll to where it starts.
+		if (isOpen) menuRef.current?.querySelector('[tabindex="0"]')?.focus({ preventScroll: true });
+	}, [isOpen]);
+	const onKeyDown = (e) => {
+		if (!isOpen || e.defaultPrevented) return;
+		const stops = menuRef.current?.contains(e.target) ? [...menuRef.current.querySelectorAll('button:not(:disabled, [tabindex="-1"])')] : [];
+		if (e.key !== "Escape" && (e.key !== "Tab" || e.target !== stops[e.shiftKey ? 0 : stops.length - 1])) return;
+		e.preventDefault();
+		setIsOpen(false);
+		containerRef.current?.querySelector("button")?.focus();
+	};
+	return /* @__PURE__ */ jsxs("div", {
+		ref: containerRef,
+		onKeyDown,
+		className: clsx("openui-date-picker-renderer-floating-container", className),`);
+  // Escape in a list or a calendar inside a window closes that only; and a closed window gives the focus back.
+  source = swap(source, 'if (e.key === "Escape") handleClose();', "\n", 'if (e.key === "Escape" && !e.defaultPrevented) handleClose();');
+  source = swap(source, "if (open && contentRef.current) contentRef.current.focus();", "\n", `if (!open) return;
+		const opener = document.activeElement;
+		contentRef.current?.focus();
+		return () => opener?.focus?.({ preventScroll: true });`);
   source = source.replace(/\n\/\/# sourceMappingURL=.*\s*$/, "\n");
   return `// @openuidev/react-ui ${version} (MIT, https://github.com/thesysdev/openui), changed by scripts/vendor.ts: do not edit.\n${source}`;
 }

@@ -52,7 +52,7 @@
 @media (hover: hover) {
   :is(.openui-fence, .bbui-portal) :is(.openui-input, .openui-textarea, .openui-select-trigger, .openui-date-picker-renderer-floating-input-container):hover:not(:disabled, :focus, [data-state="open"], .openui-date-picker-renderer-floating-input-container-open, .openui-input-error, .openui-textarea-error) { border-color: color-mix(in oklch, var(--bbui-field), var(--bbui-ink) 30%); background: transparent; }
 }
-:is(.openui-fence, .bbui-portal) :is(.openui-input:focus, .openui-textarea:focus, .openui-select-trigger:where(:not(.openui-calendar-select-trigger)):is(:focus-visible, [data-state="open"]), .openui-date-picker-renderer-floating-input-container-open) { border-color: var(--bbui-ring); background: transparent; box-shadow: none; outline-color: var(--bbui-glow); }
+:is(.openui-fence, .bbui-portal) :is(.openui-input:focus, .openui-textarea:focus, .openui-select-trigger:where(:not(.openui-calendar-select-trigger)):is(:focus-visible, [data-state="open"]), .openui-date-picker-renderer-floating-input-container:is(:focus-visible, .openui-date-picker-renderer-floating-input-container-open)) { border-color: var(--bbui-ring); background: transparent; box-shadow: none; outline-color: var(--bbui-glow); }
 :is(.openui-fence, .bbui-portal) :is(.openui-input-error, .openui-textarea-error):is(*, :focus) { border-color: var(--bbui-danger); box-shadow: none; outline-color: color-mix(in oklab, var(--bbui-danger) 24%, transparent); }
 :is(.openui-fence, .bbui-portal) :is(.openui-input, .openui-textarea, .openui-select-trigger):disabled { opacity: 0.55; cursor: not-allowed; }
 /* The arrow of a list or a date turns over as it opens. */
@@ -72,6 +72,7 @@
 .bbui-portal.openui-select-content[data-side="bottom"] { translate: 0 4px; }
 .bbui-portal.openui-select-content[data-side="top"] { translate: 0 -4px; }
 .bbui-portal .openui-date-picker-renderer-floating-menu { margin-block: 4px; }
+.bbui-portal.openui-date-picker-renderer-floating-content { z-index: 99999; } /* as a list: above a window and a block opened wide */
 .bbui-portal.openui-select-content .openui-select-viewport { padding: 4px; }
 .bbui-portal.openui-select-content .openui-select-item { height: auto; min-height: 32px; padding: 4px 32px 4px 10px; border-radius: 8px; font: 500 13px/1.4 var(--bbui-font); cursor: pointer; transition: scale var(--bbui-short) var(--bbui-spring); }
 .bbui-portal.openui-select-content .openui-select-item-text { font: inherit; color: inherit; }

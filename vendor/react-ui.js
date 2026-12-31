@@ -17949,7 +17949,10 @@ const DatepickerRenderer = forwardRef(({ className, style }, ref) => {
 const FloatingDateInput = () => {
 	const { mode, selectedDate, selectedRange, isOpen, setIsOpen } = useDatePicker();
 	const hasSelectedDate = mode === "single" ? !!selectedDate : !!(selectedRange && selectedRange.from && selectedRange.to);
-	return /* @__PURE__ */ jsxs("div", {
+	return /* @__PURE__ */ jsxs("button", {
+		type: "button",
+		"aria-haspopup": "dialog",
+		"aria-expanded": isOpen,
 		className: clsx("openui-date-picker-renderer-floating-input-container", {
 			"openui-date-picker-renderer-floating-input-container-open": isOpen,
 			"openui-date-picker-renderer-floating-input-container-not-open": !isOpen,
@@ -17990,6 +17993,8 @@ const FloatingDatePicker = forwardRef((_, ref) => {
 			...floatingStyles,
 			width: "fit-content"
 		},
+		role: "dialog",
+		"aria-label": "Choose a date",
 		className: clsx("openui-date-picker-renderer-floating-content", portalThemeClassName),
 		children: /* @__PURE__ */ jsx("div", {
 			className: "openui-date-picker-renderer-floating-menu",
@@ -18015,8 +18020,21 @@ const FloatingDatePickerRenderer = ({ className, style }) => {
 			document.body.removeEventListener("touchstart", handleInteraction);
 		};
 	}, [isOpen, setIsOpen]);
+	useEffect(() => {
+		// It is put in its place a moment later: the page must not scroll to where it starts.
+		if (isOpen) menuRef.current?.querySelector('[tabindex="0"]')?.focus({ preventScroll: true });
+	}, [isOpen]);
+	const onKeyDown = (e) => {
+		if (!isOpen || e.defaultPrevented) return;
+		const stops = menuRef.current?.contains(e.target) ? [...menuRef.current.querySelectorAll('button:not(:disabled, [tabindex="-1"])')] : [];
+		if (e.key !== "Escape" && (e.key !== "Tab" || e.target !== stops[e.shiftKey ? 0 : stops.length - 1])) return;
+		e.preventDefault();
+		setIsOpen(false);
+		containerRef.current?.querySelector("button")?.focus();
+	};
 	return /* @__PURE__ */ jsxs("div", {
 		ref: containerRef,
+		onKeyDown,
 		className: clsx("openui-date-picker-renderer-floating-container", className),
 		style,
 		children: [/* @__PURE__ */ jsx(FloatingDateInput, {}), /* @__PURE__ */ jsx(FloatingDatePicker, { ref: menuRef })]
@@ -24485,13 +24503,16 @@ const Modal$1 = ({ title, open, onOpenChange, size = "md", children }) => {
 	useEffect(() => {
 		if (!open) return;
 		const onKey = (e) => {
-			if (e.key === "Escape") handleClose();
+			if (e.key === "Escape" && !e.defaultPrevented) handleClose();
 		};
 		document.addEventListener("keydown", onKey);
 		return () => document.removeEventListener("keydown", onKey);
 	}, [open, handleClose]);
 	useEffect(() => {
-		if (open && contentRef.current) contentRef.current.focus();
+		if (!open) return;
+		const opener = document.activeElement;
+		contentRef.current?.focus();
+		return () => opener?.focus?.({ preventScroll: true });
 	}, [open]);
 	if (!open) return null;
 	return createPortal(/* @__PURE__ */ jsxs("div", {
