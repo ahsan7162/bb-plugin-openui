@@ -13,46 +13,64 @@
 }
 
 /* Pin, Comment, Open wide and the copy menu: on hover or focus, always on touch, never while streaming (LookFence.tsx). */
-.bbui-tools { position: absolute; top: 8px; right: 8px; z-index: 3; display: flex; align-items: center; gap: 4px; opacity: 0; transition: opacity var(--bbui-micro) var(--bbui-ease-out); }
-.openui-fence:is(:hover, :focus-within) > .bbui-tools, .openui-fence[data-wide] > .bbui-tools { opacity: 1; }
-@media (hover: none) { .bbui-tools { opacity: 1; } }
-.bbui-tools button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--border); border-radius: 8px; background: color-mix(in oklab, var(--card) 88%, transparent); color: var(--muted-foreground); cursor: pointer; }
-@media (hover: hover) { .bbui-tools button:hover { color: var(--card-foreground); background: var(--card); } }
-.bbui-tools button[aria-pressed="true"] { color: var(--card-foreground); border-color: var(--bbui-ring, var(--ring)); }
-.bbui-tools button:active { transform: translateY(1px); }
-.bbui-tools button:focus-visible { outline: 2px solid var(--bbui-ring, var(--ring)); outline-offset: 1px; }
+.bbui-tools { position: absolute; top: 6px; right: 6px; z-index: 3; display: flex; align-items: center; gap: 6px; opacity: 0; translate: 0 -3px; transition: opacity var(--bbui-micro) var(--bbui-ease-out), translate var(--bbui-short) var(--bbui-settle); }
+.openui-fence:is(:hover, :focus-within) > .bbui-tools, .openui-fence[data-wide] > .bbui-tools { opacity: 1; translate: none; }
+@media (hover: none) { .bbui-tools { opacity: 1; translate: none; } }
+.bbui-tools > .bbui-tray { box-shadow: var(--bbui-lift); }
+.bbui-tools .lucide-pin { fill: transparent; transition: scale 300ms var(--bbui-spring), rotate 300ms var(--bbui-spring), fill var(--bbui-short) var(--bbui-ease-out); }
+.bbui-tools [aria-pressed="true"] > .lucide-pin { fill: currentColor; rotate: 24deg; }
 .bbui-tools-more { position: relative; }
-.bbui-tools .bbui-tools-menu { position: absolute; top: 34px; right: 0; display: grid; padding: 4px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); box-shadow: var(--bbui-depth); }
-.bbui-tools .bbui-tools-menu button { width: 100%; height: 32px; padding: 0 12px; border: 0; background: none; color: var(--card-foreground); font: 500 13px/1.4 var(--font-sans); text-align: left; white-space: nowrap; place-items: center start; }
-@media (hover: hover) { .bbui-tools .bbui-tools-menu button:hover { background: var(--muted); } }
-.bbui-tools-said { padding: 4px 8px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); font: 500 12px/1.4 var(--font-sans); color: var(--card-foreground); white-space: nowrap; }
+.bbui-tools-more > [aria-expanded="true"] > svg { rotate: 90deg !important; } /* also while it is pointed at */
+.bbui-tools-menu { position: absolute; top: calc(100% + 7px); right: -3px; display: grid; min-width: 192px; padding: 4px; border: 1px solid var(--bbui-rule); border-radius: 12px; background: var(--bbui-surface); box-shadow: var(--bbui-float); transform-origin: calc(100% - 17px) 0; animation: bbui-open var(--bbui-short) var(--bbui-settle); }
+.bbui-tools-menu > button { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 0 12px 0 8px; border: 0; border-radius: 8px; background: none; color: var(--bbui-ink); font: 500 13px/1.4 var(--bbui-font); text-align: left; white-space: nowrap; cursor: pointer; outline: none; transition: background-color var(--bbui-micro) var(--bbui-ease-out), scale var(--bbui-short) var(--bbui-spring); }
+.bbui-tools-menu > button:active { scale: 0.98; }
+.bbui-tools-menu > button:focus-visible { background: var(--bbui-well); box-shadow: inset 0 0 0 2px var(--bbui-ring); }
+.bbui-tools-menu > button > svg { flex: none; color: var(--bbui-muted); transition: scale 300ms var(--bbui-spring), rotate 300ms var(--bbui-spring), color var(--bbui-micro) var(--bbui-ease-out); }
+@media (hover: hover) {
+  .bbui-tools-menu > button:hover { background: var(--bbui-well); }
+  .bbui-tools-menu > button:hover > svg { color: var(--bbui-ink); scale: 1.12; rotate: -8deg; }
+}
+.bbui-tools-menu > [role="separator"] { height: 1px; margin: 4px 8px; background: var(--bbui-rule); }
+.bbui-tools-said { padding: 5px 10px; border: 1px solid var(--bbui-rule); border-radius: 999px; background: var(--bbui-surface); box-shadow: var(--bbui-lift); font: 500 12px/1.4 var(--bbui-font); color: var(--bbui-ink); white-space: nowrap; transform-origin: 100% 50%; animation: bbui-open var(--bbui-short) var(--bbui-spring); }
+
+/* The name of a tool (ui/Tips.tsx), in the browser's top layer: over a wide block too. */
+.bbui-tip { position: fixed; inset: 0 auto auto 0; margin: 0; max-width: 260px; padding: 4px 9px; border: 1px solid var(--border); border-radius: 7px; background: var(--popover, var(--card)); color: var(--popover-foreground, var(--foreground)); box-shadow: var(--bbui-lift); font: 500 12px/1.45 var(--font-sans); text-wrap: balance; pointer-events: none; }
+.bbui-tip:popover-open { animation: bbui-open 140ms var(--bbui-ease-out); }
+
 /* Wide: the same block, moved to <body>, centred over a scrim; OpenUI's popups (z-index 1000 and up) stay above it. */
 .openui-fence[data-wide] { box-sizing: border-box; position: fixed; inset: 24px; z-index: 901; max-width: 1400px; height: fit-content; max-height: calc(100% - 48px); margin: auto; overflow: auto; overscroll-behavior: contain; padding-top: 44px; }
 .openui-fence[data-wide]:focus { outline: none; }
 /* bb's picture viewer, opened from a wide block or a window (viewer.tsx): above both, and clickable while a window locks the page. */
 html[data-bbui-viewer] > body > [role="dialog"][aria-modal="true"] { z-index: 10001; pointer-events: auto; }
-.bbui-wide-backdrop { position: fixed; inset: 0; z-index: 900; background: var(--bbui-scrim); }
+.bbui-wide-backdrop { position: fixed; inset: 0; z-index: 900; background: var(--bbui-scrim); animation: bbui-fade var(--bbui-short) var(--bbui-ease-out); }
+/* It only moves up: grown from smaller, its charts would be measured at the wrong size. */
+.openui-fence[data-wide] { animation: bbui-rise 300ms var(--bbui-ease-out); }
+@keyframes bbui-fade { from { opacity: 0; } }
+@keyframes bbui-rise { from { opacity: 0; translate: 0 10px; } }
 
 /* Commenting on a part (ui/Comment.tsx): a layer over the block, an outline on the part, and a line that stays in view. */
 .bbui-comment-layer { position: absolute; inset: 0; z-index: 2; border-radius: inherit; cursor: crosshair; outline: none; }
 .bbui-comment-layer:focus-visible { box-shadow: inset 0 0 0 2px var(--bbui-ring, var(--ring)); }
-.bbui-comment-layer > [data-over] { position: absolute; box-sizing: border-box; border: 2px solid var(--primary); border-radius: 4px; background: color-mix(in oklab, var(--primary) 12%, transparent); pointer-events: none; }
-.bbui-comment { position: sticky; bottom: 8px; z-index: 3; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 14px 0 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--card-foreground); font: 500 13px/1.4 var(--font-sans); }
-.bbui-comment > :is(p, label) { flex: 1 1 220px; min-width: 0; margin: 0; }
-.bbui-comment > p { align-self: center; color: var(--muted-foreground); }
-.bbui-comment label { display: grid; gap: 6px; overflow-wrap: anywhere; }
-.bbui-comment input { box-sizing: border-box; width: 100%; height: 32px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: inherit; font: 400 14px/1.4 var(--font-sans); }
-.bbui-comment button { min-height: 32px; padding: 4px 12px; border: 1px solid var(--border); border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
-.bbui-comment button[data-variant="primary"] { border-color: transparent; background: var(--primary); color: var(--primary-foreground); }
-.bbui-comment button:disabled { opacity: .5; cursor: default; }
-.bbui-comment :is(input, button):focus-visible { outline: 2px solid var(--bbui-ring, var(--ring)); outline-offset: 1px; }
+.bbui-comment-layer > [data-over] { position: absolute; box-sizing: border-box; border: 2px solid var(--primary); border-radius: 6px; background: color-mix(in oklab, var(--primary) 12%, transparent); pointer-events: none; }
+.bbui-comment-layer > [data-picked] { animation: bbui-picked 300ms var(--bbui-spring); }
+@keyframes bbui-picked { from { scale: 1.02; } }
+.bbui-comment { position: sticky; bottom: 8px; z-index: 3; display: flex; align-items: center; gap: 8px; margin: 14px 0 0; padding: 10px 10px 10px 14px; border: 1px solid var(--bbui-rule); border-radius: 12px; background: var(--bbui-surface); color: var(--bbui-ink); box-shadow: var(--bbui-float); font: 500 13px/1.4 var(--bbui-font); animation: bbui-rise var(--bbui-short) var(--bbui-ease-out); }
+.bbui-comment[data-writing] { flex-direction: column; align-items: stretch; padding: 12px; }
+.bbui-comment > p { flex: 1; min-width: 0; margin: 0; color: var(--bbui-muted); }
+.bbui-comment > label { display: grid; gap: 6px; overflow-wrap: anywhere; }
+.bbui-comment > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.bbui-comment > div > [data-quiet] { margin-left: auto; border-color: transparent; color: var(--bbui-muted); }
+.bbui-comment input { box-sizing: border-box; width: 100%; height: 34px; padding: 0 10px; border: 1px solid var(--bbui-field); border-radius: var(--bbui-r-control); background: transparent; color: inherit; font: 400 13px/1.4 var(--bbui-font); outline: 3px solid transparent; transition: border-color var(--bbui-micro) var(--bbui-ease-out), outline-color var(--bbui-short) var(--bbui-ease-out); }
+.bbui-comment input::placeholder { color: var(--bbui-muted); }
+.bbui-comment input:focus { border-color: var(--bbui-ring); outline-color: var(--bbui-glow); }
 
 /* Pinned cards: a chip in bb's row above the message box, and the cards under it while it is open (app.tsx). */
 .bbui-pins-toggle { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 32ch; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
 .bbui-pins-toggle span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bbui-pins-toggle svg { flex: none; }
-.bbui-pins-toggle svg:last-child { transition: transform var(--bbui-micro) var(--bbui-ease-out); }
-.bbui-pins-toggle[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+.bbui-pins-toggle svg { transition: rotate 300ms var(--bbui-spring), scale 300ms var(--bbui-spring); }
+.bbui-pins-toggle[aria-expanded="true"] svg:last-child { rotate: 180deg; }
+@media (hover: hover) { .bbui-pins-toggle:hover svg:first-child { rotate: -12deg; scale: 1.15; } }
 .bbui-pins-toggle:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
 .bbui-pins { max-height: min(46vh, 480px); overflow: auto; overscroll-behavior: contain; padding: 4px 10px 10px; }
 
@@ -169,24 +187,20 @@ html[data-bbui-viewer] > body > [role="dialog"][aria-modal="true"] { z-index: 10
   .bbui-play, .bbui-play *:not(.openui-fence *) { animation: none !important; transition: none !important; }
 }
 
-/* The block's answers: waiting in the message box, or sent (app.tsx Receipts). Always there, so screen readers hear one arrive. */
 /* Under a block that isn't whole (app.tsx FixNote). */
 .bbui-fix { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; font: 500 13px/1.4 var(--font-sans); color: var(--muted-foreground); }
-.bbui-fix svg { flex: none; color: var(--bbui-warning); }
-.bbui-fix button { min-height: 28px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; background: none; color: var(--card-foreground); font: inherit; cursor: pointer; }
-.bbui-fix button:focus-visible { outline: 2px solid var(--bbui-ring, var(--ring)); outline-offset: 1px; }
-@media (hover: hover) { .bbui-fix button:hover { background: var(--muted); } }
+.bbui-fix > svg { flex: none; color: var(--bbui-warning); }
+/* The block's answers: waiting in the message box, or sent (app.tsx Receipts). Always there, so screen readers hear one arrive. */
 .bbui-receipts { display: grid; gap: 6px; margin: 0; padding: 0; font: 500 13px/1.4 var(--font-sans); color: var(--muted-foreground); }
 .bbui-receipts:not(:empty) { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
-.bbui-receipts > div { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.bbui-receipts svg { flex: none; }
-.bbui-receipts > div[data-sent] svg { color: var(--bbui-success); }
+.bbui-receipts > div { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 28px; }
+.bbui-receipts > div[data-new] { animation: bbui-rise 300ms var(--bbui-ease-out); }
+.bbui-receipts > div > svg { flex: none; }
+.bbui-receipts > div[data-new] > svg { animation: bbui-pop 420ms 80ms var(--bbui-spring) backwards; }
+.bbui-receipts > div[data-sent] > svg { color: var(--bbui-success); }
 .bbui-receipts-state { flex: none; color: var(--card-foreground); }
 .bbui-receipts-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bbui-receipts button { flex: none; margin-left: auto; padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; background: none; color: var(--card-foreground); font: inherit; cursor: pointer; }
-@media (hover: hover) { .bbui-receipts button:hover { background: var(--muted); } }
-.bbui-receipts button:active { transform: translateY(1px); }
-.bbui-receipts button:focus-visible { outline: 2px solid var(--bbui-ring, var(--ring)); outline-offset: 1px; }
+.bbui-receipts .bbui-btn { flex: none; margin-left: auto; }
 
 /* A file opened in its own tab as a card (app.tsx). */
 .bbui-file { padding: 12px; }
@@ -198,12 +212,6 @@ html[data-bbui-viewer] > body > [role="dialog"][aria-modal="true"] { z-index: 10
 /* The end of a form the agent waits on (app.tsx AskForm). bb's panel scrolls, so nothing here does. */
 .bbui-ask-end { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px 2px 2px; font: 500 13px/1.4 var(--font-sans); }
 .bbui-ask-end > span { flex: 1; min-width: 0; color: var(--destructive); }
-.bbui-ask-end button { min-height: 32px; padding: 4px 14px; border: 1px solid var(--border); border-radius: 8px; background: none; color: var(--foreground); font: inherit; cursor: pointer; }
-.bbui-ask-end button[data-variant="primary"] { border-color: transparent; background: var(--primary); color: var(--primary-foreground); }
-.bbui-ask-end button:disabled { opacity: .5; cursor: default; }
-@media (hover: hover) { .bbui-ask-end button:not([data-variant]):not(:disabled):hover { background: var(--muted); } }
-.bbui-ask-end button:active:not(:disabled) { transform: translateY(1px); }
-.bbui-ask-end button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 
 /* A reply with a Look (ui/look.ts): its frame, density and mode. The look's colours arrive as BB's own variables on
    the block, so everything above and every component inside follows them. */
@@ -268,7 +276,7 @@ html[data-bbui-viewer] > body > [role="dialog"][aria-modal="true"] { z-index: 10
 @keyframes openui-pulse { 50% { opacity: 0.5; } }
 @media (prefers-reduced-motion: reduce) { .openui-diagram-pending { animation: none; } }
 /* The plugin's own setting, for whoever wants cards still and the rest of the computer not (ui/motion.ts). */
-.openui-fence[data-still] :is(*, ::before, ::after) { animation: none !important; transition: none !important; }
+.openui-fence[data-still], .openui-fence[data-still] :is(*, ::before, ::after) { animation: none !important; transition: none !important; }
 
 /* Diagram: BB draws it as a code block (bordered box, "MERMAID" label) that looks pasted into the card.
    shortcut: these selectors follow BB 0.49's Tailwind classes on its Mermaid block; re-check if BB restyles it. */
@@ -294,11 +302,8 @@ html[data-bbui-viewer] > body > [role="dialog"][aria-modal="true"] { z-index: 10
 svg .openui-diagram [class~="bg-surface-recessed"] > [class~="justify-between"] { display: none; }
 .openui-diagram-stage { position: relative; }
 /* shortcut: 96px clears bb 0.52's three buttons; re-measure if it adds one. */
-.openui-diagram-tools { position: absolute; right: 96px; bottom: 0; z-index: 1; display: flex; padding: 2px; border-radius: var(--radius); background: var(--card); transition: opacity 0.15s; }
-:is(.openui-diagram-tools, .openui-diagram-player) > button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--bbui-r-control, 6px); background: none; color: var(--muted-foreground); cursor: pointer; }
-:is(.openui-diagram-tools, .openui-diagram-player) > button:focus-visible { outline: 2px solid var(--bbui-ring, var(--ring)); outline-offset: -2px; }
+.openui-diagram-tools { position: absolute; right: 96px; bottom: 0; z-index: 1; display: flex; gap: 2px; padding: 2px; border-radius: var(--radius); background: var(--card); transition: opacity 0.15s; }
 @media (hover: hover) {
-  :is(.openui-diagram-tools, .openui-diagram-player) > button:hover:not(:disabled) { color: var(--card-foreground); }
   .openui-diagram-box:not(:hover):not(:focus-within) :is([class~="justify-between"], .openui-diagram-tools) { opacity: 0; }
 }
 .openui-diagram [class~="bg-surface-recessed"] > [class~="overflow-x-auto"] { padding: 4px 0 0; }
@@ -306,8 +311,7 @@ svg .openui-diagram [class~="bg-surface-recessed"] > [class~="justify-between"] 
 .openui-diagram svg[aria-roledescription] { max-height: 480px; }
 
 /* Play: a bar under the picture; the link of this step in the accent colour. */
-.openui-diagram-player { display: flex; align-items: center; gap: 2px; margin-top: 8px; padding: 2px; border: 1px solid var(--border); border-radius: calc(var(--radius) + 2px); font: 500 13px/1.4 var(--font-sans); }
-.openui-diagram-player > button:disabled { opacity: .35; cursor: default; }
+.openui-diagram-player { margin-top: 8px; font: 500 13px/1.4 var(--font-sans); animation: bbui-rise var(--bbui-short) var(--bbui-ease-out); }
 .openui-diagram-count { flex: none; margin: 0 8px 0 4px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 .openui-diagram-said { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .openui-diagram svg[aria-roledescription] [data-bbui-now] { stroke: var(--bbui-accent, var(--primary)) !important; stroke-width: 2.5px !important; }

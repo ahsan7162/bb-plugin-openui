@@ -6,6 +6,7 @@ import { ArrowLeft, Bookmark, ChartPie, ChevronLeft, ChevronRight, CodeXml, Coff
 import { toast } from "sonner";
 import type { rpcContract } from "../server";
 import { EmptyState, ErrorState, Skeleton } from "./components/kit";
+import { tip } from "./Tips";
 import { PRESET_NAMES } from "./look";
 import { reducedMotion } from "./motion";
 import { KINDS, kindOf, inShort, knobsOf, lookOf, newNumbers, setArg, takesLook, takesNumbers, withLook, words, type Kind, type Knob } from "./play";
@@ -314,8 +315,8 @@ function Stage({ item, draw, open, previous, next, surprise, onRemoved }: { item
         <span>
           {previous && next ? (
             <>
-              <button type="button" className="bbui-play-act" aria-label={`Previous: ${previous.title}`} title={previous.title} onClick={() => open(previous.id, true)}><ChevronLeft aria-hidden={true} /></button>
-              <button type="button" className="bbui-play-act" aria-label={`Next: ${next.title}`} title={next.title} onClick={() => open(next.id, true)}><ChevronRight aria-hidden={true} /></button>
+              <button type="button" className="bbui-play-act" aria-label={`Previous: ${previous.title}`} {...tip(previous.title)} onClick={() => open(previous.id, true)}><ChevronLeft aria-hidden={true} /></button>
+              <button type="button" className="bbui-play-act" aria-label={`Next: ${next.title}`} {...tip(next.title)} onClick={() => open(next.id, true)}><ChevronRight aria-hidden={true} /></button>
             </>
           ) : null}
           <button type="button" className="bbui-play-act" onClick={surprise}><Shuffle aria-hidden={true} />Surprise me</button>

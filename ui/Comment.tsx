@@ -1,6 +1,7 @@
 // Commenting on one part of a block: a layer over it finds the part under the pointer (or the arrow keys' next one),
 // and a line under it takes the words. Each comment is an answer of its own in the user's message (ui/outbox.ts).
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { Button } from "./components/kit";
 import { MARKS, marked, partAt, partsOf, type Part } from "./parts";
 
 type Place = { name: string; left: number; top: number; width: number; height: number };
@@ -101,6 +102,7 @@ export function CommentLayer({ body, onComment, onClose }: { body: RefObject<HTM
       <form
         className="bbui-comment"
         data-bbui-toolbar=""
+        data-writing={picked ? "" : undefined}
         onSubmit={(e) => {
           e.preventDefault();
           add(note);
@@ -119,14 +121,16 @@ export function CommentLayer({ body, onComment, onClose }: { body: RefObject<HTM
               <span>About {picked.name || "the whole card"}</span>
               <input ref={field} value={note} maxLength={1000} placeholder="What should change, or why" onChange={(e) => setNote(e.target.value)} />
             </label>
-            <button type="submit" data-variant="primary" disabled={!note.trim()}>Add to message</button>
-            {MARKS.map((mark) => <button key={mark} type="button" onClick={() => add(marked(mark, note))}>{mark}</button>)}
-            <button type="button" onClick={back}>Cancel</button>
+            <div>
+              {MARKS.map((mark) => <Button key={mark} data-size="small" onClick={() => add(marked(mark, note))}>{mark}</Button>)}
+              <Button data-size="small" data-quiet="" onClick={back}>Cancel</Button>
+              <Button type="submit" variant="primary" data-size="small" disabled={!note.trim()}>Add to message</Button>
+            </div>
           </>
         ) : (
           <>
             <p>Click the part you mean, or an empty place for the whole card.</p>
-            <button type="button" onClick={onClose}>Done</button>
+            <Button data-size="small" onClick={onClose}>Done</Button>
           </>
         )}
       </form>

@@ -4,10 +4,11 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { useIsQueryLoading, type ComponentRenderer } from "@openuidev/react-lang";
 import { IconButton, ScrollableTable, TableBody, TableCell, TableHead, TableHeader, TableRow, TableSkeleton } from "../../vendor/react-ui";
 import { experimental_copyToClipboard, experimental_saveFile } from "@get-bb/plugin-sdk/app";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Copy, Download, Search } from "lucide-react";
+import { ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Copy, Download, Search } from "lucide-react";
 import { toast } from "sonner";
 import { mdTable, saysAs } from "../astext";
-import { useStreaming } from "./kit";
+import { tip } from "../Tips";
+import { Button, useStreaming } from "./kit";
 import { cellText, delimited, grouped, shownRows, type Column, type Sort } from "./table/cells";
 
 /** Rows on a page: OpenUI's own 10 in a reply, more where a table has a tab of its own. */
@@ -16,6 +17,7 @@ export const PageSize = createContext(10);
 /** From a Focus around the table: the row it points at, whose page is turned to, and where the table says which rows it shows, in order. */
 export const FocusedRow = createContext<{ row: number | null; order: RefObject<number[] | null> } | null>(null);
 
+const sortSays = (down: boolean | null) => (down === null ? "Sort" : down ? "Back to the original order" : "Sort the other way");
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : value === null || value === undefined ? [] : [value]);
 
 function columnsOf(columns: unknown): Column[] {
@@ -96,13 +98,13 @@ export const TableView: ComponentRenderer<{ columns?: unknown }> = ({ props, ren
               />
             </label>
           ) : null}
-          <span className="bbui-table-found" role="status">{query.trim() ? `${rows.length.toLocaleString("en-US")} found` : ""}</span>
-          <button type="button" aria-label="Copy the table" title="Copy, to paste into a spreadsheet" onClick={copy}>
+          <Button variant="tool" aria-label="Copy the table" aria-description="Copy, to paste into a spreadsheet" {...tip("Copy, to paste into a spreadsheet")} onClick={copy}>
             <Copy size={14} strokeWidth={1.75} aria-hidden={true} />
-          </button>
-          <button type="button" aria-label="Save the table as CSV" title="Save as CSV" onClick={save}>
+          </Button>
+          <Button variant="tool" aria-label="Save the table as CSV" {...tip("Save as CSV")} onClick={save}>
             <Download size={14} strokeWidth={1.75} aria-hidden={true} />
-          </button>
+          </Button>
+          <span className="bbui-table-found" role="status">{query.trim() ? `${rows.length.toLocaleString("en-US")} found` : ""}</span>
         </div>
       ) : null}
       <ScrollableTable>
@@ -110,11 +112,11 @@ export const TableView: ComponentRenderer<{ columns?: unknown }> = ({ props, ren
           <TableRow>
             {columns.map((c, i) => {
               const down = sort?.column === i ? sort.down : null;
-              const Arrow = down === null ? ArrowUpDown : down ? ArrowDown : ArrowUp;
+              const Arrow = down === null ? ArrowUpDown : ArrowUp;
               return (
                 <TableHead key={i} aria-sort={down === null ? undefined : down ? "descending" : "ascending"}>
                   {usable && c.sortable ? (
-                    <button type="button" className="bbui-table-sort" data-on={down !== null || undefined} title={down === null ? "Sort" : down ? "Back to the original order" : "Sort the other way"} onClick={() => sortBy(i)}>
+                    <button type="button" className="bbui-table-sort" data-on={down !== null || undefined} data-down={down || undefined} aria-description={sortSays(down)} {...tip(sortSays(down))} onClick={() => sortBy(i)}>
                       {c.label}
                       <Arrow size={12} strokeWidth={2} aria-hidden={true} />
                     </button>

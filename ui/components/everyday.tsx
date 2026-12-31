@@ -9,6 +9,7 @@ import { z } from "zod/v4";
 import { ArrowDown, ArrowUp, Check, CircleCheck, Clock, Contrast, Copy, Flag, Minus, Plus, RotateCcw, TriangleAlert, Trophy, X } from "lucide-react";
 import { Button, Counting, EmptyState, Ring, Skeleton, cat, cx, fmt, useAsk, useCardId, useDrawIn, useKept, useStreaming } from "./kit";
 import { ImageSearchView } from "./web";
+import { tip } from "../Tips";
 import type { ExtraGroup } from "./types";
 import {
   agoText, amountText, applyRedline, changeCount, checklistSummary, cityName, clockText, countdownParts, countdownPhase, dateText, dayShiftText, draftText, instantOf,
@@ -337,7 +338,8 @@ const TierList = defineComponent({
                       }}
                       className="bbui-btn bbui-everyday-chip"
                       aria-pressed={pick === m.i}
-                      title={m.note}
+                      aria-description={m.note}
+                      {...(m.note ? tip(m.note) : null)}
                       disabled={streaming}
                       onClick={() => setSelected(pick === m.i ? null : m.i)}
                       onKeyDown={(e) => {

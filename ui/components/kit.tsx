@@ -108,7 +108,7 @@ export function Button({
   className,
   type = "button",
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary"; state?: "loading" | "error" | "success" }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "tool"; state?: "loading" | "error" | "success" }) {
   return <button type={type} className={cx("bbui-btn", className)} data-variant={variant} data-state={state} {...rest} />;
 }
 

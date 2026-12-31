@@ -68,6 +68,13 @@
   /* Depth: one level, for the block itself and for raised parts inside it (never a card in a card). */
   --bbui-depth: 0 1px 2px color-mix(in oklab, black 10%, transparent), 0 12px 28px -14px color-mix(in oklab, black 32%, transparent);
 
+  /* What opens over the page: a menu, a list, a tip. */
+  --bbui-float: 0 1px 2px rgb(0 0 0 / 0.08), 0 10px 32px rgb(0 0 0 / 0.2);
+  /* What rests just above the block: its tools, a short note. */
+  --bbui-lift: 0 1px 2px rgb(0 0 0 / 0.08), 0 4px 14px rgb(0 0 0 / 0.12);
+  /* Round a field that is being typed in. */
+  --bbui-glow: color-mix(in oklab, var(--bbui-ring) 26%, transparent);
+
   --bbui-micro: 120ms;
   --bbui-short: 220ms;
   --bbui-long: 420ms;
@@ -134,6 +141,13 @@
 }
 .bbui-btn:active { scale: 0.96; }
 .bbui-btn[data-variant="primary"] { background: var(--bbui-action); border-color: transparent; color: var(--bbui-action-ink); }
+.bbui-btn[data-size="small"] { min-height: 28px; padding: 0 10px; font: 500 12px/1.4 var(--bbui-font); }
+/* A tool: an icon on its own, no box until it is pointed at. Tools side by side sit in one tray. */
+.bbui-btn[data-variant="tool"] { justify-content: center; flex: none; width: 28px; min-height: 28px; padding: 0; border-color: transparent; color: var(--bbui-muted); outline-offset: -2px; }
+.bbui-btn[data-variant="tool"]::before { inset: -8px -1px; }
+.bbui-btn[data-variant="tool"]:is([aria-pressed="true"], [aria-expanded="true"]) { background: var(--bbui-well); color: var(--bbui-ink); }
+@media (hover: hover) { .bbui-btn[data-variant="tool"]:hover:not(:disabled) { border-color: transparent; color: var(--bbui-ink); } }
+.bbui-tray { display: flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--bbui-rule); border-radius: calc(var(--bbui-r-control) + 3px); background: var(--bbui-surface); }
 .bbui-btn:disabled, .bbui-btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; scale: none; }
 /* Its icon answers the pointer: an arrow moves the way it points, a close or a reset turns, the rest lean in. */
 .bbui-btn > svg { flex: none; transition: scale 300ms var(--bbui-spring), rotate 300ms var(--bbui-spring), translate 300ms var(--bbui-spring); }
@@ -147,13 +161,21 @@
     &:is(.lucide-chevron-up, .lucide-arrow-up) { translate: 0 -2px; }
     &:is(.lucide-chevron-down, .lucide-arrow-down) { translate: 0 2px; }
     &.lucide-x { rotate: 90deg; }
-    &:is(.lucide-rotate-ccw, .lucide-refresh-cw) { rotate: -45deg; }
+    &:is(.lucide-rotate-ccw, .lucide-refresh-cw, .lucide-undo-2) { rotate: -45deg; }
+    &:is(.lucide-maximize-2, .lucide-ellipsis) { rotate: none; scale: 1.18; }
+    &.lucide-minimize-2 { rotate: none; scale: 0.86; }
+    &.lucide-download { rotate: none; translate: 0 1px; }
   }
 }
 /* The tick after a copy or a send pops in. Only while the button is still in hand: a tick kept from before a reload
    must not play again. */
 .bbui-btn[data-state="success"]:is(:hover, :focus) > .lucide-check { animation: bbui-pop 300ms var(--bbui-spring); }
 @keyframes bbui-pop { from { scale: 0.4; opacity: 0; } }
+/* A popup grows out of what opened it: set its transform-origin there. */
+@keyframes bbui-open { from { scale: 0.95; opacity: 0; } }
+/* Nothing moves: this computer's setting, or the plugin's (app.tsx Overlay). A block says it for itself (data-still);
+   this is for what stands outside one. */
+html[data-bbui-still] :is(.bbui-btn, .bbui-btn > svg, .bbui-tip, .bbui-wide-backdrop, .bbui-pins-toggle svg) { animation: none; transition: none; }
 .bbui-btn[data-state="loading"] { cursor: progress; }
 .bbui-btn[data-state="error"] { border-color: var(--bbui-danger); }
 .bbui-btn[data-state="success"] { border-color: var(--bbui-success); }

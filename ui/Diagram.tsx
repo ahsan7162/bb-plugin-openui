@@ -10,7 +10,9 @@ import { toast } from "sonner";
 import { saysAs } from "./astext";
 import { around, handles, light, readGraph, sentence, stepCount, stepText, upTo } from "./diagram/graph";
 import { diagramFile } from "./diagram/svg";
+import { Button } from "./components/kit";
 import { mermaidFence } from "./mermaidFence";
+import { tip } from "./Tips";
 
 const STEP_MS = 1600;
 const icon = { size: 15, strokeWidth: 1.75, "aria-hidden": true } as const;
@@ -126,24 +128,24 @@ function Explorable({ source }: { source: string }) {
         {svg ? (
           <div className="openui-diagram-tools" data-bbui-toolbar="">
             {steps > 1 ? (
-              <button ref={player} type="button" aria-label="Play step by step" title="Play step by step" onClick={play}>
+              <button ref={player} type="button" className="bbui-btn" data-variant="tool" aria-label="Play step by step" {...tip("Play step by step")} onClick={play}>
                 <Play {...icon} />
               </button>
             ) : null}
-            <button type="button" aria-label="Save as SVG" title="Save as SVG" onClick={save}>
+            <Button variant="tool" aria-label="Save as SVG" {...tip("Save as SVG")} onClick={save}>
               <Download {...icon} />
-            </button>
+            </Button>
           </div>
         ) : null}
       </div>
       {svg && step !== null ? (
-        <div className="openui-diagram-player" role="group" aria-label="Diagram steps" data-bbui-toolbar="">
-          <button type="button" aria-label="Previous step" disabled={step === 0} onClick={() => go(step - 1)}><ChevronLeft {...icon} /></button>
-          <button type="button" autoFocus aria-label={playing ? "Pause" : "Play"} onClick={() => (playing ? setPlaying(false) : play())}>{playing ? <Pause {...icon} /> : <Play {...icon} />}</button>
-          <button type="button" aria-label="Next step" disabled={step === steps - 1} onClick={() => go(step + 1)}><ChevronRight {...icon} /></button>
+        <div className="bbui-tray openui-diagram-player" role="group" aria-label="Diagram steps" data-bbui-toolbar="">
+          <Button variant="tool" aria-label="Previous step" disabled={step === 0} onClick={() => go(step - 1)}><ChevronLeft {...icon} /></Button>
+          <Button variant="tool" autoFocus aria-label={playing ? "Pause" : "Play"} onClick={() => (playing ? setPlaying(false) : play())}>{playing ? <Pause {...icon} /> : <Play {...icon} />}</Button>
+          <Button variant="tool" aria-label="Next step" disabled={step === steps - 1} onClick={() => go(step + 1)}><ChevronRight {...icon} /></Button>
           <span className="openui-diagram-count">{step + 1} of {steps}</span>
           <span className="openui-diagram-said" aria-hidden={true}>{said}</span>
-          <button type="button" aria-label="Show the whole diagram" title="Show the whole diagram" onClick={stop}><X {...icon} /></button>
+          <Button variant="tool" aria-label="Show the whole diagram" {...tip("Show the whole diagram")} onClick={stop}><X {...icon} /></Button>
         </div>
       ) : null}
       <span className="bbui-sr" role="status" data-bbui-toolbar="">{said}</span>

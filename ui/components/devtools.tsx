@@ -11,6 +11,7 @@ import { FenceContext, useCut } from "../data";
 import { useMounted, useThreadEnv } from "./files/ref";
 import { Button, EmptyState, ErrorState, Skeleton, cx, fmt, useAsk, useCardId, useKept, useStreaming } from "./kit";
 import { reducedMotion } from "../motion";
+import { tip } from "../Tips";
 import type { ExtraGroup } from "./types";
 import { codeFence } from "./inputs/logic";
 import {
@@ -368,7 +369,7 @@ const Regex = defineComponent({
                 className="bbui-devtools-chip bbui-devtools-code"
                 aria-pressed={flags.includes(flag)}
                 aria-label={`${flag}, ${meaning}`}
-                title={meaning}
+                {...tip(meaning)}
                 disabled={streaming}
                 onClick={() => setFlags(flags.includes(flag) ? flags.replace(flag, "") : flags + flag)}
               >

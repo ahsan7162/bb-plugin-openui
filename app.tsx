@@ -25,12 +25,12 @@ import {
 } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
 import { BuiltinActionType, type ActionEvent, type ElementNode } from "@openuidev/react-lang";
-import { ChevronDown, CircleCheck, PencilLine, Pin, TriangleAlert } from "lucide-react";
+import { ChevronDown, CircleCheck, PencilLine, Pin, TriangleAlert, Undo2, Wrench } from "lucide-react";
 import { answerLines, asksPassword, collectForms, hasPasswordInput, missingAnswers, qa, questionOf, toModelMessage } from "./ui/answers";
 import { copiedNote } from "./ui/actions";
 import { fileTarget } from "./ui/components/files/paths";
 import { threadEnv, useThreadEnv } from "./ui/components/files/ref";
-import { ErrorState, PasswordNote } from "./ui/components/kit";
+import { Button, ErrorState, PasswordNote } from "./ui/components/kit";
 import { takeClicked } from "./ui/components/stock";
 import { PageSize } from "./ui/components/table";
 import { DiagramView } from "./ui/Diagram";
@@ -47,7 +47,8 @@ import type { Draw } from "./ui/Playground";
 import { followPlayground, playgroundOn } from "./ui/playgroundSetting";
 import { commentText } from "./ui/parts";
 import { setHouse } from "./ui/house";
-import { setStill } from "./ui/motion";
+import { setStill, useReducedMotion } from "./ui/motion";
+import { Tips } from "./ui/Tips";
 import { setPins, usePins } from "./ui/pins";
 import { ProgramView } from "./ui/ProgramView";
 import { headerOf, readData, type FileData } from "./ui/rows";
@@ -83,17 +84,20 @@ function useDarkMode(): boolean {
  * card, OpenUI's own buttons and forms included.
  */
 function Receipts({ answers, waiting, onUndo }: { answers: readonly Answer[]; waiting: string; onUndo: (question: string) => void }) {
+  // An answer given now comes in; the ones that were here before are simply there.
+  const [before] = useState(() => new Set(answers.map((a) => a.question)));
   return (
     <div className="bbui-receipts" role="status" aria-label="Your answers" data-bbui-toolbar="">
       {answers.map((a) => (
-        <div key={a.question} data-sent={a.sent || undefined}>
+        <div key={a.question} data-sent={a.sent || undefined} data-new={(!a.sent && !before.has(a.question)) || undefined}>
           {a.sent ? <CircleCheck size={14} strokeWidth={1.75} aria-hidden={true} /> : <PencilLine size={14} strokeWidth={1.75} aria-hidden={true} />}
           <span className="bbui-receipts-state">{a.sent ? "Sent" : waiting}</span>
           <span className="bbui-receipts-text" title={shown(a)}>{shown(a).replace(/\s*\n\s*/g, " · ")}</span>
           {a.sent ? null : (
-            <button type="button" aria-label={`Undo: take "${shown(a).split("\n")[0]}" out of your message`} onClick={() => onUndo(a.question)}>
+            <Button data-size="small" aria-label={`Undo: take "${shown(a).split("\n")[0]}" out of your message`} onClick={() => onUndo(a.question)}>
+              <Undo2 size={13} strokeWidth={1.75} aria-hidden={true} />
               Undo
-            </button>
+            </Button>
           )}
         </div>
       ))}
@@ -107,7 +111,12 @@ function FixNote({ fault, asked, onAsk }: { fault: Fault; asked: boolean; onAsk:
     <div className="bbui-fix" role="note" data-bbui-toolbar="">
       <TriangleAlert size={14} strokeWidth={1.75} aria-hidden={true} />
       <span>{fault.said}</span>
-      {asked ? null : <button type="button" onClick={onAsk}>Ask to fix</button>}
+      {asked ? null : (
+        <Button data-size="small" onClick={onAsk}>
+          <Wrench size={13} strokeWidth={1.75} aria-hidden={true} />
+          Ask to fix
+        </Button>
+      )}
     </div>
   );
 }
@@ -134,6 +143,8 @@ function Overlay() {
     }
   }, [playground]);
   useEffect(() => setStill(animation === false), [animation]);
+  const still = useReducedMotion();
+  useEffect(() => void document.documentElement.toggleAttribute("data-bbui-still", still), [still]);
   useEffect(() => setHouse({ styleAccent, styleColors, styleFont }), [styleAccent, styleColors, styleFont]);
   const rpc = useRpc<typeof rpcContract>();
   useRealtime("read_cards", (request) => {
@@ -144,7 +155,7 @@ function Overlay() {
     void rpc.call("cards_read", { id, cards }).catch(() => {});
     toast("The agent read what you filled in on its cards", { id: "openui-read" });
   });
-  return null;
+  return <Tips />;
 }
 
 type ProgramProps = {
@@ -410,8 +421,8 @@ function AskForm({ interaction, submit, cancel }: PluginPendingInteractionProps)
       />
       <div className="bbui-ask-end">
         <span role="alert">{problem}</span>
-        <button type="button" disabled={busy} onClick={() => end(cancel)}>Skip</button>
-        <button type="button" disabled={busy} data-variant="primary" onClick={send}>Send</button>
+        <Button disabled={busy} onClick={() => end(cancel)}>Skip</Button>
+        <Button variant="primary" disabled={busy} state={busy ? "loading" : undefined} onClick={send}>Send</Button>
       </div>
     </section>
   );
@@ -438,7 +449,7 @@ function PinSummary({ threadId, isExpanded, onToggle }: ExperimentalThreadContex
   const pins = usePins(threadId) ?? [];
   const title = pins.length === 1 ? pins[0]!.title : `${pins.length} pinned cards`;
   return (
-    <button type="button" className="bbui-pins-toggle" aria-expanded={isExpanded} title={isExpanded ? "Hide" : "Show"} onClick={onToggle}>
+    <button type="button" className="bbui-pins-toggle" aria-expanded={isExpanded} onClick={onToggle}>
       <Pin size={13} strokeWidth={1.75} aria-hidden={true} />
       <span>{title}</span>
       <ChevronDown size={13} strokeWidth={1.75} aria-hidden={true} />
@@ -467,7 +478,7 @@ function PinDetails({ threadId, isExpanded }: ExperimentalThreadContextSegmentPr
           broken={
             <div>
               <ErrorState title={`${pin.title} can't be shown`} />
-              <button type="button" className="bbui-btn" onClick={() => void rpc.call("pin_remove", { threadId, block: pin.block })}>Unpin</button>
+              <Button onClick={() => void rpc.call("pin_remove", { threadId, block: pin.block })}>Unpin</Button>
             </div>
           }
         />

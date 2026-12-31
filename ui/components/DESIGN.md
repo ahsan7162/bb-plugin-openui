@@ -28,7 +28,9 @@ Every block lives in a thread that can hold dozens of them, and every session pa
 - `Skeleton({lines|height})`, `EmptyState({title, hint})`, `ErrorState({title, detail})`.
 - `LoadedView({loaded, parse, isEmpty, empty, skeleton, children})`: the four states of a file-backed region.
 - `useThreadFile(path, {media})` (`../data.tsx`): reads a file of the reply's thread through the server (workspace-relative, `$BB_THREAD_STORAGE/...` or `/tmp/...`). Returns `{state: "loading" | "error" | "ready"}`; with `media` a data URL. A text file is read again every 3 seconds while its block is on screen (`../live.ts` `useRead`); a failed refresh keeps the last good value with `stale` set, which `LoadedView` says under it. Depend on `FenceContext`'s fields, not the object: it changes with every answer.
-- `Button({variant: "primary", state})`: the 8-state control. Class `.bbui-btn` if you need the raw element.
+- `Button({variant: "primary" | "tool", state})`: the 8-state control. Class `.bbui-btn` if you need the raw element. `tool` is an icon on its own (28px, no box until it is pointed at); tools side by side sit in a `.bbui-tray`. `data-size="small"` for one inside a row.
+- `tip("words")` (`../Tips.tsx`): spread on a control that shows only an icon; its name comes up under it after a short rest, and at once from one tool to the next. The control still needs its `aria-label`.
+- A field being typed in: border `--bbui-ring` and a 3px outline in `--bbui-glow`. A popup: `--bbui-float`, radius 12px, `bbui-open` with its `transform-origin` at what opened it.
 - `useAsk()(text)`: sends `text` as the user's next message. Use for choices, approvals and follow-ups.
 - `useStreaming()`: true while the reply streams. Draw charts and enable interactions only when false.
 - `useDrawIn()`: `{hold, animate}`. `hold` while a watched block streams (show a `Skeleton` of the final height), `animate` when the block may draw in; CSS entrances need nothing more, the fence holds and releases them.

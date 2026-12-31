@@ -1,12 +1,12 @@
 // The block's frame (div.openui-fence) and its look: a Look(...) in the program calls setLook through FenceContext,
 // and the frame takes the look's CSS variables and attributes, loads its fonts and nests an OpenUI theme scoped to
 // the block. A block without a Look renders exactly as before. Shared by app.tsx and the preview harness.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { experimental_copyToClipboard, experimental_saveFile } from "@get-bb/plugin-sdk/app";
 import type { Theme } from "../vendor/react-ui";
 import { BlockTheme } from "./BlockTheme";
-import { Ellipsis, Maximize2, MessageSquarePlus, Minimize2, Pin, PinOff } from "lucide-react";
+import { AppWindow, BookmarkPlus, ChartColumn, Ellipsis, FileText, Globe, Image, Maximize2, MessageSquarePlus, Minimize2, Pin, Table2, type LucideIcon } from "lucide-react";
 import { asText } from "./astext";
 import { blockImage, blockPage } from "./capture";
 import { AsTables } from "./components/numbers/astable";
@@ -18,6 +18,7 @@ import { isCssColor, useHouse } from "./house";
 import { resolveLook, type LookInput, type ResolvedLook } from "./look";
 import { createSight, SightContext } from "./live";
 import { MotionContext, useFenceMotion, useReducedMotion } from "./motion";
+import { tip } from "./Tips";
 import { fileNameOf, unmarked } from "./title";
 import { lookTheme } from "./theme";
 
@@ -34,8 +35,11 @@ export function useLook(dark: boolean) {
   return { look, setLook };
 }
 
-/** What else a block can do, behind one button: mostly, ways to take it elsewhere. `items` is asked for as it opens. */
-function MoreMenu({ items }: { items: () => [string, () => void][] }) {
+type MenuItem = [label: string, icon: LucideIcon, run: () => void];
+const ICON = { size: 15, strokeWidth: 1.75, "aria-hidden": true } as const;
+
+/** What else a block can do, behind one button: mostly, ways to take it elsewhere. `groups` is asked for as it opens. */
+function MoreMenu({ groups }: { groups: () => MenuItem[][] }) {
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   const first = useRef<HTMLButtonElement>(null);
@@ -51,20 +55,31 @@ function MoreMenu({ items }: { items: () => [string, () => void][] }) {
       className="bbui-tools-more"
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}
       onKeyDown={(e) => {
-        if (e.key !== "Escape" || !open) return;
-        e.preventDefault(); // or it also closes the wide view
-        close();
+        if (!open) return;
+        const rows = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("[role=menuitem]"));
+        const at = rows.indexOf(document.activeElement as HTMLElement);
+        const next = { ArrowDown: at + 1, ArrowUp: Math.max(at, 0) - 1, Home: 0, End: rows.length - 1 }[e.key];
+        if (next !== undefined) rows[(next + rows.length) % rows.length]?.focus();
+        else if (e.key === "Escape") close();
+        else return;
+        e.preventDefault(); // or Escape also closes the wide view, and an arrow scrolls the thread
       }}
     >
-      <button ref={opener} type="button" aria-label="More" aria-expanded={open} title="Copy, save and more" onClick={() => setOpen(!open)}>
-        <Ellipsis size={15} strokeWidth={1.75} aria-hidden={true} />
+      <button ref={opener} type="button" className="bbui-btn" data-variant="tool" aria-label="More" aria-haspopup="menu" aria-expanded={open} aria-description="Copy, save and more" {...tip("Copy, save and more")} onClick={() => setOpen(!open)}>
+        <Ellipsis {...ICON} />
       </button>
       {open ? (
-        <div className="bbui-tools-menu">
-          {items().map(([label, run], i) => (
-            <button key={i} ref={i === 0 ? first : undefined} type="button" onClick={() => (close(), run())}>
-              {label}
-            </button>
+        <div className="bbui-tools-menu" role="menu" aria-label="More">
+          {groups().filter((group) => group.length > 0).map((group, g) => (
+            <Fragment key={g}>
+              {g > 0 ? <div role="separator" /> : null}
+              {group.map(([label, Icon, run], i) => (
+                <button key={i} ref={g + i === 0 ? first : undefined} type="button" role="menuitem" tabIndex={-1} onClick={() => (close(), run())}>
+                  <Icon {...ICON} />
+                  {label}
+                </button>
+              ))}
+            </Fragment>
           ))}
         </div>
       ) : null}
@@ -195,29 +210,32 @@ export function LookFence({
     <div className="bbui-tools" data-bbui-toolbar="">
       {said ? <span className="bbui-tools-said">{said}</span> : null}
       <span className="bbui-sr" role="status">{said}</span>
-      {pin ? (
-        <button type="button" aria-label="Pin above the message box" aria-pressed={pin.on} title={pin.on ? "Unpin" : "Pin above the message box"} onClick={() => void pin.toggle().then(say)}>
-          {pin.on ? <PinOff size={15} strokeWidth={1.75} aria-hidden={true} /> : <Pin size={15} strokeWidth={1.75} aria-hidden={true} />}
+      <div className="bbui-tray">
+        {pin ? (
+          <button type="button" className="bbui-btn" data-variant="tool" aria-label="Pin above the message box" aria-pressed={pin.on} {...tip(pin.on ? "Unpin" : "Pin above the message box")} onClick={() => void pin.toggle().then(say)}>
+            <Pin {...ICON} />
+          </button>
+        ) : null}
+        {onComment ? (
+          <button ref={commenter} type="button" className="bbui-btn" data-variant="tool" aria-label="Comment on a part" aria-pressed={commenting} {...tip("Comment on a part")} onClick={() => setCommenting(!commenting)}>
+            <MessageSquarePlus {...ICON} />
+          </button>
+        ) : null}
+        <button ref={opener} type="button" className="bbui-btn" data-variant="tool" aria-label={wide ? "Close wide view" : "Open wide"} {...tip(wide ? "Close wide view (Esc)" : "Open wide")} onClick={() => (wide ? setWide(false) : open())}>
+          {wide ? <Minimize2 {...ICON} /> : <Maximize2 {...ICON} />}
         </button>
-      ) : null}
-      {onComment ? (
-        <button ref={commenter} type="button" aria-label="Comment on a part" aria-pressed={commenting} title="Comment on a part" onClick={() => setCommenting(!commenting)}>
-          <MessageSquarePlus size={15} strokeWidth={1.75} aria-hidden={true} />
-        </button>
-      ) : null}
-      <button ref={opener} type="button" aria-label={wide ? "Close wide view" : "Open wide"} title={wide ? "Close wide view (Esc)" : "Open wide"} onClick={() => (wide ? setWide(false) : open())}>
-        {wide ? <Minimize2 size={15} strokeWidth={1.75} aria-hidden={true} /> : <Maximize2 size={15} strokeWidth={1.75} aria-hidden={true} />}
-      </button>
-      <MoreMenu
-        items={() => [
-          ["Copy as text", copyText],
-          ["Copy as image", copyImage],
-          ["Save as web page", savePage],
-          ...(onRecipe ? [["Save as recipe", () => void onRecipe().then(say)] as [string, () => void]] : []),
-          ...(body.current?.querySelector("[data-bbui-numbers]") ? [[tables ? "Show charts" : "Show charts as tables", () => setTables(!tables)] as [string, () => void]] : []),
-          ...Array.from(body.current?.querySelectorAll<HTMLIFrameElement>("iframe.bbui-web-frame-app") ?? []).map((app): [string, () => void] => [`Save the app “${app.title.length > 30 ? `${app.title.slice(0, 29)}…` : app.title}”`, () => saveApp(app)]),
-        ]}
-      />
+        <MoreMenu
+          groups={() => [
+            [["Copy as text", FileText, copyText], ["Copy as image", Image, copyImage]],
+            [
+              ["Save as web page", Globe, savePage],
+              ...(onRecipe ? [["Save as recipe", BookmarkPlus, () => void onRecipe().then(say)] satisfies MenuItem] : []),
+              ...Array.from(body.current?.querySelectorAll<HTMLIFrameElement>("iframe.bbui-web-frame-app") ?? []).map((app): MenuItem => [`Save the app “${app.title.length > 30 ? `${app.title.slice(0, 29)}…` : app.title}”`, AppWindow, () => saveApp(app)]),
+            ],
+            body.current?.querySelector("[data-bbui-numbers]") ? [tables ? ["Show charts", ChartColumn, () => setTables(false)] : ["Show charts as tables", Table2, () => setTables(true)]] : [],
+          ]}
+        />
+      </div>
     </div>
   ) : null;
 
