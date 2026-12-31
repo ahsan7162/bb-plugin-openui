@@ -74,6 +74,10 @@
   --bbui-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --bbui-ease-in: cubic-bezier(0.7, 0, 0.84, 0);
   --bbui-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  /* Only for what the pointer or a key just did. Spring: a control let go, its icon. Settle: a mark that slides to its
+     new place, a popup that opens. Data never uses them. */
+  --bbui-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --bbui-settle: cubic-bezier(0.3, 1.25, 0.5, 1);
 }
 /* BB marks dark mode with .dark on the root: the series hues step for the dark surface. */
 :root.dark {
@@ -120,17 +124,36 @@
   outline: 2px solid transparent;
   outline-offset: 2px;
   transition: background-color var(--bbui-micro) var(--bbui-ease-out), border-color var(--bbui-micro) var(--bbui-ease-out),
-    transform var(--bbui-micro) var(--bbui-ease-out);
+    color var(--bbui-micro) var(--bbui-ease-out), scale var(--bbui-short) var(--bbui-spring);
 }
 .bbui-btn::before { content: ""; position: absolute; inset: -6px; } /* 44px hit area */
 .bbui-btn:focus-visible { outline-color: var(--bbui-ring); transition: none; }
 @media (hover: hover) {
-  .bbui-btn:hover { background: var(--bbui-well); }
+  .bbui-btn:hover { background: var(--bbui-well); border-color: color-mix(in oklch, var(--bbui-rule), var(--bbui-ink) 20%); }
   .bbui-btn[data-variant="primary"]:hover { background: color-mix(in oklch, var(--bbui-action) 88%, var(--bbui-ink)); }
 }
-.bbui-btn:active { transform: translateY(1px); }
+.bbui-btn:active { scale: 0.96; }
 .bbui-btn[data-variant="primary"] { background: var(--bbui-action); border-color: transparent; color: var(--bbui-action-ink); }
-.bbui-btn:disabled, .bbui-btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; transform: none; }
+.bbui-btn:disabled, .bbui-btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; scale: none; }
+/* Its icon answers the pointer: an arrow moves the way it points, a close or a reset turns, the rest lean in. */
+.bbui-btn > svg { flex: none; transition: scale 300ms var(--bbui-spring), rotate 300ms var(--bbui-spring), translate 300ms var(--bbui-spring); }
+@media (hover: hover) {
+  .bbui-btn:hover:not(:disabled, [aria-disabled="true"]) > svg {
+    scale: 1.12;
+    rotate: -8deg;
+    &:is([class*="lucide-chevron"], [class*="lucide-arrow"], .lucide-minus, .lucide-plus, .lucide-check, .lucide-pause) { rotate: none; }
+    &:is(.lucide-chevron-left, .lucide-arrow-left) { translate: -2px; }
+    &:is(.lucide-chevron-right, .lucide-arrow-right, .lucide-play) { translate: 2px; rotate: none; }
+    &:is(.lucide-chevron-up, .lucide-arrow-up) { translate: 0 -2px; }
+    &:is(.lucide-chevron-down, .lucide-arrow-down) { translate: 0 2px; }
+    &.lucide-x { rotate: 90deg; }
+    &:is(.lucide-rotate-ccw, .lucide-refresh-cw) { rotate: -45deg; }
+  }
+}
+/* The tick after a copy or a send pops in. Only while the button is still in hand: a tick kept from before a reload
+   must not play again. */
+.bbui-btn[data-state="success"]:is(:hover, :focus) > .lucide-check { animation: bbui-pop 300ms var(--bbui-spring); }
+@keyframes bbui-pop { from { scale: 0.4; opacity: 0; } }
 .bbui-btn[data-state="loading"] { cursor: progress; }
 .bbui-btn[data-state="error"] { border-color: var(--bbui-danger); }
 .bbui-btn[data-state="success"] { border-color: var(--bbui-success); }

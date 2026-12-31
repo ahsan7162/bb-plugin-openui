@@ -69,7 +69,7 @@
   border-radius: var(--bbui-r-control);
   color: var(--bbui-muted);
   outline: 2px solid transparent;
-  transition: color var(--bbui-micro) var(--bbui-ease-out), transform var(--bbui-micro) var(--bbui-ease-out);
+  transition: color var(--bbui-micro) var(--bbui-ease-out), scale var(--bbui-short) var(--bbui-spring);
 }
 .bbui-inputs-star > svg { grid-area: 1 / 1; }
 .bbui-inputs-star-off { fill: transparent; }
@@ -83,7 +83,7 @@
   .bbui-inputs-rating:not(:disabled) .bbui-inputs-star:hover { color: var(--bbui-ink); }
 }
 .bbui-inputs-star:has(input:focus-visible) { outline-color: var(--bbui-ring); }
-.bbui-inputs-star:active { transform: translateY(1px); }
+.bbui-inputs-star:active { scale: 0.88; }
 .bbui-inputs-rating:disabled .bbui-inputs-star { opacity: 0.55; cursor: not-allowed; }
 .bbui-inputs-rating:disabled .bbui-inputs-half { cursor: not-allowed; }
 
@@ -209,11 +209,11 @@
   perspective: 2000px; /* about three card widths: a gentle turn, no swing past the row */
   outline: 2px solid transparent;
   outline-offset: 2px;
-  transition: transform var(--bbui-micro) var(--bbui-ease-out);
+  transition: scale var(--bbui-short) var(--bbui-spring);
 }
 .bbui-inputs-card:focus-visible { outline-color: var(--bbui-ring); }
-.bbui-inputs-card:active { transform: translateY(1px); }
-.bbui-inputs-card:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.bbui-inputs-card:active { scale: 0.985; }
+.bbui-inputs-card:disabled { opacity: 0.55; cursor: not-allowed; scale: none; }
 .bbui-inputs-flip { display: grid; transform-style: preserve-3d; transition: transform var(--bbui-long) var(--bbui-ease-in-out); }
 .bbui-inputs-card[data-flipped="true"] .bbui-inputs-flip { transform: rotateY(180deg); }
 .bbui-inputs-face {

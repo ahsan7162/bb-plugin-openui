@@ -60,7 +60,7 @@
 .bbui-web-pin {
   appearance: none;
   position: absolute;
-  transform: translate(-50%, -50%);
+  translate: -50% -50%;
   min-width: 22px;
   height: 22px;
   padding: 0 var(--bbui-s1);
@@ -74,11 +74,11 @@
   cursor: pointer;
   outline: 2px solid transparent;
   outline-offset: 2px;
-  transition: background-color var(--bbui-micro) var(--bbui-ease-out), color var(--bbui-micro) var(--bbui-ease-out);
+  transition: background-color var(--bbui-micro) var(--bbui-ease-out), color var(--bbui-micro) var(--bbui-ease-out), scale var(--bbui-short) var(--bbui-spring);
 }
 .bbui-web-pin::before { content: ""; position: absolute; inset: -11px; } /* 44px hit area */
 .bbui-web-pin:focus-visible { outline-color: var(--bbui-ring); transition: none; }
-.bbui-web-pin:active { transform: translate(-50%, calc(-50% + 1px)); }
+.bbui-web-pin:active { scale: 0.9; }
 .bbui-web-pin[aria-pressed="true"] { background: var(--bbui-accent); color: var(--bbui-action-ink); z-index: 1; }
 @media (hover: hover) {
   .bbui-web-pin:hover { background: var(--bbui-accent-soft); }
@@ -115,11 +115,11 @@
   cursor: pointer;
   outline: 2px solid transparent;
   outline-offset: 0;
-  transition: background-color var(--bbui-micro) var(--bbui-ease-out);
+  transition: background-color var(--bbui-micro) var(--bbui-ease-out), scale var(--bbui-short) var(--bbui-spring);
 }
 .bbui-web-place:focus-visible { outline-color: var(--bbui-ring); transition: none; }
-.bbui-web-place:active { transform: translateY(1px); }
-.bbui-web-place:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.bbui-web-place:active { scale: 0.99; }
+.bbui-web-place:disabled { opacity: 0.55; cursor: not-allowed; scale: none; }
 .bbui-web-place[aria-pressed="true"] { background: var(--bbui-accent-soft); }
 @media (hover: hover) {
   .bbui-web-place:not(:disabled):hover { background: var(--bbui-well); }

@@ -44,11 +44,11 @@
   cursor: pointer;
   outline: 2px solid transparent;
   outline-offset: 2px;
-  transition: transform var(--bbui-micro) var(--bbui-ease-out);
+  transition: scale var(--bbui-short) var(--bbui-spring);
 }
 .bbui-everyday-box:focus-visible { outline-color: var(--bbui-ring); transition: none; }
-.bbui-everyday-box:active { transform: translateY(1px); }
-.bbui-everyday-box:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.bbui-everyday-box:active { scale: 0.88; }
+.bbui-everyday-box:disabled { opacity: 0.55; cursor: not-allowed; scale: none; }
 .bbui-everyday-box:disabled + label { cursor: not-allowed; }
 
 /* A tickable row: checklist items, ingredients, recipe steps. Done stays in place, struck and muted. */
@@ -190,14 +190,14 @@
   cursor: pointer;
   outline: 2px solid transparent;
   outline-offset: 2px;
-  transition: border-color var(--bbui-micro) var(--bbui-ease-out), transform var(--bbui-micro) var(--bbui-ease-out);
+  transition: border-color var(--bbui-micro) var(--bbui-ease-out), scale var(--bbui-short) var(--bbui-spring);
 }
 @media (hover: hover) {
   .bbui-everyday-select:enabled:hover { border-color: color-mix(in oklch, var(--bbui-field), var(--bbui-ink) 30%); }
 }
 .bbui-everyday-select:focus-visible { outline-color: var(--bbui-ring); transition: none; }
-.bbui-everyday-select:active { transform: translateY(1px); }
-.bbui-everyday-select:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.bbui-everyday-select:active { scale: 0.98; }
+.bbui-everyday-select:disabled { opacity: 0.55; cursor: not-allowed; scale: none; }
 
 /* Redline: inline changes in running text. Accepted: the old text struck, the new underlined in accent.
    Rejected: the old text restored in ink, the suggestion struck, on a well. Text stays ink or muted. */

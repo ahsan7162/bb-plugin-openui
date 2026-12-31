@@ -41,10 +41,10 @@
   border-radius: var(--bbui-r-control);
   outline: 2px solid transparent;
   outline-offset: 2px;
-  transition: color var(--bbui-micro) var(--bbui-ease-out), transform var(--bbui-micro) var(--bbui-ease-out);
+  transition: color var(--bbui-micro) var(--bbui-ease-out), scale var(--bbui-short) var(--bbui-spring);
 }
 .bbui-files-link:focus-visible { outline-color: var(--bbui-ring); transition: none; }
-.bbui-files-link:active { transform: translateY(1px); }
+.bbui-files-link:active { scale: 0.97; }
 @media (hover: hover) {
   .bbui-files-link:hover { color: var(--bbui-accent); }
   .bbui-files-link:hover .bbui-files-dir { color: var(--bbui-accent); }

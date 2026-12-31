@@ -83,7 +83,7 @@
   cursor: pointer;
   outline: 2px solid transparent;
   outline-offset: 2px;
-  transition: background-color var(--bbui-micro) var(--bbui-ease-out), transform var(--bbui-micro) var(--bbui-ease-out);
+  transition: background-color var(--bbui-micro) var(--bbui-ease-out), scale var(--bbui-short) var(--bbui-spring);
 }
 .bbui-reports-summary::-webkit-details-marker { display: none; }
 .bbui-reports-summary::before { content: ""; position: absolute; inset: -6px; } /* 44px hit area */
@@ -93,7 +93,7 @@
 @media (hover: hover) {
   .bbui-reports-summary:hover { background: var(--bbui-well); color: var(--bbui-ink); }
 }
-.bbui-reports-summary:active { transform: translateY(1px); }
+.bbui-reports-summary:active { scale: 0.97; }
 .bbui-reports-fold[open] > .bbui-reports-summary { color: var(--bbui-ink); }
 
 .bbui-reports-sub { margin: 0; color: var(--bbui-muted); overflow-wrap: anywhere; }
@@ -117,7 +117,6 @@
 @media (hover: hover) {
   .bbui-reports-link:hover { text-decoration-color: currentColor; color: var(--bbui-accent); }
 }
-.bbui-reports-link:active { transform: translateY(1px); }
 .bbui-reports-out {
   display: inline-flex;
   align-items: center;

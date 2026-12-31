@@ -201,11 +201,11 @@
   color: var(--bbui-muted);
   cursor: pointer;
   opacity: 0;
-  transition: opacity var(--bbui-micro) var(--bbui-ease-out);
+  transition: opacity var(--bbui-micro) var(--bbui-ease-out), background-color var(--bbui-micro) var(--bbui-ease-out), color var(--bbui-micro) var(--bbui-ease-out), scale var(--bbui-short) var(--bbui-spring);
 }
 .bbui-numbers-copy:focus-visible { outline: 2px solid var(--bbui-ring); outline-offset: 0; }
 .bbui-numbers-copy[data-done] { color: var(--bbui-ink); }
-.bbui-numbers-copy:active { transform: translateY(1px); }
+.bbui-numbers-copy:active { scale: 0.88; }
 .bbui-numbers-copy:disabled { display: none; } /* no clipboard here (an insecure page): no button rather than one that fails */
 .bbui-numbers-fact:is(:hover, :focus-within) .bbui-numbers-copy, .bbui-numbers-copy[data-done] { opacity: 1; }
 @media (hover: hover) { .bbui-numbers-copy:hover { background: var(--bbui-well); color: var(--bbui-ink); } }

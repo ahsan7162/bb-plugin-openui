@@ -65,7 +65,7 @@
   outline: 2px solid transparent;
   outline-offset: 2px;
   transition: background-color var(--bbui-micro) var(--bbui-ease-out), border-color var(--bbui-micro) var(--bbui-ease-out),
-    color var(--bbui-micro) var(--bbui-ease-out), transform var(--bbui-micro) var(--bbui-ease-out);
+    color var(--bbui-micro) var(--bbui-ease-out), scale var(--bbui-short) var(--bbui-spring);
 }
 .bbui-devtools-chip.bbui-devtools-code { padding: 0 var(--bbui-s2); font-family: var(--bbui-mono); font-size: 12px; }
 .bbui-devtools-chip::before { content: ""; position: absolute; inset: -6px -2px; } /* 44px tall hit area */
@@ -73,7 +73,7 @@
   .bbui-devtools-chip:hover:not(:disabled) { background: var(--bbui-well); color: var(--bbui-ink); }
 }
 .bbui-devtools-chip:focus-visible { outline-color: var(--bbui-ring); transition: none; }
-.bbui-devtools-chip:active:not(:disabled) { transform: translateY(1px); }
+.bbui-devtools-chip:active:not(:disabled) { scale: 0.96; }
 .bbui-devtools-chip[aria-pressed="true"] { border-color: var(--bbui-accent); background: var(--bbui-accent-soft); color: var(--bbui-ink); }
 .bbui-devtools-chip:disabled { opacity: 0.55; cursor: not-allowed; }
 
@@ -322,7 +322,7 @@
   cursor: pointer;
   outline: 2px solid transparent;
   outline-offset: 1px;
-  transition: background-color var(--bbui-micro) var(--bbui-ease-out), border-color var(--bbui-micro) var(--bbui-ease-out), transform var(--bbui-micro) var(--bbui-ease-out);
+  transition: background-color var(--bbui-micro) var(--bbui-ease-out), border-color var(--bbui-micro) var(--bbui-ease-out), scale var(--bbui-short) var(--bbui-spring);
 }
 /* The marker's hit area stops at the 18px line grid; the note list beside it is the full-size target. */
 .bbui-devtools-marker::before { content: ""; position: absolute; inset: -1px -4px; }
@@ -330,7 +330,7 @@
   .bbui-devtools-marker:hover:not(:disabled) { border-color: var(--bbui-accent); }
 }
 .bbui-devtools-marker:focus-visible { outline-color: var(--bbui-ring); transition: none; }
-.bbui-devtools-marker:active:not(:disabled) { transform: translateY(1px); }
+.bbui-devtools-marker:active:not(:disabled) { scale: 0.88; }
 .bbui-devtools-marker:disabled { opacity: 0.55; cursor: not-allowed; }
 .bbui-devtools-marker[aria-pressed="true"], .bbui-devtools-note.is-on .bbui-devtools-num { border-color: var(--bbui-accent); background: var(--bbui-accent-soft); }
 .bbui-devtools-notes { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--bbui-s1); align-content: start; }
@@ -360,14 +360,14 @@
   cursor: pointer;
   outline: 2px solid transparent;
   outline-offset: 1px;
-  transition: background-color var(--bbui-micro) var(--bbui-ease-out), transform var(--bbui-micro) var(--bbui-ease-out);
+  transition: background-color var(--bbui-micro) var(--bbui-ease-out), scale var(--bbui-short) var(--bbui-spring);
 }
 .bbui-devtools-notehead::before { content: ""; position: absolute; inset: -6px 0; } /* 44px hit area */
 @media (hover: hover) {
   .bbui-devtools-notehead:hover:not(:disabled) { background: var(--bbui-well); }
 }
 .bbui-devtools-notehead:focus-visible { outline-color: var(--bbui-ring); transition: none; }
-.bbui-devtools-notehead:active:not(:disabled) { transform: translateY(1px); }
+.bbui-devtools-notehead:active:not(:disabled) { scale: 0.985; }
 .bbui-devtools-notehead:disabled { opacity: 0.55; cursor: not-allowed; }
 .bbui-devtools-notetext { min-width: 0; overflow-wrap: anywhere; }
 .bbui-devtools-notetext :where(p) { margin: 0; }

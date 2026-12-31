@@ -58,19 +58,19 @@
   cursor: pointer;
   outline: 2px solid transparent;
   outline-offset: -2px;
-  transition: background-color var(--bbui-micro) var(--bbui-ease-out), transform var(--bbui-micro) var(--bbui-ease-out);
+  transition: background-color var(--bbui-micro) var(--bbui-ease-out), scale var(--bbui-short) var(--bbui-spring);
 }
 .bbui-project-row > * { min-width: 0; }
 .bbui-project-row:focus-visible { outline-color: var(--bbui-ring); transition: none; }
 @media (hover: hover) {
   .bbui-project-row:hover { background: var(--bbui-well); }
 }
-.bbui-project-row:active { transform: translateY(1px); }
+.bbui-project-row:active { scale: 0.99; }
 .bbui-project-item:has(> .bbui-project-stop) { display: flex; align-items: center; gap: var(--bbui-s2); }
 .bbui-project-item:has(> .bbui-project-stop) > .bbui-project-row { flex: 1; min-width: 0; }
 .bbui-project-stop { flex: none; display: inline-flex; align-items: center; gap: var(--bbui-s1); }
 .bbui-btn.bbui-project-stop-yes { border-color: var(--bbui-danger); color: var(--bbui-danger-text, var(--bbui-danger)); }
-.bbui-project-row:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.bbui-project-row:disabled { opacity: 0.55; cursor: not-allowed; scale: none; }
 
 .bbui-project-chevron {
   flex: none;

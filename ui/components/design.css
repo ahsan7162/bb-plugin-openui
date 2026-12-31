@@ -194,14 +194,14 @@
   touch-action: none;
   outline: 2px solid transparent;
   outline-offset: 2px;
-  transition: background-color var(--bbui-micro) var(--bbui-ease-out), transform var(--bbui-micro) var(--bbui-ease-out);
+  transition: background-color var(--bbui-micro) var(--bbui-ease-out), scale var(--bbui-short) var(--bbui-spring);
 }
 .bbui-design-handle::before { content: ""; position: absolute; inset: -17px; border-radius: 50%; } /* 44px hit area */
 @media (hover: hover) {
   .bbui-design-handle:hover:not([aria-disabled="true"]) { background: var(--bbui-accent-soft); }
 }
 .bbui-design-handle:focus-visible { outline-color: var(--bbui-ring); transition: none; }
-.bbui-design-handle:active:not([aria-disabled="true"]) { transform: translateY(1px); }
+.bbui-design-handle:active:not([aria-disabled="true"]) { scale: 0.88; }
 .bbui-design-graph[data-dragging] .bbui-design-handle { cursor: grabbing; }
 .bbui-design-handle[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
 
@@ -232,14 +232,14 @@
   outline: 2px solid transparent;
   outline-offset: 2px;
   transition: background-color var(--bbui-micro) var(--bbui-ease-out), border-color var(--bbui-micro) var(--bbui-ease-out),
-    color var(--bbui-micro) var(--bbui-ease-out), transform var(--bbui-micro) var(--bbui-ease-out);
+    color var(--bbui-micro) var(--bbui-ease-out), scale var(--bbui-short) var(--bbui-spring);
 }
 .bbui-design-chip::before { content: ""; position: absolute; inset: -6px -2px; } /* 44px tall hit area */
 @media (hover: hover) {
   .bbui-design-chip:hover:not(:disabled) { background: var(--bbui-well); color: var(--bbui-ink); }
 }
 .bbui-design-chip:focus-visible { outline-color: var(--bbui-ring); transition: none; }
-.bbui-design-chip:active:not(:disabled) { transform: translateY(1px); }
+.bbui-design-chip:active:not(:disabled) { scale: 0.96; }
 .bbui-design-chip[aria-pressed="true"] { border-color: var(--bbui-accent); background: var(--bbui-accent-soft); color: var(--bbui-ink); }
 .bbui-design-chip:disabled { opacity: 0.55; cursor: not-allowed; }
 .bbui-btn.bbui-design-reset { margin-left: auto; }

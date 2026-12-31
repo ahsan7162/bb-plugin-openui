@@ -44,15 +44,15 @@
   cursor: pointer;
   outline: 2px solid transparent;
   outline-offset: 2px;
-  transition: background-color var(--bbui-micro) var(--bbui-ease-out), transform var(--bbui-micro) var(--bbui-ease-out);
+  transition: background-color var(--bbui-micro) var(--bbui-ease-out), scale var(--bbui-short) var(--bbui-spring);
 }
 .bbui-graphs-crumb::before { content: ""; position: absolute; inset: -6px 0; }
 .bbui-graphs-crumb:focus-visible { outline-color: var(--bbui-ring); transition: none; }
 @media (hover: hover) {
   .bbui-graphs-crumb:hover { background: var(--bbui-well); }
 }
-.bbui-graphs-crumb:active { transform: translateY(1px); }
-.bbui-graphs-crumb:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.bbui-graphs-crumb:active { scale: 0.96; }
+.bbui-graphs-crumb:disabled { opacity: 0.55; cursor: not-allowed; scale: none; }
 
 /* NetworkGraph: muted links under nodes, nodes ringed in the surface so they read over links. */
 .bbui-graphs-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--bbui-s1) var(--bbui-s4); font: var(--bbui-small); color: var(--bbui-muted); }
