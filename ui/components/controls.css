@@ -1,0 +1,208 @@
+/* Hallmark · shape: app screen · scope: OpenUI's own controls · genre: modern-minimal · theme: BB (by request: BB's own tokens) · states: 8 · v3.0.0 */
+/* OpenUI's buttons, fields, lists, switches, tabs and windows, made to look and move like the kit's (kit.css). Over its
+   class names, so re-check them on every @openuidev/react-ui upgrade. .bbui-portal is what they open over the page
+   (BlockTheme.tsx): never style those without it, other plugins on the page use OpenUI too. */
+
+/* ---- Buttons */
+.openui-fence .openui-buttons { gap: var(--bbui-s2); }
+.openui-fence .openui-buttons-horizontal { align-items: center; }
+:is(.openui-fence, .bbui-portal) :is(.openui-button-base, .openui-icon-button) {
+  position: relative;
+  justify-content: center;
+  gap: var(--bbui-s2);
+  box-shadow: none;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: background-color var(--bbui-micro) var(--bbui-ease-out), border-color var(--bbui-micro) var(--bbui-ease-out), color var(--bbui-micro) var(--bbui-ease-out), scale var(--bbui-short) var(--bbui-spring);
+}
+:is(.openui-fence, .bbui-portal) :is(.openui-button-base, .openui-icon-button):focus-visible { outline-color: var(--bbui-ring); }
+:is(.openui-fence, .bbui-portal) :is(.openui-button-base, .openui-icon-button):active:not(:disabled) { scale: 0.96; }
+:is(.openui-fence, .bbui-portal) .openui-button-base { min-height: 32px; padding-block: 4px; border-radius: var(--bbui-r-control); font: var(--bbui-head); }
+:is(.openui-fence, .bbui-portal) .openui-button-base svg { width: 15px; height: 15px; }
+:is(.openui-fence, .bbui-portal) .openui-button-base-extra-small { min-height: 24px; font-size: 12px; }
+:is(.openui-fence, .bbui-portal) .openui-button-base-small { min-height: 28px; font-size: 12px; }
+:is(.openui-fence, .bbui-portal) .openui-button-base-large { min-height: 38px; padding-inline: var(--bbui-s4); font-size: 14px; }
+:is(.openui-fence, .bbui-portal) .openui-icon-button-medium { width: 32px; height: 32px; }
+:is(.openui-fence, .bbui-portal) .openui-icon-button-square { border-radius: var(--bbui-r-control); }
+:is(.openui-fence, .bbui-portal) :is(.openui-button-base-secondary, .openui-icon-button-secondary) { border-color: var(--bbui-rule); }
+:is(.openui-fence, .bbui-portal) :is(.openui-button-base, .openui-icon-button):disabled { opacity: 0.55; }
+@media (hover: hover) {
+  :is(.openui-fence, .bbui-portal) :is(.openui-button-base-primary, .openui-icon-button-primary):not(:disabled):hover { background-color: color-mix(in oklch, var(--bbui-action) 88%, var(--bbui-ink)); }
+  :is(.openui-fence, .bbui-portal) :is(.openui-button-base-secondary, .openui-icon-button-secondary):not(:disabled):hover { background-color: var(--bbui-well); border-color: color-mix(in oklch, var(--bbui-rule), var(--bbui-ink) 20%); }
+}
+
+/* ---- Fields: text, a list's button, a date's */
+:is(.openui-fence, .bbui-portal) :is(.openui-input, .openui-textarea, .openui-select-trigger:where(:not(.openui-calendar-select-trigger)), .openui-date-picker-renderer-floating-input-container) {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--bbui-field);
+  border-radius: var(--bbui-r-control);
+  background: transparent;
+  color: var(--bbui-ink);
+  font: var(--bbui-text);
+  box-shadow: none;
+  outline: 3px solid transparent;
+  outline-offset: 0;
+  transition: border-color var(--bbui-micro) var(--bbui-ease-out), outline-color var(--bbui-short) var(--bbui-ease-out), background-color var(--bbui-micro) var(--bbui-ease-out);
+}
+:is(.openui-fence, .bbui-portal) .openui-textarea { padding: 6px 10px; }
+:is(.openui-fence, .bbui-portal) :is(.openui-input, .openui-textarea)::placeholder { color: var(--bbui-muted); }
+:is(.openui-fence, .bbui-portal) :is(.openui-select-trigger, .openui-date-picker-renderer-floating-input-container) { cursor: pointer; }
+:is(.openui-fence, .bbui-portal) .openui-select-trigger[data-placeholder], :is(.openui-fence, .bbui-portal) .openui-date-picker-renderer-floating-input-container-has-no-selected-date { color: var(--bbui-muted); }
+@media (hover: hover) {
+  :is(.openui-fence, .bbui-portal) :is(.openui-input, .openui-textarea, .openui-select-trigger, .openui-date-picker-renderer-floating-input-container):hover:not(:disabled, :focus, [data-state="open"], .openui-input-error, .openui-textarea-error) { border-color: color-mix(in oklch, var(--bbui-field), var(--bbui-ink) 30%); background: transparent; }
+}
+:is(.openui-fence, .bbui-portal) :is(.openui-input:focus, .openui-textarea:focus, .openui-select-trigger:where(:not(.openui-calendar-select-trigger)):is(:focus-visible, [data-state="open"]), .openui-date-picker-renderer-floating-input-container-open) { border-color: var(--bbui-ring); background: transparent; box-shadow: none; outline-color: var(--bbui-glow); }
+:is(.openui-fence, .bbui-portal) :is(.openui-input-error, .openui-textarea-error):is(*, :focus) { border-color: var(--bbui-danger); box-shadow: none; outline-color: color-mix(in oklab, var(--bbui-danger) 24%, transparent); }
+:is(.openui-fence, .bbui-portal) :is(.openui-input, .openui-textarea, .openui-select-trigger):disabled { opacity: 0.55; cursor: not-allowed; }
+/* The arrow of a list or a date turns over as it opens. */
+:is(.openui-fence, .bbui-portal) :is(.openui-select-trigger, .openui-date-picker-renderer-floating-input-container) > svg { flex: none; width: 15px; height: 15px; color: var(--bbui-muted); transition: transform 300ms var(--bbui-spring), color var(--bbui-micro) var(--bbui-ease-out); }
+:is(.openui-fence, .bbui-portal) :is(.openui-select-trigger, .openui-date-picker-renderer-floating-input-container):hover > svg { color: var(--bbui-ink); }
+
+/* ---- What a list or a date opens: it grows out of its field */
+.bbui-portal.openui-select-content, .bbui-portal .openui-date-picker-renderer-floating-menu {
+  border: 1px solid var(--bbui-rule);
+  border-radius: 12px;
+  background: var(--bbui-surface);
+  box-shadow: var(--bbui-float);
+  color: var(--bbui-ink);
+  animation: bbui-open var(--bbui-short) var(--bbui-settle);
+}
+.bbui-portal.openui-select-content { transform-origin: var(--radix-select-content-transform-origin); }
+.bbui-portal.openui-select-content[data-side="bottom"] { translate: 0 4px; }
+.bbui-portal.openui-select-content[data-side="top"] { translate: 0 -4px; }
+.bbui-portal .openui-date-picker-renderer-floating-menu { margin-block: 4px; }
+.bbui-portal.openui-select-content .openui-select-viewport { padding: 4px; }
+.bbui-portal.openui-select-content .openui-select-item { height: auto; min-height: 32px; padding: 4px 32px 4px 10px; border-radius: 8px; font: 500 13px/1.4 var(--bbui-font); cursor: pointer; transition: scale var(--bbui-short) var(--bbui-spring); }
+.bbui-portal.openui-select-content .openui-select-item-text { font: inherit; color: inherit; }
+.bbui-portal.openui-select-content .openui-select-item[data-state="checked"]:not([data-highlighted]) { background: transparent; }
+.bbui-portal.openui-select-content .openui-select-item[data-highlighted] { background: var(--bbui-well); }
+.bbui-portal.openui-select-content .openui-select-item:active { scale: 0.985; }
+.bbui-portal.openui-select-content .openui-select-item-check-wrapper { display: grid; place-items: center; right: 10px; color: var(--bbui-action); }
+.bbui-portal :is(.openui-calendar-single-day-button, .openui-calendar-range-day-button) { border-radius: 8px; transition: background-color var(--bbui-micro) var(--bbui-ease-out), scale var(--bbui-short) var(--bbui-spring); }
+.bbui-portal :is(.openui-calendar-single-day-button, .openui-calendar-range-day-button):active:not(:disabled) { scale: 0.88; }
+.bbui-portal .openui-calendar-single-day-selected { border-radius: 8px; }
+@media (hover: hover) {
+  .bbui-portal :is(.openui-calendar-single-day-button, .openui-calendar-range-day-button):hover:not(:disabled) { background: var(--bbui-well); }
+  .bbui-portal :is(.openui-calendar-single-day-selected, .openui-calendar-range-start, .openui-calendar-range-end) > button:hover:not(:disabled) { background: transparent; }
+}
+
+/* ---- One of several, some of several, on and off. The mark grows by transition and springs as the press lets go. */
+.openui-fence :is(.openui-radio-group-clear, .openui-checkbox-group-clear, .openui-switch-group-clear) { gap: 2px; }
+.openui-fence .openui-form-control :is(.openui-radio-group-clear, .openui-checkbox-group-clear, .openui-switch-group-clear) { margin-block: -5px; }
+.openui-fence :is(.openui-radio-item-container, .openui-checkbox-item-container, .openui-switch-item-container) { gap: 10px; width: calc(100% + var(--bbui-s4)); max-width: none; margin-inline: calc(-1 * var(--bbui-s2)); padding: 6px var(--bbui-s2); border-radius: var(--bbui-r-control); overflow: visible; transition: background-color var(--bbui-micro) var(--bbui-ease-out); }
+@media (hover: hover) { .openui-fence :is(.openui-radio-item-container, .openui-checkbox-item-container, .openui-switch-item-container):hover { background: var(--bbui-well); } }
+.openui-fence :is(.openui-radio-item-label, .openui-checkbox-item-label, .openui-switch-item-label) { font: 500 13px/1.45 var(--bbui-font); color: var(--bbui-ink); cursor: pointer; }
+.openui-fence :is(.openui-radio-item-description, .openui-checkbox-item-description, .openui-switch-item-description) { margin: 1px 0 0; font: var(--bbui-small); color: var(--bbui-muted); }
+.openui-fence :is(.openui-radio-item-root, .openui-checkbox-item-root, .openui-switch-item-root) { margin-top: 1.5px; outline: 2px solid transparent; outline-offset: 2px; transition: background-color var(--bbui-short) var(--bbui-ease-out), border-color var(--bbui-micro) var(--bbui-ease-out), scale 300ms var(--bbui-spring); }
+.openui-fence :is(.openui-radio-item-root, .openui-checkbox-item-root, .openui-switch-item-root):focus-visible { outline-color: var(--bbui-ring); }
+.openui-fence :is(.openui-radio-item-container, .openui-checkbox-item-container):active > button:not(:disabled) { scale: 0.84; }
+/* A switch's row is no label, as the other two are: its label is laid over all of it, so that a press anywhere counts. */
+.openui-fence .openui-switch-item-container { position: relative; }
+.openui-fence .openui-switch-item-label { display: block; }
+.openui-fence .openui-switch-item-label::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+
+.openui-fence .openui-radio-item-svg > * { transition: fill var(--bbui-micro) var(--bbui-ease-out), stroke var(--bbui-micro) var(--bbui-ease-out), scale 300ms var(--bbui-spring); }
+.openui-fence .openui-radio-item-root[data-state] .openui-radio-item-svg-path { fill: transparent; }
+.openui-fence .openui-radio-item-root[data-state="checked"] .openui-radio-item-svg-path { fill: var(--bbui-action); }
+.openui-fence .openui-radio-item-root[data-state="unchecked"] .openui-radio-item-svg-border { stroke: color-mix(in oklch, var(--bbui-rule), var(--bbui-ink) 32%); }
+.openui-fence .openui-radio-item-root[data-state="checked"] .openui-radio-item-svg-border { stroke: var(--bbui-action); }
+.openui-fence .openui-radio-item-root[data-state] .openui-radio-item-svg-inner { fill: var(--bbui-action-ink) !important; transform-box: fill-box; transform-origin: center; scale: 0; }
+.openui-fence .openui-radio-item-root[data-state="checked"] .openui-radio-item-svg-inner { scale: 0.8; }
+
+/* The tick is always there, at no size until it is set: OpenUI's own is put in the page only then, and could not grow. */
+.openui-fence .openui-checkbox-item-root { border-color: color-mix(in oklch, var(--bbui-rule), var(--bbui-ink) 32%); border-radius: 5px; }
+.openui-fence .openui-checkbox-item-root[data-state="checked"] { border-color: var(--bbui-action); background-color: var(--bbui-action); }
+.openui-fence .openui-checkbox-item-indicator { display: none; }
+.openui-fence .openui-checkbox-item-root::before { content: ""; width: 12px; height: 12px; background: var(--bbui-action-ink); mask: var(--bbui-tick) center / contain no-repeat; scale: 0; transition: scale 300ms var(--bbui-spring); }
+.openui-fence .openui-checkbox-item-root[data-state="checked"]::before { scale: 1; }
+
+.openui-fence .openui-switch-item-root { width: 32px; height: 18px; margin-top: 0.5px; padding: 0; border: 0; background-color: color-mix(in oklch, var(--bbui-surface), var(--bbui-ink) 22%); }
+.openui-fence .openui-switch-item-root:is([data-state="unchecked"], [data-state="checked"]):hover { border: 0; }
+.openui-fence .openui-switch-item-root[data-state="checked"] { border: 0; background-color: var(--bbui-action); }
+.openui-fence .openui-switch-item-thumb { top: 2px; left: 2px; width: 14px; height: 14px; background: var(--bbui-knob); box-shadow: var(--bbui-lift); transform: none; transition: translate 300ms var(--bbui-settle), scale var(--bbui-short) var(--bbui-ease-out), background-color var(--bbui-micro) var(--bbui-ease-out); }
+.openui-fence .openui-switch-item-thumb[data-state="checked"] { translate: 14px; transform: none; background: var(--bbui-action-ink); }
+.openui-fence .openui-switch-item-container:active > .openui-switch-item-root:not([data-disabled]) > .openui-switch-item-thumb { scale: 1.16 0.92; }
+
+/* ---- Chips and option cards */
+.openui-fence .openui-chips { gap: 6px; }
+.openui-fence .openui-chip-item { min-height: 30px; padding: 0 var(--bbui-s3); border-color: var(--bbui-rule); border-radius: var(--bbui-r-control); color: var(--bbui-ink); font: 500 13px/1.4 var(--bbui-font); }
+.openui-fence .openui-option-card { position: relative; padding: var(--bbui-s3); border-color: var(--bbui-rule); border-radius: var(--bbui-r-well); }
+.openui-fence :is(.openui-chip-item, .openui-option-card) { outline: 2px solid transparent; outline-offset: 2px; transition: background-color var(--bbui-micro) var(--bbui-ease-out), border-color var(--bbui-micro) var(--bbui-ease-out), scale var(--bbui-short) var(--bbui-spring); }
+.openui-fence :is(.openui-chip-item, .openui-option-card):focus-visible { outline-color: var(--bbui-ring); }
+.openui-fence .openui-chip-item:active:not(:disabled) { scale: 0.95; }
+.openui-fence .openui-option-card:active:not(:disabled) { scale: 0.985; }
+.openui-fence :is(.openui-chip-item--selected, .openui-option-card--selected) { border-color: var(--bbui-action); background-color: var(--bbui-action-soft); }
+@media (hover: hover) {
+  .openui-fence :is(.openui-chip-item:not(.openui-chip-item--selected), .openui-option-card:not(.openui-option-card--selected)):hover:not(:disabled) { border-color: color-mix(in oklch, var(--bbui-rule), var(--bbui-ink) 24%); background-color: var(--bbui-well); }
+}
+.openui-fence .openui-option-card__content { gap: 10px; }
+.openui-fence .openui-option-card__top--icon { width: 28px; height: 28px; border-radius: var(--bbui-r-control); background: var(--bbui-well); transition: background-color var(--bbui-micro) var(--bbui-ease-out), color var(--bbui-micro) var(--bbui-ease-out); }
+.openui-fence .openui-option-card--selected .openui-option-card__top--icon { background: var(--bbui-action); color: var(--bbui-action-ink); }
+/* A chosen card says so with more than its colour. */
+.openui-fence .openui-option-card::after { content: ""; position: absolute; top: 10px; right: 10px; width: 16px; height: 16px; background: var(--bbui-action); mask: var(--bbui-tick-round) center / contain no-repeat; scale: 0; transition: scale 300ms var(--bbui-spring); }
+.openui-fence .openui-option-card--selected::after { scale: 1; }
+
+/* ---- Slider: a thin line and a round handle to hold */
+.openui-fence .openui-slider-container { height: 6px; padding: 0 9px; border-radius: 999px; background: color-mix(in oklch, var(--bbui-surface), var(--bbui-ink) 14%); }
+.openui-fence .openui-slider-track { height: 6px; }
+.openui-fence .openui-slider-range { border-radius: 999px; background-color: var(--bbui-action); }
+.openui-fence .openui-slider-range--at-min { background-color: transparent; }
+.openui-fence .openui-slider-thumb { display: block; border-radius: 50%; cursor: grab; }
+.openui-fence .openui-slider-thumb:active { cursor: grabbing; }
+.openui-fence .openui-slider-thumb-handle { width: 18px; height: 18px; border-radius: 50%; outline: 3px solid transparent; background: var(--bbui-knob); box-shadow: 0 0 0 1px var(--bbui-rule), var(--bbui-lift); overflow: visible; transition: scale var(--bbui-short) var(--bbui-spring), outline-color var(--bbui-short) var(--bbui-ease-out); }
+.openui-fence .openui-slider-thumb-handle-inner { border-radius: 50%; background: transparent; }
+.openui-fence .openui-slider-thumb-handle-inner-dot { border-radius: 50%; background: var(--bbui-action); }
+@media (hover: hover) { .openui-fence .openui-slider-thumb:hover > .openui-slider-thumb-handle { scale: 1.12; } }
+.openui-fence .openui-slider-thumb:active > .openui-slider-thumb-handle { scale: 1.2; outline-color: var(--bbui-glow); }
+.openui-fence .openui-slider-thumb:focus-visible > .openui-slider-thumb-handle { outline-color: var(--bbui-ring); }
+.openui-fence .openui-slider-thumb-value { display: none; } /* the field beside it says it */
+.openui-fence .openui-slider-block__controls :is(input, button) { height: 32px; text-align: center; font-variant-numeric: tabular-nums; }
+.openui-fence .openui-slider-block__controls.is-single .openui-slider-block__validated-input input { width: 64px; }
+/* In a FormControl, whose label names it, and with none of its own: OpenUI would write the field's name under it. */
+.openui-fence .bbui-slider-unnamed { display: contents; }
+.openui-fence .openui-form-control .bbui-slider-unnamed > .openui-slider-block { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--bbui-s3); }
+.openui-fence .openui-form-control .bbui-slider-unnamed .openui-slider-block__content { align-items: start; padding-top: 13px; } /* its line level with the middle of the field */
+.openui-fence .openui-form-control .bbui-slider-unnamed .openui-slider-block__header { order: 1; margin: 0; }
+.openui-fence .openui-form-control .bbui-slider-unnamed .openui-slider-block__label { display: none; }
+
+/* ---- Tabs: one tray, and the mark behind the chosen one slides to the next. OpenUI measures and moves the mark. */
+.openui-fence .openui-tabs { gap: var(--bbui-s3); }
+.openui-fence .openui-tabs-list-container { width: fit-content; max-width: 100%; padding: 3px; border-radius: calc(var(--bbui-r-control) + 3px); background: var(--bbui-well); }
+.openui-fence .openui-tabs-list-container::after { content: none; }
+.openui-fence .openui-tabs-clear .openui-tabs-list { z-index: 1; gap: 2px; border-radius: var(--bbui-r-control); }
+.openui-fence .openui-tabs-clear .openui-tabs-trigger { min-height: 28px; padding: 0 var(--bbui-s3); border-radius: var(--bbui-r-control); color: var(--bbui-muted); outline: 2px solid transparent; outline-offset: -2px; transition: color var(--bbui-micro) var(--bbui-ease-out), scale var(--bbui-short) var(--bbui-spring); }
+.openui-fence .openui-tabs-clear .openui-tabs-trigger, .openui-fence .openui-tabs-clear .openui-tabs-trigger[data-state="active"] { font: 500 13px/1.4 var(--bbui-font); } /* the same weight: a bolder one would push its neighbours */
+.openui-fence .openui-tabs-clear .openui-tabs-trigger[data-state="active"] { color: var(--bbui-ink); }
+.openui-fence .openui-tabs-clear .openui-tabs-trigger:focus-visible { outline-color: var(--bbui-ring); }
+.openui-fence .openui-tabs-clear .openui-tabs-trigger:active { scale: 0.96; }
+.openui-fence .openui-tabs-indicator { z-index: 0; top: 3px; bottom: 3px; left: 3px; height: auto; border-radius: var(--bbui-r-control); background: var(--bbui-raised); box-shadow: 0 0 0 1px var(--bbui-rule), 0 1px 2px color-mix(in oklab, black 14%, transparent); }
+.openui-fence:not([data-still]) .openui-tabs-indicator[style*="0.25s"] { transition: transform 300ms var(--bbui-settle), width 300ms var(--bbui-settle) !important; } /* only when it is to move: for a resize OpenUI says none */
+.openui-fence :is(.openui-tabs-scroll-button-container-left, .openui-tabs-scroll-button-container-right) { z-index: 2; background: var(--bbui-well); }
+
+/* ---- Accordion */
+.openui-fence .openui-accordion-trigger { gap: var(--bbui-s3); border-radius: var(--bbui-r-control); font: var(--bbui-head); outline: 2px solid transparent; outline-offset: 2px; text-align: left; }
+.openui-fence .openui-accordion-trigger:focus-visible { outline-color: var(--bbui-ring); }
+.openui-fence .openui-accordion-clear .openui-accordion-trigger { padding-block: var(--bbui-s3); }
+.openui-fence .openui-accordion-trigger-icon { flex: none; color: var(--bbui-muted); transition: transform 300ms var(--bbui-spring), translate 300ms var(--bbui-spring), color var(--bbui-micro) var(--bbui-ease-out); }
+@media (hover: hover) {
+  .openui-fence .openui-accordion-trigger:hover > .openui-accordion-trigger-icon { color: var(--bbui-ink); translate: 0 2px; }
+  .openui-fence .openui-accordion-trigger[data-state="open"]:hover > .openui-accordion-trigger-icon { translate: 0 -2px; }
+}
+.openui-fence .openui-accordion-content { animation-duration: 260ms !important; animation-timing-function: var(--bbui-ease-out) !important; }
+
+/* ---- Modal */
+.bbui-portal .openui-modal-overlay { background: var(--bbui-scrim); animation: bbui-fade var(--bbui-short) var(--bbui-ease-out); }
+.bbui-portal .openui-modal-content { border-color: var(--bbui-rule); border-radius: 14px; background: var(--bbui-surface); box-shadow: var(--bbui-float); animation: bbui-open 260ms var(--bbui-settle); }
+.bbui-portal .openui-modal-title { font: 600 15px/1.35 var(--bbui-display); }
+.bbui-portal .openui-modal-close { border-radius: var(--bbui-r-control); outline: 2px solid transparent; transition: background-color var(--bbui-micro) var(--bbui-ease-out), color var(--bbui-micro) var(--bbui-ease-out), scale var(--bbui-short) var(--bbui-spring); }
+.bbui-portal .openui-modal-close:focus-visible { outline-color: var(--bbui-ring); }
+.bbui-portal .openui-modal-close:active { scale: 0.9; }
+.bbui-portal .openui-modal-close > svg { transition: rotate 300ms var(--bbui-spring); }
+@media (hover: hover) {
+  .bbui-portal .openui-modal-close:hover { background: var(--bbui-well); }
+  .bbui-portal .openui-modal-close:hover > svg { rotate: 90deg; }
+}
+
+/* A block says it is still for itself (app.css); these stand outside it. */
+html[data-bbui-still] :is(.bbui-portal, .bbui-portal *) { animation: none !important; transition: none !important; }

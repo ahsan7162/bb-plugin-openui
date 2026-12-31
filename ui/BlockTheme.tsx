@@ -30,7 +30,7 @@ function share(css: string): void {
 
 /**
  * With a look, the values stand on this block (`fence`) only. Its popups are outside the block, so they get them by the
- * portal's class, with the look's own variables the values point at.
+ * portal's class, with the look's own variables the values point at. .bbui-portal marks them as ours (controls.css).
  */
 export function BlockTheme({ theme, mode, look, fence, children }: { theme: Theme; mode: "light" | "dark"; look: ResolvedLook | null; fence: string; children: ReactNode }) {
   const own = `openui-theme-portal-${useId().replace(/[^\w-]/g, "")}`;
@@ -45,6 +45,6 @@ export function BlockTheme({ theme, mode, look, fence, children }: { theme: Them
     document.head.appendChild(style);
     return () => style.remove();
   }, [css, vars, portal, fence]);
-  const value = useMemo(() => ({ theme: all, mode, portalThemeClassName: portal }), [all, mode, portal]);
+  const value = useMemo(() => ({ theme: all, mode, portalThemeClassName: `bbui-portal ${look ? "bbui-portal-look " : ""}${portal}` }), [all, mode, portal, look]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

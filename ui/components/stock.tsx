@@ -147,3 +147,7 @@ export const CalloutView: ComponentRenderer<CalloutProps> = ({ props }) => {
     />
   );
 };
+
+/** OpenUI's Slider writes its field's name for a label it was not given; in a FormControl that is a second label, in code. */
+export const withFieldNameHidden = (Stock: ComponentRenderer<{ label?: string }>): ComponentRenderer<{ label?: string }> => (all) =>
+  all.props.label ? <Stock {...all} /> : <div className="bbui-slider-unnamed"><Stock {...all} /></div>;

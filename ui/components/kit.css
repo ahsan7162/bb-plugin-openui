@@ -4,8 +4,9 @@
 
 /* Tokens. Every colour and font below this block goes through one of these. They point at BB's
    own variables, so BB's light/dark switch and custom themes flow through unchanged. A reply with a Look
-   ([data-theme] on its block) sets BB's variables on the block; declaring the tokens there too makes them follow. */
-:root, [data-theme] {
+   ([data-theme] on its block, .bbui-portal-look on what it opens over the page) sets BB's variables there; declaring
+   the tokens there too makes them follow. :where, as the look's own values stand in a rule of one class. */
+:root, [data-theme], :where(.bbui-portal-look) {
   --bbui-font: var(--font-sans, Inter, system-ui, sans-serif);
   --bbui-mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   --bbui-ink: var(--foreground);
@@ -21,6 +22,9 @@
   --bbui-accent-soft: color-mix(in oklch, var(--bbui-accent) 16%, transparent);
   --bbui-action: var(--primary);
   --bbui-action-ink: var(--primary-foreground);
+  --bbui-action-soft: color-mix(in oklch, var(--bbui-action) 12%, transparent);
+  /* The mark behind the chosen one of a tray, which is a well. */
+  --bbui-raised: color-mix(in oklab, var(--bbui-surface) 87%, white);
   --bbui-success: var(--success, oklch(72% 0.15 155));
   --bbui-warning: var(--warning, oklch(72% 0.16 50));
   --bbui-danger: var(--destructive, oklch(56% 0.19 22));
@@ -67,6 +71,11 @@
   --bbui-tracking-figure: -0.015em;
   /* Depth: one level, for the block itself and for raised parts inside it (never a card in a card). */
   --bbui-depth: 0 1px 2px color-mix(in oklab, black 10%, transparent), 0 12px 28px -14px color-mix(in oklab, black 32%, transparent);
+
+  /* What is held and moved: a slider's handle, a switch's. */
+  --bbui-knob: oklch(99% 0 0);
+  --bbui-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+  --bbui-tick-round: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22Zm5.7 8.2-6.6 7.1a1.2 1.2 0 0 1-1.75 0L6.4 13.2a1.2 1.2 0 1 1 1.75-1.65l2.07 2.2 5.73-6.2a1.2 1.2 0 0 1 1.75 1.65Z'/%3E%3C/svg%3E");
 
   /* What opens over the page: a menu, a list, a tip. */
   --bbui-float: 0 1px 2px rgb(0 0 0 / 0.08), 0 10px 32px rgb(0 0 0 / 0.2);
@@ -150,9 +159,9 @@
 .bbui-tray { display: flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--bbui-rule); border-radius: calc(var(--bbui-r-control) + 3px); background: var(--bbui-surface); }
 .bbui-btn:disabled, .bbui-btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; scale: none; }
 /* Its icon answers the pointer: an arrow moves the way it points, a close or a reset turns, the rest lean in. */
-.bbui-btn > svg { flex: none; transition: scale 300ms var(--bbui-spring), rotate 300ms var(--bbui-spring), translate 300ms var(--bbui-spring); }
+.bbui-btn > svg, :is(.openui-fence, .bbui-portal) :is(.openui-button-base, .openui-icon-button) svg { flex: none; transition: scale 300ms var(--bbui-spring), rotate 300ms var(--bbui-spring), translate 300ms var(--bbui-spring); }
 @media (hover: hover) {
-  .bbui-btn:hover:not(:disabled, [aria-disabled="true"]) > svg {
+  :is(.bbui-btn:hover:not(:disabled, [aria-disabled="true"]) > svg, :is(.openui-fence, .bbui-portal) :is(.openui-button-base, .openui-icon-button):hover:not(:disabled) svg) {
     scale: 1.12;
     rotate: -8deg;
     &:is([class*="lucide-chevron"], [class*="lucide-arrow"], .lucide-minus, .lucide-plus, .lucide-check, .lucide-pause) { rotate: none; }
